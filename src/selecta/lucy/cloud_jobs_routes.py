@@ -20,6 +20,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.engine import Engine
 
 from selecta.authz.roles import WorkspaceAction
+from selecta.identity.route_access import allowed_principal
 from selecta.identity.tokens import Claims
 from selecta.lucy import cloud_plans, cloud_trace, hooks
 from selecta.lucy.page_context import PageContext
@@ -47,12 +48,6 @@ class RerunBody(BaseModel):
 
 def install(app: FastAPI, *, engine: Engine, current_claims: Callable[..., Claims],
             principal_for: Callable[..., Any]) -> None:
-    def who(request: Request, claims: Claims):
-        principal = principal_for(engine, claims, request.headers.get("x-workspace-id"))
-        if not principal.can(WorkspaceAction.MIXES_READ):
-            raise HTTPException(status_code=403, detail={"code": "not_allowed"})
-        return principal
-
     def decided(principal: Any, flag_id: str) -> bool:
         from selecta.lucy.cloud_weft import flag_on
         from selecta.persistence import transaction
@@ -64,13 +59,15 @@ def install(app: FastAPI, *, engine: Engine, current_claims: Callable[..., Claim
     @app.post("/api/lucy-cloud/hooks")
     def page_hooks(body: HooksBody, request: Request,
                    claims: Claims = Depends(current_claims)):  # noqa: B008
-        who(request, claims)
+        allowed_principal(principal_for, engine, request, claims,
+                          WorkspaceAction.MIXES_READ)
         return {"hooks": hooks.shown(body.page_context)}
 
     @app.post("/api/lucy-cloud/plans/{plan}/rerun")
     def rerun(plan: str, body: RerunBody, request: Request,
               claims: Claims = Depends(current_claims)):  # noqa: B008
-        principal = who(request, claims)
+        principal = allowed_principal(principal_for, engine, request, claims,
+                                      WorkspaceAction.MIXES_READ)
         from selecta.lucy import cloud_cansee
 
         ws = principal.workspace.id

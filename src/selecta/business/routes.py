@@ -43,11 +43,11 @@ from selecta.business.errors import (
 )
 from selecta.flags import cloud_gate
 from selecta.flags.rules import RulesCache
+from selecta.identity.route_access import NOT_FOUND, business_principal, principal_of
 from selecta.identity.tokens import Claims
 from selecta.persistence import db_now, transaction
 from selecta.storage.schema import assets
 
-NOT_FOUND = {"code": "not_found"}
 BUSINESS = "business"
 
 
@@ -136,17 +136,10 @@ def install_routes(
 ) -> None:
     """Mount the Business routes."""
 
-    def principal(request: Request, claims: Claims, workspace_id: str | None = None):
-        chosen = workspace_id or request.headers.get("x-workspace-id")
-        found = principal_for(engine, claims, chosen)
-        if found.workspace.kind != BUSINESS:
-            raise HTTPException(status_code=404, detail=dict(NOT_FOUND))
-        return found
-
     @contextmanager
     def org(request: Request, claims: Claims) -> Iterator[tuple[Connection, str, Any, int]]:
         """One transaction in the request's organisation, with business errors mapped."""
-        found = principal(request, claims)
+        found = business_principal(principal_for, engine, request, claims)
         workspace_id = found.workspace.id
         try:
             with transaction(engine, workspace_id) as conn:
@@ -196,7 +189,7 @@ def install_routes(
 
     @app.get("/api/workspaces")
     def list_workspaces(request: Request, claims: Claims = Depends(current_claims)):  # noqa: B008
-        found = principal_for(engine, claims, request.headers.get("x-workspace-id"))
+        found = principal_of(principal_for, engine, request, claims)
         with transaction(engine, found.workspace.id) as conn:
             items = orgs.list_for_user(conn, found.user.id)
             shown = [
@@ -208,7 +201,7 @@ def install_routes(
 
     @app.get("/api/business/orgs")
     def list_orgs(request: Request, claims: Claims = Depends(current_claims)):  # noqa: B008
-        found = principal_for(engine, claims, request.headers.get("x-workspace-id"))
+        found = principal_of(principal_for, engine, request, claims)
         with transaction(engine, found.workspace.id) as conn:
             items = orgs.list_for_user(conn, found.user.id)
         return {"orgs": [item for item in items if item["kind"] == BUSINESS]}
@@ -238,7 +231,7 @@ def install_routes(
     def get_org(
         org_id: str, request: Request, claims: Claims = Depends(current_claims)  # noqa: B008
     ):
-        found = principal(request, claims, org_id)
+        found = business_principal(principal_for, engine, request, claims, org_id)
         try:
             with transaction(engine, found.workspace.id) as conn:
                 answer = orgs.get(conn, found.workspace.id)

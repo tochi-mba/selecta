@@ -38,10 +38,10 @@ from selecta.business.access import BusinessActor, BusinessError, BusinessInvali
 from selecta.business.access import guard as business_guard
 from selecta.business.errors import BusinessError as DomainError
 from selecta.business.errors import NotFound as DomainNotFound
+from selecta.identity.route_access import NOT_FOUND, business_principal
 from selecta.identity.tokens import Claims
 from selecta.persistence import db_now, new_id, transaction
 
-NOT_FOUND = {"code": "not_found"}
 ENERGY = {"calm": 25, "steady": 50, "lifted": 70, "peak": 90}
 WORDS = sorted(ENERGY.items(), key=lambda item: item[1])
 OPEN = frozenset({"opening", "open", "closing"})
@@ -258,9 +258,7 @@ def install_routes(
     def acting(
         request: Request, claims: Claims
     ) -> Iterator[tuple[Connection, BusinessActor, float]]:
-        found = principal_for(engine, claims, request.headers.get("x-workspace-id"))
-        if found.workspace.kind != "business":
-            raise HTTPException(status_code=404, detail=dict(NOT_FOUND))
+        found = business_principal(principal_for, engine, request, claims)
         workspace_id = found.workspace.id
         try:
             with transaction(engine, workspace_id) as conn:

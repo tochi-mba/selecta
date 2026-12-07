@@ -29,6 +29,7 @@ from sqlalchemy.engine import Engine
 from selecta import flags
 from selecta.authz.roles import WorkspaceAction
 from selecta.engine_store import EngineStore
+from selecta.identity.route_access import allowed_principal
 from selecta.identity.tokens import Claims
 from selecta.planner_core import song_edits
 from selecta.storage.artifacts import ArtifactStore
@@ -83,9 +84,8 @@ def install(
 
         if not flags.on(BRAIN):
             raise HTTPException(status_code=403, detail={"code": "flag_off", "flag": BRAIN})
-        principal = principal_for(engine, claims, request.headers.get("x-workspace-id"))
-        if not principal.can(WorkspaceAction.LIBRARY_READ):
-            raise HTTPException(status_code=403, detail={"code": "not_allowed"})
+        principal = allowed_principal(principal_for, engine, request, claims,
+                                      WorkspaceAction.LIBRARY_READ)
         store = EngineStore(engine, principal.workspace.id)
         found, missing = load_songs(store, artifacts(), [body.song])
         if missing or not found:

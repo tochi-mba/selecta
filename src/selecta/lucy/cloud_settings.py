@@ -32,6 +32,7 @@ from selecta.ai import usage_mode, usage_units
 from selecta.ai.usage_schema import lucy_usage_state
 from selecta.billing import plans, stripe_sync
 from selecta.flags.rules import user_flag_preferences
+from selecta.identity.route_access import principal_of
 from selecta.identity.tokens import Claims
 from selecta.persistence import transaction
 from selecta.usage import meters
@@ -173,7 +174,7 @@ def install_routes(
 
     @app.get("/api/account/lucy")
     def get_lucy(request: Request, claims: Claims = Depends(current_claims)):  # noqa: B008
-        principal = principal_for(engine, claims, request.headers.get("x-workspace-id"))
+        principal = principal_of(principal_for, engine, request, claims)
         with transaction(engine, principal.workspace.id) as conn:
             return answer(conn, principal)
 
@@ -183,7 +184,7 @@ def install_routes(
         request: Request,
         claims: Claims = Depends(current_claims),  # noqa: B008
     ):
-        principal = principal_for(engine, claims, request.headers.get("x-workspace-id"))
+        principal = principal_of(principal_for, engine, request, claims)
         with transaction(engine, principal.workspace.id) as conn:
             try:
                 save(conn, principal.user.id, body)

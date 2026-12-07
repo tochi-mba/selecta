@@ -62,6 +62,7 @@ from selecta.flags.rules import RulesCache
 from selecta.identity import accounts as identity_accounts
 from selecta.identity import music_storage, music_storage_routes, request_scope
 from selecta.identity import routes as identity_routes
+from selecta.identity.route_access import principal_of
 from selecta.identity.tokens import (
     Claims,
     JwksUnavailable,
@@ -547,9 +548,7 @@ def create_cloud_app(
         """Stream this workspace's durable outbox events; reconnect with Last-Event-ID."""
         if after < 0:
             raise HTTPException(status_code=400, detail={"code": "invalid_event_cursor"})
-        principal = await asyncio.to_thread(
-            _principal, engine, claims, request.headers.get("x-workspace-id")
-        )
+        principal = await asyncio.to_thread(principal_of, _principal, engine, request, claims)
         cursor_header = request.headers.get("last-event-id")
         if cursor_header:
             try:
@@ -663,7 +662,7 @@ def create_cloud_app(
         claims: Claims = Depends(current_claims),
     ):
         snapshot = rule_snapshot()
-        principal = _principal(engine, claims, request.headers.get("x-workspace-id"))
+        principal = principal_of(_principal, engine, request, claims)
         with transaction(engine, principal.workspace.id) as conn:
             entitlement = stripe_sync.effective_entitlement(conn, principal.workspace.id)
             plan = plans.plan_for(entitlement.plan_id, entitlement.plan_version)
@@ -736,7 +735,7 @@ def create_cloud_app(
         claims: Claims = Depends(current_claims),
     ):
         snapshot = rule_snapshot()
-        principal = _principal(engine, claims, request.headers.get("x-workspace-id"))
+        principal = principal_of(_principal, engine, request, claims)
         with transaction(engine, principal.workspace.id) as conn:
             entitlement = stripe_sync.effective_entitlement(conn, principal.workspace.id)
             plan = plans.plan_for(entitlement.plan_id, entitlement.plan_version)
@@ -778,7 +777,7 @@ def create_cloud_app(
         claims: Claims = Depends(current_claims),
     ):
         snapshot = rule_snapshot()
-        principal = _principal(engine, claims, request.headers.get("x-workspace-id"))
+        principal = principal_of(_principal, engine, request, claims)
         with transaction(engine, principal.workspace.id) as conn:
             entitlement = stripe_sync.effective_entitlement(conn, principal.workspace.id)
             plan = plans.plan_for(entitlement.plan_id, entitlement.plan_version)

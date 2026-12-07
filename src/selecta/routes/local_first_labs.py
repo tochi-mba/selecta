@@ -29,6 +29,7 @@ from selecta.flags import rules as flag_rules
 from selecta.flags.matching import Context
 from selecta.flags.rules import RulesCache
 from selecta.hosted_coexistence import local_first_labs as labs
+from selecta.identity.route_access import principal_of
 from selecta.identity.tokens import Claims
 from selecta.persistence import db_now, transaction
 
@@ -67,14 +68,11 @@ def install_routes(
             now=now,
         )
 
-    def principal(request: Request, claims: Claims):
-        return principal_for(engine, claims, request.headers.get("x-workspace-id"))
-
     @app.get("/api/account/labs/local-first")
     def local_first_labs_status(
         request: Request, claims: Claims = Depends(current_claims)  # noqa: B008
     ) -> dict[str, Any]:
-        who = principal(request, claims)
+        who = principal_of(principal_for, engine, request, claims)
         with transaction(engine, who.workspace.id) as conn:
             snapshot = flag_rules.load_snapshot(conn)
             mine = layers(conn, who)
@@ -86,7 +84,7 @@ def install_routes(
     def local_first_labs_join(
         request: Request, claims: Claims = Depends(current_claims)  # noqa: B008
     ) -> dict[str, Any]:
-        who = principal(request, claims)
+        who = principal_of(principal_for, engine, request, claims)
         try:
             with transaction(engine, who.workspace.id) as conn:
                 snapshot = flag_rules.load_snapshot(conn)
@@ -108,7 +106,7 @@ def install_routes(
     def local_first_labs_leave(
         request: Request, claims: Claims = Depends(current_claims)  # noqa: B008
     ) -> dict[str, Any]:
-        who = principal(request, claims)
+        who = principal_of(principal_for, engine, request, claims)
         with transaction(engine, who.workspace.id) as conn:
             out = labs.leave(conn, who.user.id, author=who.user.id)
         rules.invalidate()
@@ -118,7 +116,7 @@ def install_routes(
     def local_first_labs_feedback(
         body: FeedbackIn, request: Request, claims: Claims = Depends(current_claims)  # noqa: B008
     ) -> dict[str, Any]:
-        who = principal(request, claims)
+        who = principal_of(principal_for, engine, request, claims)
         with transaction(engine, who.workspace.id) as conn:
             in_cohort = labs.enrolled(flag_rules.current_rules(conn, labs.LOCAL_FIRST), who.user.id)
             try:

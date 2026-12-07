@@ -16,6 +16,7 @@ from sqlalchemy.engine import Connection, Engine
 
 from selecta.authz.roles import WorkspaceAction
 from selecta.business import crates
+from selecta.identity.route_access import allowed_principal, principal_of
 from selecta.identity.tokens import Claims
 from selecta.persistence import db_now, transaction
 from selecta.storage.deletion import DeletionKind, tombstone
@@ -109,7 +110,7 @@ def install_routes(
     """Install account-owned library metadata routes. Every query is scoped by workspace."""
 
     def workspace(request: Request, claims: Claims) -> str:
-        principal = principal_for(engine, claims, request.headers.get("x-workspace-id"))
+        principal = principal_of(principal_for, engine, request, claims)
         return principal.workspace.id
 
     @app.get("/api/assets")
@@ -250,9 +251,8 @@ def install_routes(
         copy of each song goes, by the same delete as `DELETE /api/assets/{id}`, with the bytes
         given back in one go. Files on the member's devices are never touched. Says for each song
         how many copies went and whether it is now kept nowhere at all."""
-        principal = principal_for(engine, claims, request.headers.get("x-workspace-id"))
-        if not principal.can(WorkspaceAction.LIBRARY_WRITE):
-            raise HTTPException(status_code=403, detail={"code": "not_allowed"})
+        principal = allowed_principal(principal_for, engine, request, claims,
+                                      WorkspaceAction.LIBRARY_WRITE)
         workspace_id = principal.workspace.id
         with transaction(engine, workspace_id) as conn:
             return remove_songs(conn, workspace_id, body.song_ids, drop_unbacked=body.drop_unbacked)

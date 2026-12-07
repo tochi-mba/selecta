@@ -32,6 +32,7 @@ from selecta.billing.schema import insert_ignore, stripe_customers
 from selecta.billing.stripe_sync import StripeRefused, StripeUnavailable
 from selecta.billing.webhooks import HttpStripeClient
 from selecta.flags import cloud_gate
+from selecta.identity.route_access import allowed_principal, principal_of
 from selecta.identity.tokens import Claims
 from selecta.persistence import db_now, transaction
 
@@ -135,9 +136,6 @@ def install_routes(
 ) -> None:
     """Install the pack routes on the Cloud app. Sizes, prices and wording stay server-owned."""
 
-    def member(claims: Claims, request: Request) -> Any:
-        return principal_for(engine, claims, request.headers.get("x-workspace-id"))
-
     def require_flag(conn: Any, principal: Any, request: Request) -> None:
         """403 `flag_off` unless this workspace is decided on for extra usage. The app's flag
         middleware asks the same question first; asking here keeps the rule with the routes."""
@@ -155,7 +153,7 @@ def install_routes(
 
     @app.get("/api/billing/lucy-packs")
     def packs(request: Request, claims: Claims = Depends(current_claims)):  # noqa: B008
-        principal = member(claims, request)
+        principal = principal_of(principal_for, engine, request, claims)
         workspace_id = principal.workspace.id
         with transaction(engine, workspace_id) as conn:
             require_flag(conn, principal, request)
@@ -198,9 +196,9 @@ def install_routes(
         )
         if origin is None:
             raise _refuse(400, "untrusted_origin", "This page may not start a payment.")
-        principal = member(claims, request)
-        if not principal.can(WorkspaceAction.BILLING_MANAGE):
-            raise _refuse(403, "billing_not_permitted", "Only the workspace owner can buy this.")
+        principal = allowed_principal(
+            principal_for, engine, request, claims, WorkspaceAction.BILLING_MANAGE,
+            refusal="billing_not_permitted", message="Only the workspace owner can buy this.")
         workspace_id = principal.workspace.id
         customer_of = select(stripe_customers.c.stripe_customer_id).where(
             stripe_customers.c.workspace_id == workspace_id
@@ -271,7 +269,7 @@ def install_routes(
 
     @app.post("/api/billing/lucy-packs/confirm")
     def confirm(request: Request, claims: Claims = Depends(current_claims)):  # noqa: B008
-        principal = member(claims, request)
+        principal = principal_of(principal_for, engine, request, claims)
         workspace_id = principal.workspace.id
         with transaction(engine, workspace_id) as conn:
             require_flag(conn, principal, request)

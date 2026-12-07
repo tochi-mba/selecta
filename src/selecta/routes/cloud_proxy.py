@@ -12,6 +12,7 @@ from sqlalchemy.engine import Engine
 
 from selecta.admin.state import DbWorkControls
 from selecta.business.weight import business_policy
+from selecta.identity.route_access import principal_of
 from selecta.identity.tokens import Claims
 from selecta.persistence import db_now, transaction
 from selecta.scheduling.policy import Lane
@@ -40,7 +41,7 @@ def install_routes(
 
     def prepare(asset_id: str, request: Request, claims: Claims, *, submit: bool):
         require_id(asset_id, {"code": "asset_not_found"})
-        principal = principal_for(engine, claims, request.headers.get("x-workspace-id"))
+        principal = principal_of(principal_for, engine, request, claims)
         workspace_id = principal.workspace.id
         with transaction(engine, workspace_id) as conn:
             asset = conn.execute(select(assets).where(

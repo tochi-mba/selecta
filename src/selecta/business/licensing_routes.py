@@ -37,10 +37,9 @@ from selecta.business import derived_limits, isrc, licensing, playlog, terms, te
 from selecta.business.commercial_facts import MANAGER_ROLES, FactsSource, SqlFacts
 from selecta.business.commercial_schema import biz_play_log
 from selecta.business.errors import BusinessError
+from selecta.identity.route_access import NOT_FOUND, business_principal
 from selecta.identity.tokens import Claims
 from selecta.persistence import db_now, new_id, transaction
-
-NOT_FOUND = {"code": "not_found"}
 
 
 class RetentionBody(BaseModel):
@@ -97,9 +96,7 @@ def install_routes(
     def member(
         request: Request, claims: Claims, roles: frozenset[str] = MANAGER_ROLES,
     ) -> Iterator[tuple[Connection, Any, Any, float]]:
-        found = principal_for(engine, claims, request.headers.get("x-workspace-id"))
-        if found.workspace.kind != "business":
-            raise HTTPException(status_code=404, detail=dict(NOT_FOUND))
+        found = business_principal(principal_for, engine, request, claims)
         if _role(found) not in roles:
             raise HTTPException(status_code=403, detail={"code": "forbidden"})
         try:

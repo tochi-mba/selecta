@@ -35,6 +35,7 @@ from selecta.business.hours_schema import (
     venue_hour_overrides,
     venue_hours,
 )
+from selecta.identity.route_access import principal_of
 from selecta.identity.tokens import Claims
 from selecta.persistence import db_now, new_id, transaction
 
@@ -84,7 +85,7 @@ def scoped_workspace(engine: Engine, principal_for: Callable[..., Any], request:
                      claims: Claims) -> str:
     """The request's organisation workspace, with the caller's user id kept on the request for
     the audit trail. The hours and zone routes both start here."""
-    principal = principal_for(engine, claims, request.headers.get("x-workspace-id"))
+    principal = principal_of(principal_for, engine, request, claims)
     user = getattr(getattr(principal, "user", None), "id", None)
     request.state.user_id = user or user_id_of(engine, claims)
     return principal.workspace.id

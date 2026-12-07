@@ -32,6 +32,7 @@ from sqlalchemy.engine import Engine
 from selecta import flags
 from selecta.business import alerts, health, kiosk, kiosk_rooms, offline, permits, zone_clock
 from selecta.business.access import BusinessForbidden, BusinessNotFound
+from selecta.identity.route_access import business_principal
 from selecta.identity.tokens import Claims
 from selecta.persistence import db_now, transaction
 from selecta.playback import zone_session
@@ -173,9 +174,7 @@ def install_routes(
 
     def organisation(request: Request, claims: Claims) -> tuple[str, str]:
         """(organisation workspace id, the signed-in person's user id)."""
-        found = principal_for(engine, claims, request.headers.get("x-workspace-id"))
-        if found.workspace.kind != "business":
-            raise HTTPException(status_code=404, detail={"code": "not_found"})
+        found = business_principal(principal_for, engine, request, claims)
         return found.workspace.id, found.user.id
 
     def business_call(run: Callable[[], Any]) -> Any:

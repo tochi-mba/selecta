@@ -36,6 +36,7 @@ from sqlalchemy.engine import Connection, Engine
 
 from selecta import flags
 from selecta.billing.schema import insert_ignore
+from selecta.identity.route_access import principal_of
 from selecta.identity.tokens import Claims
 from selecta.persistence import db_now, new_id, transaction
 from selecta.storage.rights_schema import upload_rights
@@ -151,15 +152,12 @@ def install(app: FastAPI, *, engine: Engine, current_claims: Callable[..., Claim
     """Add the two routes beside the upload routes (`storage.api.install_routes`), before
     `GET /api/uploads/{session_id}`, so `rights` is never read as an upload's id."""
 
-    def principal(request: Request, claims: Claims):
-        return principal_for(engine, claims, request.headers.get("x-workspace-id"))
-
     @app.get("/api/uploads/rights")
     def upload_rights_state(request: Request,
                             claims: Claims = Depends(current_claims)):  # noqa: B008
         """Whether this workspace confirmed the current upload rights statement, with its words
         and version. A business workspace is told it keeps its own statement."""
-        found = principal(request, claims)
+        found = principal_of(principal_for, engine, request, claims)
         with transaction(engine, found.workspace.id) as conn:
             return state(conn, found.workspace.id, found.workspace.kind)
 
@@ -167,7 +165,7 @@ def install(app: FastAPI, *, engine: Engine, current_claims: Callable[..., Claim
     def accept_upload_rights(body: AcceptRights, request: Request,
                              claims: Claims = Depends(current_claims)):  # noqa: B008
         """Confirm the current upload rights statement for this workspace, once per wording."""
-        found = principal(request, claims)
+        found = principal_of(principal_for, engine, request, claims)
         workspace = found.workspace
         if not applies(workspace.kind):
             raise HTTPException(status_code=403, detail={

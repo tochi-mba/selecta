@@ -11,6 +11,7 @@ from sqlalchemy.engine import Engine
 
 from selecta.flags import cloud_gate
 from selecta.identity import music_storage
+from selecta.identity.route_access import principal_of
 from selecta.identity.tokens import Claims
 from selecta.persistence import db_now, transaction
 from selecta.storage import personal_rights
@@ -67,7 +68,7 @@ def install_routes(
         request: Request,
         claims: Claims = Depends(current_claims),  # noqa: B008
     ) -> dict[str, Any]:
-        principal = principal_for(engine, claims, request.headers.get("x-workspace-id"))
+        principal = principal_of(principal_for, engine, request, claims)
         with transaction(engine, principal.workspace.id) as conn:
             granted = cloud_gate.decide(conn, principal, "cloud.hosted_media", rule_cache).on
             return music_storage.describe(
@@ -80,7 +81,7 @@ def install_routes(
         request: Request,
         claims: Claims = Depends(current_claims),  # noqa: B008
     ) -> dict[str, Any]:
-        principal = principal_for(engine, claims, request.headers.get("x-workspace-id"))
+        principal = principal_of(principal_for, engine, request, claims)
         with transaction(engine, principal.workspace.id) as conn:
             granted = cloud_gate.decide(conn, principal, "cloud.hosted_media", rule_cache).on
             if (
@@ -125,7 +126,7 @@ def install_routes(
         request: Request,
         claims: Claims = Depends(current_claims),  # noqa: B008
     ) -> dict[str, Any]:
-        principal = principal_for(engine, claims, request.headers.get("x-workspace-id"))
+        principal = principal_of(principal_for, engine, request, claims)
         with transaction(engine, principal.workspace.id) as conn:
             granted = cloud_gate.decide(conn, principal, "cloud.hosted_media", rule_cache).on
             return music_storage.describe(
@@ -138,7 +139,7 @@ def install_routes(
         request: Request,
         claims: Claims = Depends(current_claims),  # noqa: B008
     ) -> dict[str, Any]:
-        principal = principal_for(engine, claims, request.headers.get("x-workspace-id"))
+        principal = principal_of(principal_for, engine, request, claims)
         with transaction(engine, principal.workspace.id) as conn:
             try:
                 items = music_storage.lease_items(
@@ -159,7 +160,7 @@ def install_routes(
         request: Request,
         claims: Claims = Depends(current_claims),  # noqa: B008
     ) -> dict[str, Any]:
-        principal = principal_for(engine, claims, request.headers.get("x-workspace-id"))
+        principal = principal_of(principal_for, engine, request, claims)
         with transaction(engine, principal.workspace.id) as conn:
             try:
                 summary = music_storage.report_item(

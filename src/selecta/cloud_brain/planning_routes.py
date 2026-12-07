@@ -21,6 +21,7 @@ from selecta import flags
 from selecta.authz.roles import WorkspaceAction
 from selecta.cloud_brain import idea_songs, plan_runs, planning
 from selecta.engine_store import EngineStore, facts_store
+from selecta.identity.route_access import allowed_principal
 from selecta.identity.tokens import Claims
 from selecta.planner_core import stop as plan_stop
 from selecta.storage.artifacts import ArtifactStore
@@ -241,9 +242,8 @@ def install(
     """Mount the planning routes. Every one needs `library.read` in the caller's workspace."""
 
     def store_for(request: Request, claims: Claims) -> EngineStore:
-        principal = principal_for(engine, claims, request.headers.get("x-workspace-id"))
-        if not principal.can(WorkspaceAction.LIBRARY_READ):
-            raise HTTPException(status_code=403, detail={"code": "not_allowed"})
+        principal = allowed_principal(principal_for, engine, request, claims,
+                                      WorkspaceAction.LIBRARY_READ)
         return EngineStore(engine, principal.workspace.id)
 
     def songs_of(store: EngineStore, ids: list[int], *, playable: bool) -> tuple[list, list]:

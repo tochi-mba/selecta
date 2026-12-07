@@ -30,6 +30,7 @@ from selecta.flags import targeting
 from selecta.flags.matching import Context
 from selecta.flags.rules import RulesCache, user_preferences
 from selecta.identity import request_scope
+from selecta.identity.route_access import principal_of
 from selecta.persistence import db_now
 from selecta.rooms import first_free
 
@@ -239,7 +240,7 @@ def gated_workspace(engine, principal_for, rules: RulesCache, request, claims,
                     gate: str | None = None) -> str:
     """The request's workspace (`X-Workspace-ID`) for `claims`, refused unless `gate` is on for
     the account when a gate is named. The Rooms host and social routes both start here."""
-    found = principal_for(engine, claims, request.headers.get("x-workspace-id"))
+    found = principal_of(principal_for, engine, request, claims)
     if gate is not None:
         from selecta.persistence import transaction
 

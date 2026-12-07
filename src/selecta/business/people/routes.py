@@ -40,11 +40,11 @@ from selecta.business.people import invite_mail
 from selecta.business.people import service as people
 from selecta.flags import cloud_gate
 from selecta.flags.rules import RulesCache
+from selecta.identity.route_access import NOT_FOUND, business_principal
 from selecta.identity.tokens import Claims
 from selecta.persistence import db_now, transaction
 
 BUSINESS = "business"
-NOT_FOUND = {"code": "not_found"}
 PIN_TRIES = 5
 PIN_LOCK_S = 10 * 60
 
@@ -115,17 +115,11 @@ def install_routes(
             return flag_on(conn, found, flag)
         return cloud_gate.decide(conn, found, flag, rules).on
 
-    def principal(request: Request, claims: Claims, chosen: str | None = None):
-        found = principal_for(engine, claims, chosen or request.headers.get("x-workspace-id"))
-        if found.workspace.kind != BUSINESS:
-            raise HTTPException(status_code=404, detail=dict(NOT_FOUND))
-        return found
-
     @contextmanager
     def acting(
         request: Request, claims: Claims, chosen: str | None = None
     ) -> Iterator[tuple[Connection, BusinessActor, Any, float]]:
-        found = principal(request, claims, chosen)
+        found = business_principal(principal_for, engine, request, claims, chosen)
         workspace_id = found.workspace.id
         try:
             with transaction(engine, workspace_id) as conn:

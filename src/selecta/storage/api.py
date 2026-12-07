@@ -19,6 +19,7 @@ from sqlalchemy.engine import Connection, Engine
 from selecta.admin import state as emergency_state
 from selecta.billing import plans, stripe_sync
 from selecta.business import terms, upload_rights
+from selecta.identity.route_access import principal_of
 from selecta.identity.tokens import Claims
 from selecta.persistence import transaction
 from selecta.storage import personal_rights, upload_checks, upload_identity, upload_preview
@@ -334,13 +335,13 @@ def install_routes(
                 close()
 
     def workspace(request: Request, claims: Claims):
-        principal = principal_for(engine, claims, request.headers.get("x-workspace-id"))
+        principal = principal_of(principal_for, engine, request, claims)
         return principal.workspace.id
 
     def uploader(request: Request, claims: Claims) -> str | None:
         """The uploading person, or None for a principal with no person (a service or test
         principal): the upload then records no uploader."""
-        found = principal_for(engine, claims, request.headers.get("x-workspace-id"))
+        found = principal_of(principal_for, engine, request, claims)
         return getattr(getattr(found, "user", None), "id", None)
 
     def refuse_if_restricted(workspace_id: str) -> None:

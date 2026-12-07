@@ -37,6 +37,7 @@ from sqlalchemy.engine import Connection, Engine
 from selecta.admin import http
 from selecta.authz.check import Actor, authorize
 from selecta.billing import plans, stripe_sync
+from selecta.identity.route_access import principal_of
 from selecta.identity.routes import principal_or_refusal
 from selecta.identity.tokens import Claims
 from selecta.persistence import db_now, transaction
@@ -65,14 +66,11 @@ def install_routes(
     current_claims: Callable[..., Claims],
     principal_for: Callable[..., Any] = principal_or_refusal,
 ) -> None:
-    def member(request: Request, claims: Claims):
-        return principal_for(engine, claims, request.headers.get("x-workspace-id"))
-
     @app.get("/api/account/survey")
     def survey_standing(
         request: Request, claims: Claims = Depends(current_claims)  # noqa: B008
     ) -> dict[str, Any]:
-        who = member(request, claims)
+        who = principal_of(principal_for, engine, request, claims)
         with transaction(engine, who.workspace.id) as conn:
             return must_have.standing(conn, who, db_now(conn))
 
@@ -80,7 +78,7 @@ def install_routes(
     def survey_answer(
         body: Answers, request: Request, claims: Claims = Depends(current_claims)  # noqa: B008
     ) -> dict[str, Any]:
-        who = member(request, claims)
+        who = principal_of(principal_for, engine, request, claims)
         with transaction(engine, who.workspace.id) as conn:
             if not must_have.used_enough(conn, who):
                 raise HTTPException(
@@ -105,7 +103,7 @@ def install_routes(
     def survey_dismiss(
         request: Request, claims: Claims = Depends(current_claims)  # noqa: B008
     ) -> dict[str, Any]:
-        who = member(request, claims)
+        who = principal_of(principal_for, engine, request, claims)
         with transaction(engine, who.workspace.id) as conn:
             count = must_have.dismiss(
                 conn, workspace_id=who.workspace.id, user_id=who.user.id, now=db_now(conn)

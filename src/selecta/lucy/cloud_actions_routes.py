@@ -31,6 +31,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.engine import Engine
 
 from selecta.authz.roles import WorkspaceAction
+from selecta.identity.route_access import allowed_principal
 from selecta.identity.tokens import Claims
 from selecta.lucy import cloud_actions, cloud_cards, cloud_settings
 from selecta.lucy import cloud_actions_run as run
@@ -84,9 +85,8 @@ def install(app: FastAPI, *, engine: Engine, current_claims: Callable[..., Claim
         """The person, and their own action: the workspace named first, then their settings
         and the flag, then the row (another person's answers exactly like a made-up id),
         then the permission its kind needs."""
-        principal = principal_for(engine, claims, request.headers.get("x-workspace-id"))
-        if not principal.can(WorkspaceAction.MIXES_READ):
-            raise HTTPException(status_code=403, detail={"code": "not_allowed"})
+        principal = allowed_principal(principal_for, engine, request, claims,
+                                      WorkspaceAction.MIXES_READ)
         ws = principal.workspace.id
         with transaction(engine, ws) as conn:
             choices = cloud_settings.choices(conn, principal.user.id)

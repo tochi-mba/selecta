@@ -65,13 +65,12 @@ from selecta.business.commercial_facts import (
     SqlFacts,
 )
 from selecta.business.terms import CURRENT_BUSINESS_TERMS_VERSION
+from selecta.identity.route_access import NOT_FOUND, business_principal
 from selecta.identity.tokens import Claims
 from selecta.persistence import db_now, transaction
 
 FLAG = "business.billing"
 REFUND_PERMISSION = "business.billing.refund"
-BUSINESS = "business"
-NOT_FOUND = {"code": "not_found"}
 CSV_NAME = "selectadj-cost-breakdown.csv"
 MAX_STAFF_AMOUNT_MINOR = 1_000_000
 
@@ -244,9 +243,7 @@ def install_routes(
 
     @contextmanager
     def owner(request: Request, claims: Claims) -> Iterator[tuple[Connection, Any, Any, float]]:
-        found = principal_for(engine, claims, request.headers.get("x-workspace-id"))
-        if found.workspace.kind != BUSINESS:
-            raise HTTPException(status_code=404, detail=dict(NOT_FOUND))
+        found = business_principal(principal_for, engine, request, claims)
         if _role(found) not in BILLING_ROLES:
             raise HTTPException(status_code=403, detail={
                 "code": "billing_not_permitted",

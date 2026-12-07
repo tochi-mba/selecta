@@ -33,6 +33,7 @@ from selecta.ai.usage_schema import lucy_usage_ledger
 from selecta.billing import plans, stripe_sync
 from selecta.cloud_brain import export as song_facts_export
 from selecta.flags.rules import user_flag_preferences
+from selecta.identity.route_access import principal_of
 from selecta.identity.tokens import Claims
 from selecta.lucy import cloud_settings as lucy_cloud
 from selecta.lucy import cloud_store as lucy_conversations
@@ -165,7 +166,7 @@ def install_routes(
         request: Request,
         claims: Claims = Depends(current_claims),  # noqa: B008
     ) -> FileResponse:
-        principal = principal_for(engine, claims, request.headers.get("x-workspace-id"))
+        principal = principal_of(principal_for, engine, request, claims)
         workspace = principal.workspace
         if workspace.kind != "personal" or workspace.owner_user_id != principal.user.id:
             raise HTTPException(status_code=403, detail={"code": "personal_workspace_required"})

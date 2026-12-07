@@ -27,6 +27,7 @@ from selecta import flags
 from selecta.billing import plans, stripe_sync
 from selecta.flags import cloud_gate
 from selecta.flags.rules import RulesCache
+from selecta.identity.route_access import principal_of
 from selecta.identity.tokens import Claims
 from selecta.persistence import db_now, transaction
 from selecta.rooms import first_free, limits, tiers
@@ -178,7 +179,7 @@ def install_routes(
             raise refusal(error) from error
 
     def opening(request: Request, claims: Claims) -> str:
-        found = principal_for(engine, claims, request.headers.get("x-workspace-id"))
+        found = principal_of(principal_for, engine, request, claims)
         return may_open(engine, found, rules)
 
     @app.post("/api/rooms", status_code=201)
@@ -200,7 +201,7 @@ def install_routes(
     def current_room(
         request: Request, claims: Claims = Depends(current_claims)  # noqa: B008
     ) -> dict[str, Any]:
-        host = principal_for(engine, claims, request.headers.get("x-workspace-id"))
+        host = principal_of(principal_for, engine, request, claims)
         workspace_id = host.workspace.id
         service = rooms()
         room = service.current_room(workspace_id)

@@ -25,12 +25,12 @@ from sqlalchemy.engine import Engine
 from selecta.business import playlog
 from selecta.business.commercial_audit import audit
 from selecta.business.commercial_facts import FactsSource, SqlFacts
+from selecta.identity.route_access import NOT_FOUND, business_principal
 from selecta.identity.tokens import Claims
 from selecta.persistence import db_now, transaction
 
 FLAG = "business.licensing"
 MAX_DAYS = 366
-NOT_FOUND = {"code": "not_found"}
 _DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
@@ -86,9 +86,7 @@ def install_routes(
         output: str = Query("json", alias="format", pattern="^(json|csv)$"),
         claims: Claims = Depends(current_claims),  # noqa: B008
     ):
-        found = principal_for(engine, claims, request.headers.get("x-workspace-id"))
-        if found.workspace.kind != "business":
-            raise HTTPException(status_code=404, detail=dict(NOT_FOUND))
+        found = business_principal(principal_for, engine, request, claims)
         role = _role(found)
         with transaction(engine, found.workspace.id) as conn:
             org = facts_source.organisation(conn, found.workspace.id)

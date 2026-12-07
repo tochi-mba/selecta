@@ -21,6 +21,7 @@ from sqlalchemy.engine import Engine
 from selecta.business import device_cookie, entitlement_gates
 from selecta.flags import cloud_gate
 from selecta.flags.rules import RulesCache
+from selecta.identity.route_access import principal_of
 from selecta.identity.tokens import Claims
 from selecta.persistence import db_now, transaction
 from selecta.playback import (
@@ -135,7 +136,7 @@ def install_routes(
     zones: ZoneDirectory,
 ) -> None:
     def principal(request: Request, claims: Claims, flag_id: str = "devices"):
-        found = principal_for(engine, claims, request.headers.get("x-workspace-id"))
+        found = principal_of(principal_for, engine, request, claims)
         with transaction(engine, found.workspace.id) as conn:
             cloud_gate.require(conn, found, flag_id, rules)
         return found

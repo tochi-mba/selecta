@@ -25,12 +25,12 @@ from sqlalchemy.engine import Connection, Engine
 
 from selecta.business.access import BusinessError
 from selecta.business.access import guard as business_guard
+from selecta.identity.route_access import NOT_FOUND, business_principal
 from selecta.identity.tokens import Claims
 from selecta.persistence import db_now, new_id, transaction
 from selecta.storage.keys import original_key
 from selecta.storage.schema import assets, upload_sessions
 
-NOT_FOUND = {"code": "not_found"}
 MAX_SONGS = 500
 
 
@@ -119,9 +119,7 @@ def install_routes(app: FastAPI, *, engine: Engine, current_claims: Callable[...
     @app.post("/api/business/library/copy-from-personal")
     def copy_from_personal(body: CopyBody, request: Request,
                            claims: Claims = Depends(current_claims)):  # noqa: B008
-        found = principal_for(engine, claims, request.headers.get("x-workspace-id"))
-        if found.workspace.kind != "business":
-            raise HTTPException(status_code=404, detail=dict(NOT_FOUND))
+        found = business_principal(principal_for, engine, request, claims)
         personal = principal_for(engine, claims, None)
         if personal.workspace.kind == "business" or personal.workspace.id == found.workspace.id:
             raise HTTPException(status_code=404, detail=dict(NOT_FOUND))
