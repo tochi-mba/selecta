@@ -1,4 +1,4 @@
-"""Business checkout and the Stripe webhook (ADR-0447 BZ-0447-04, -06), Stripe test mode only.
+"""Business checkout and the Stripe webhook (ADR-0447), Stripe test mode only.
 
 - `POST /api/business/billing/checkout` (owner or admin, also needs `business.signups`, the
   selling switch): records the B2B answers (`billing_b2b.record_checkout`: business

@@ -1,4 +1,4 @@
-"""Managing pilot organisations from the staff console (ADR-0452 BZ-0452-13, ADR-0453 S8).
+"""Managing pilot organisations from the staff console (ADR-0452, ADR-0453 S8).
 
 Every pilot has a `business_pilots` row (written by `pilot.create_pilot`): its allowance, end
 date and status. Staff list pilots and, with a reason that goes to the audit, extend the end

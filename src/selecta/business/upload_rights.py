@@ -1,5 +1,5 @@
-"""Business uploads: the rights attestation per upload batch and ISRC from tags (ADR-0449
-BZ-0449-04, -07), hooked into the hosted upload path (`storage.api`) while `business.licensing`
+"""Business uploads: the rights attestation per upload batch and ISRC from tags (ADR-0449),
+hooked into the hosted upload path (`storage.api`) while `business.licensing`
 is on.
 
 **Batches.** Before files go into an organisation library, the uploader confirms the upload

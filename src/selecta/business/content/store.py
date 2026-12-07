@@ -258,7 +258,7 @@ def record_tag_reading(conn: Connection, *, organisation_id: str, workspace_id: 
 
 def record_upload_tag(conn: Connection, workspace_id: str, song_id: str, reading: str, *,
                       now: float) -> bool:
-    """A song uploaded to an organisation library takes its file's tag reading (BZ-0450-02).
+    """A song uploaded to an organisation library takes its file's tag reading.
 
     Personal workspaces, and organisations while `business.content_controls` is off, keep no
     flags, so this does nothing for them. An organisation's id is its workspace id (BZ-1).

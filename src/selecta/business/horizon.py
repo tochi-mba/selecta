@@ -1,4 +1,4 @@
-"""Each kiosk zone's horizon with rendered transitions (ADR-0446 BZ-0446-01, BZ-0446-11).
+"""Each kiosk zone's horizon with rendered transitions (ADR-0446).
 
 The zone session's programme from the playing song on (`health.programme_horizon`) becomes a
 timeline of songs joined by rendered seams, the same `seam.render` work and worker the Cloud
@@ -332,7 +332,7 @@ def tick(engine: Engine) -> dict[str, int]:
 
 
 def protected_artifact_ids(conn: Connection, workspace_id: str) -> set[str]:
-    """Seam and analysis artifacts any of this workspace's zone horizons use (BZ-0446-11)."""
+    """Seam and analysis artifacts any of this workspace's zone horizons use."""
     from selecta.playback.schema import playback_sessions
     from selecta.work.schema import artifacts
 

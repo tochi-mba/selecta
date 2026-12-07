@@ -1,5 +1,5 @@
 """Kiosk players: pairing by code, the kiosk token and device key, versions, unpair and replace
-(ADR-0445, BZ-0445-02, 03, 08, 11).
+(ADR-0445, 03, 08, 11).
 
 - **Pairing.** An unpaired kiosk calls `start_pairing` with the public half of a non-extractable
   WebCrypto P-256 key and a random machine id. It gets a six-character code (10 minutes, single

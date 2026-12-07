@@ -1,4 +1,4 @@
-"""Dunning without silence (ADR-0447 BZ-0447-09).
+"""Dunning without silence (ADR-0447).
 
 A failed payment, a lost dispute, a failed VAT recheck at renewal or an expired enterprise
 contract starts a 14-day grace period on the organisation's `biz_subscriptions` row:

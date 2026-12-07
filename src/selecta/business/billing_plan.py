@@ -1,4 +1,4 @@
-"""Quantity changes as they happen, and downgrades the owner chooses (ADR-0447 BZ-0447-03, -10).
+"""Quantity changes as they happen, and downgrades the owner chooses (ADR-0447).
 
 **Adding is immediate.** After a successful request that can change what an organisation is
 billed for (a venue or zone added, paused, resumed or archived, a person joining or removed),

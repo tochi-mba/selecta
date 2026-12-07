@@ -1,4 +1,4 @@
-"""The bulk explicit-flag editor and CSV import (ADR-0450, BZ-0450-04).
+"""The bulk explicit-flag editor and CSV import (ADR-0450).
 
 `select_songs` picks songs by search and filters; `preview` says what would change ("Marking
 214 songs as clean"); `apply` writes them as one batch that `undo` puts back exactly. A CSV

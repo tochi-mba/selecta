@@ -1,4 +1,4 @@
-"""Business checkout, B2B VAT and invoices (ADR-0447 BZ-0447-06, -07, -08).
+"""Business checkout, B2B VAT and invoices (ADR-0447).
 
 Checkout records that the buyer acts for a business, the business terms version (ADR-0449),
 the company name, billing address and tax ID. It never carries the consumer cancellation

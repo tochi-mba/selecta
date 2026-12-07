@@ -1,4 +1,4 @@
-"""The play-log export route (ADR-0449 BZ-0449-06), behind `business.licensing`.
+"""The play-log export route (ADR-0449), behind `business.licensing`.
 
 `GET /api/business/play-log/export?venue_id=...&from=YYYY-MM-DD&to=YYYY-MM-DD` answers the
 venue's play log for those days (in the venue's own time zone, both days included) as CSV text

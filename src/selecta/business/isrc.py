@@ -1,4 +1,4 @@
-"""ISRC capture for business play logs (ADR-0449 BZ-0449-07).
+"""ISRC capture for business play logs (ADR-0449).
 
 An ISRC is 12 characters: country (2 letters), registrant (3 letters or digits), year (2 digits)
 and designation (5 digits), often written CC-XXX-YY-NNNNN. It is read from tags on upload, can

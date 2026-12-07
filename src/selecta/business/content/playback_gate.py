@@ -1,4 +1,4 @@
-"""Staff "play next" and steering respect the content rules (ADR-0450, BZ-0450-10).
+"""Staff "play next" and steering respect the content rules (ADR-0450).
 
 A business zone's programme is set by a controller's `set_programme` (staff play-next, the
 kiosk's own planner). `playback.zone_session.zone_submit_command` calls `refused_in_programme`

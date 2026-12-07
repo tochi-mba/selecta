@@ -112,7 +112,7 @@ def _find_type(territory: str, licence_type: str) -> LicenceType | None:
 
 
 # ---------------------------------------------------------------------------------------------
-# Plain-words onboarding explainer (BZ-0449-08 renders it)
+# Plain-words onboarding explainer, which the business onboarding page renders
 
 NOT_LEGAL_ADVICE = (
     "SelectaDJ does not give legal advice. This is a plain-words summary to help you find the "

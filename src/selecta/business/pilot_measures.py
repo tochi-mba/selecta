@@ -1,4 +1,4 @@
-"""Scouting pilot success measures, computed from real play and heartbeat data (BZ-0441-06).
+"""Scouting pilot success measures, computed from real play and heartbeat data.
 
 The pilot kit (docs/verification/bz-pilot-kit.md) names five measures. Four come from rows the
 product already writes; the fifth is a person's answer:

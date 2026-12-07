@@ -1,4 +1,4 @@
-"""Writes the business play log as zones play (ADR-0449 BZ-0449-05), behind `business.licensing`.
+"""Writes the business play log as zones play (ADR-0449), behind `business.licensing`.
 
 The server learns a zone moved to the next song from its speaker's check-in
 (`playback.zone_session.zone_heartbeat`). When the song index or the mix changes, the song that

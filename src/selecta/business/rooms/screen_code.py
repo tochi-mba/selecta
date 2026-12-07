@@ -1,4 +1,4 @@
-"""The rotating on-screen code (ADR-0451, BZ-0451-03).
+"""The rotating on-screen code (ADR-0451).
 
 In on-screen mode the zone's big screen shows a short code that changes every 15 minutes, and a
 request is only taken with the code showing now. The code is derived, never stored: an HMAC of

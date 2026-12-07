@@ -1,4 +1,4 @@
-"""Business SLO per zone per month, and service-credit proposals (ADR-0448 BZ-0448-09).
+"""Business SLO per zone per month, and service-credit proposals (ADR-0448).
 
 Each scheduled opening minute of a zone is classified from kiosk heartbeats and the play log:
 

@@ -1,4 +1,4 @@
-"""The five business roles and the two device kinds, as code-defined bundles (BZ-0452-01).
+"""The five business roles and the two device kinds, as code-defined bundles.
 
 | Role | Scope | Can | Cannot |
 | Owner | organisation | everything | remove the last owner |

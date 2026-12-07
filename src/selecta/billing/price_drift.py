@@ -1,4 +1,4 @@
-"""Plan price drift for staff: the overview's line and its alert (T-20261129-91ed).
+"""Plan price drift for staff: the overview's line and its alert.
 
 `live_prices.drift_line` is one plain line when what the site shows is not the built-in
 catalogue, or when live prices are on and Stripe could not be read. It used to show only inside

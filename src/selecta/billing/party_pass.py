@@ -1,4 +1,4 @@
-"""The Party Night Pass (PR #210 Phase 6, flag `billing.party_pass`): crediting and spending.
+"""The Party Night Pass (flag `billing.party_pass`): crediting and spending.
 
 One one-off payment, through Checkout in payment mode as a Lucy pack is, buys one room on Pro's
 terms for a host on Free or Plus. The pass lasts 24 hours from when it was paid

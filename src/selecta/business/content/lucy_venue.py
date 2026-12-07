@@ -1,4 +1,4 @@
-"""Lucy's venue tools (ADR-0450 "Who must respect the rules", BZ-0450-10).
+"""Lucy's venue tools (ADR-0450 "Who must respect the rules").
 
 When Lucy programmes a business zone, her song tools see only the zone's effective pool at the
 time in question, never the whole organisation library; a proposal is checked again against the

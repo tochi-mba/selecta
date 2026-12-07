@@ -1,4 +1,4 @@
-"""Resolve the caller in an organisation and check one permission at one venue (BZ-0452-02).
+"""Resolve the caller in an organisation and check one permission at one venue.
 
 - `can()` is pure: does this actor hold `permission` at this venue (or zone)?
 - `require()` resolves the zone to its venue through the directory, answers 404 for a venue that

@@ -1,4 +1,4 @@
-"""Reading an ISRC out of a file's tags, with nothing else attached (ADR-0449 BZ-0449-07).
+"""Reading an ISRC out of a file's tags, with nothing else attached (ADR-0449).
 
 `selecta.business.isrc` is the feature: edits, coverage, the tables. This module is only the
 part that touches a file, kept apart because the upload check runs it inside its sandboxed

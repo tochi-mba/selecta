@@ -1,4 +1,4 @@
-"""Crates: named, ordered sets of songs in an organisation library (ADR-0442, BZ-0442-04/06).
+"""Crates: named, ordered sets of songs in an organisation library (ADR-0442).
 
 A crate is organisation-wide (`venue_id` empty) or owned by one venue. A venue sees organisation
 crates and its own, never another venue's: asking for another venue's crate is NotFound.

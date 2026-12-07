@@ -1,4 +1,4 @@
-"""Cloud routes for storage add-ons and the Party Night Pass (PR #210 Phase 6).
+"""Cloud routes for storage add-ons and the Party Night Pass.
 
 Storage add-ons (flag `billing.storage_addons`, which needs the hosted grant):
 

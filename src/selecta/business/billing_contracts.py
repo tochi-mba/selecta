@@ -1,4 +1,4 @@
-"""Enterprise contracts outside Stripe (ADR-0447 BZ-0447-13).
+"""Enterprise contracts outside Stripe (ADR-0447).
 
 REX Technologies staff record a contract (term, venues, zones, seats, price, invoice terms) as an
 audited entitlement source. It never pretends Stripe charged anything: no Stripe call is made,

@@ -1,5 +1,5 @@
 """Business billing operations driven by Stripe: finishing a checkout and recording disputes
-(ADR-0447 BZ-0447-04, -06, -12).
+(ADR-0447).
 
 **Checkout.** The billing page records the B2B checkout (`billing_b2b.record_checkout`), then
 sends the owner to Stripe Checkout in setup mode to enter a card. When Stripe says the session

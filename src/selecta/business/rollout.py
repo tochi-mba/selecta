@@ -42,7 +42,7 @@ REGISTER = ROOT / "docs" / "verification" / "bz-gate-register.md"
 GO_RECORD = ROOT / "docs" / "verification" / "bz-go-no-go-record.md"
 ADR_DIR = ROOT / "docs" / "adr"
 
-# Tasks that must be Implemented before selling (BZ-0441-09).
+# Tasks that must be Implemented before selling.
 SELLING_PREREQUISITES = {
     "BZ-0449-11": "the hard legal gate (a lawyer's written view, recorded by the owner)",
     "BZ-0447-15": "the Stripe test-mode staging run and accountant review",
@@ -322,7 +322,7 @@ def check_signups_rules(
     build_on: bool,
     gate_s: Decision,
 ) -> list[str]:
-    """Every reason this `business.signups` rule change must be refused (BZ-0441-09)."""
+    """Every reason this `business.signups` rule change must be refused."""
     broad = broad_reasons(proposed, build_on=build_on)
     if not broad or not gate_s.no_go:
         return []

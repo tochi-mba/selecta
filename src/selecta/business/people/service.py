@@ -1,4 +1,4 @@
-"""People in an organisation: the list, invitations and offboarding (ADR-0452 BZ-0452-04/05/09).
+"""People in an organisation: the list, invitations and offboarding (ADR-0452).
 
 Connection-first: the caller owns the transaction and has already resolved the caller's
 `BusinessActor` (`guard.actor_for`). Every check goes through `guard.require` with the business

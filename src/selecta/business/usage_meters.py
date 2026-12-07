@@ -1,4 +1,4 @@
-"""Business usage meters (ADR-0448 BZ-0448-08), read from the rows the server enforces with.
+"""Business usage meters (ADR-0448), read from the rows the server enforces with.
 
 `usage_for` backs `GET /api/business/usage`. Every figure comes from the same functions
 `selecta.business.entitlements` uses to allow or refuse work, so a meter can't disagree with

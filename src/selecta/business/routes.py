@@ -10,7 +10,7 @@ missing organisation, so a personal account learns nothing about organisations. 
 - `POST /api/business/orgs` (self-serve sign-up) also needs `business.signups`; while selling is
   off, organisations come only from the staff pilot route (`business.admin_routes`).
 - `GET /api/business/venues/{venue_id}/activity` reads the venue's 90-day activity log (skip,
-  steer, volume, approve; ADR-0452 BZ-0452-12) for a member holding `business.activity.read` there.
+  steer, volume, approve; ADR-0452) for a member holding `business.activity.read` there.
 - `GET /api/workspaces` is owned by `business.workspaces` and lists a business workspace only
   when `business.orgs` is on for that organisation.
 
@@ -151,7 +151,7 @@ def install_routes(
 
     def need(conn: Connection, found, workspace_id: str, permission: str, *,
              venue_id: str | None = None, zone_id: str | None = None):
-        """ADR-0452 BZ-0452-02: one business permission at the venue (or zone) for this person.
+        """ADR-0452: one business permission at the venue (or zone) for this person.
         Out of scope answers 404 like a missing venue; in scope without the role answers 403."""
         try:
             actor = business_guard.actor_for(

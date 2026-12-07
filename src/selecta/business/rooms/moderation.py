@@ -1,4 +1,4 @@
-"""Abuse handling and guest data retention for standing rooms (ADR-0451, BZ-0451-09).
+"""Abuse handling and guest data retention for standing rooms (ADR-0451).
 
 Part of `ZoneRooms`. Staff can remove a guest, ban one for a day or 7 days, and pause or resume
 requests for a zone; pausing changes nothing else and resuming undoes it. Bans hold the guest's

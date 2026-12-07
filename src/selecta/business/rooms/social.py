@@ -46,7 +46,7 @@ DEFAULTS: dict[str, Any] = {
     "screen_reactions": True,
     "screen_dedications": True,
     "screen_recap": True,
-    # T-20261125-1b96: a venue's screen shows catalogue covers only once the venue says so
+    # A venue's screen shows catalogue covers only once the venue says so
     # (`rooms.display_covers`): a wrong match or an explicit sleeve would face a whole room.
     "screen_covers": False,
 }
@@ -113,7 +113,7 @@ class SocialMixin:
                 lines.VENUE)],
             "screens": self.screens(conn, room, self.clock()),
             "display_on": self.flag_on("business.rooms.display"),
-            # T-20261125-1b96: covers on the patron screen, off until the venue says so
+            # Covers on the patron screen, off until the venue says so
             "covers_on": self.flag_on("business.rooms.display")
             and self.flag_on("rooms.display_covers"),
         }

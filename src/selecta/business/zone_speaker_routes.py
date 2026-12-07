@@ -1,4 +1,4 @@
-"""What a staff browser plays when it becomes a zone's speaker ("Play here", ADR-0443 BZ-0443-05).
+"""What a staff browser plays when it becomes a zone's speaker ("Play here", ADR-0443).
 
 A kiosk reads its zone's music through its device token (`/api/kiosk/horizon` and
 `/api/kiosk/segment-url`). A signed-in staff member's browser that takes over the zone lease

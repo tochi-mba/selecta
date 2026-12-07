@@ -1,4 +1,4 @@
-"""The kiosk's side of Rooms for Business (ADR-0451 BZ-0451-03, 05, 07; ADR-0450 BZ-0450-10).
+"""The kiosk's side of Rooms for Business (ADR-0451, 05, 07; ADR-0450).
 
 The Rooms routes for a zone's player (`GET /api/zones/{zone_id}/requests/next`, `POST
 .../played`, `GET .../room/screen-code`, `POST .../venue-network`) take the device's token in an

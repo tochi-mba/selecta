@@ -1,4 +1,4 @@
-"""The server side of the business terms gate (ADR-0449 BZ-0449-09), while `business.licensing`
+"""The server side of the business terms gate (ADR-0449), while `business.licensing`
 is on.
 
 When the current SelectaDJ business terms are not accepted, every request that changes an

@@ -1,4 +1,4 @@
-"""Zone alert emails (ADR-0445 BZ-0445-10) through the repository's mail path (`notify.mail`).
+"""Zone alert emails (ADR-0445) through the repository's mail path (`notify.mail`).
 
 `collecting_notify` wraps the outbox notification: inside the alert sweep's transaction it
 writes the `zone.alert` event (which the manager views read) and works out who should get an

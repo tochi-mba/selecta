@@ -1,4 +1,4 @@
-"""Business pricing and release-gate routes (ADR-0441 BZ-0441-05 and -09, ADR-0454 BZ-0454-13/14).
+"""Business pricing and release-gate routes (ADR-0441, ADR-0454).
 
 - `GET /api/business/pricing?currency=GBP`: the per-venue price ex VAT, extra zones and seats,
   annual prices, the volume tier, the Enterprise threshold and the trial, from

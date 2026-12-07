@@ -106,7 +106,7 @@ def _stamp(value: Any) -> float | None:
 
 def upcoming_pause(raw: Mapping[str, Any], now: float) -> tuple[float, float | None] | None:
     """A pause chosen in the portal that has not started: when it starts and, when one is set,
-    when Stripe starts the plan again (T-20261129-3f80).
+    when Stripe starts the plan again.
 
     The portal keeps both on the subscription schedule it creates, not on the subscription:
     `schedule.pause_schedules[].pause.pause_at` and `.resume.resume_at` in Unix seconds, each

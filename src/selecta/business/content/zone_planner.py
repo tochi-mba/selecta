@@ -1,4 +1,4 @@
-"""The zone's horizon under the content rules (ADR-0450, BZ-0450-08 and BZ-0450-11).
+"""The zone's horizon under the content rules (ADR-0450).
 
 `business.horizon` (the kiosk zone's next four hours) calls `content_horizon` on every read and
 every render tick, so the cached horizon is re-checked against the zone's current policy

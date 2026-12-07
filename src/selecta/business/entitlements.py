@@ -79,7 +79,7 @@ LUCY_MODEL_CLASS: Mapping[str, str] = {"quick": "haiku", "planning": "sonnet", "
 RENDER_AHEAD_MAX_S = 4 * 3600.0
 # Per-zone daily CPU budget for render-ahead, in reference-worker seconds. 90 CPU minutes covers
 # a 14-hour opening at roughly one 20 s seam render every 3 minutes, with room for re-renders.
-# An estimate (ADR-0448 BZ-0448-10 replaces it with scouting measurements).
+# An estimate (ADR-0448 replaces it with scouting measurements).
 RENDER_CPU_BUDGET_S_PER_ZONE_DAY = 90 * 60.0
 STAGGER_WINDOW_S = 30 * 60.0
 COST_ALERT_LEVELS = (0.5, 0.8)

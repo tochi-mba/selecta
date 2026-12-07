@@ -1,4 +1,4 @@
-"""The organisation library as song facts for the content engine (ADR-0450, BZ-0450-07).
+"""The organisation library as song facts for the content engine (ADR-0450).
 
 `SqlSongFacts` is the production `SongFactsSource`: every live upload in the organisation
 workspace (`assets`, whose id is the song id the library page, crates, flags and blocklists use),

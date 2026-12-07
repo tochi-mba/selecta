@@ -1,5 +1,5 @@
 """Create the SelectaDJ for Business products, prices and volume coupon in Stripe test mode
-(ADR-0447 BZ-0447-01), and print the price map for `SELECTA_BUSINESS_STRIPE_PRICES`.
+(ADR-0447), and print the price map for `SELECTA_BUSINESS_STRIPE_PRICES`.
 
 Run `SELECTA_FLAGS="+business.orgs +business.billing" uv run selecta business-stripe-setup`
 with a test-mode key in `SELECTA_STRIPE_SECRET_KEY` (the command belongs to `business.billing`).

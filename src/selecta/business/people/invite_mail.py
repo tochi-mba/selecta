@@ -1,4 +1,4 @@
-"""The invitation email (ADR-0452 BZ-0452-05) through the repository's mail path (`notify.mail`).
+"""The invitation email (ADR-0452) through the repository's mail path (`notify.mail`).
 
 The accept link carries a one-time token that the database keeps only as a hash, so the email
 cannot be built later by the `emails` maintenance task from stored rows: it is sent once, right

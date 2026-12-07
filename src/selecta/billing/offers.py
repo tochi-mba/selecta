@@ -1,4 +1,4 @@
-"""What SelectaDJ sells beside the plans (PR #210 Phase 6): storage add-ons, the Party Night Pass
+"""What SelectaDJ sells beside the plans: storage add-ons, the Party Night Pass
 and the named Lucy packs.
 
 - **Storage add-ons** (100, 250 and 500 GB, monthly or yearly) are a second item on the plan's
@@ -11,7 +11,7 @@ and the named Lucy packs.
   (`billing.party_pass`).
 - **Lucy packs** (Boost and Marathon) are sold on the existing prepaid path (`lucy_packs`,
   `SELECTA_STRIPE_PACK_PRICES`, flag `lucy.extra_usage`). Their units here are proposals for the
-  owner (T-20261125-4771); the catalogue in the setting is what is sold.
+  owner; the catalogue in the setting is what is sold.
 
 Amounts here are the built-in prices the pages print. No price is created here and Stripe is
 never asked: the Stripe price ids come from `SELECTA_STRIPE_OFFER_PRICES`, a JSON object of
@@ -93,7 +93,7 @@ class PackOffer:
     pence: int
     # Usage units (millionths of a US dollar of Lucy). A proposal sized so a fully spent pack
     # keeps about half its price after VAT and fees (`usage.unit_economics`); the owner sets
-    # the real ones (T-20261125-4771) in SELECTA_STRIPE_PACK_PRICES.
+    # the real ones in SELECTA_STRIPE_PACK_PRICES.
     units: int
 
 

@@ -1,4 +1,4 @@
-"""Live zones plan their music from their daypart programme (ADR-0444 BZ-0444-08 to -11).
+"""Live zones plan their music from their daypart programme (ADR-0444).
 
 A maintenance task on the leader (`business.zone_autoplan`, every 60 s while
 `business.schedules` is on). For each zone that has a programme and a playback session, inside or
