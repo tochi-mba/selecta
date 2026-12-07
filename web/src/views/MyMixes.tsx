@@ -6,13 +6,12 @@ import { getDraftNames } from '../state/draftNames';
 import { occurrenceKeys, orderOf } from '../state/readiness';
 import { CurrentMix, NoCurrentMix } from './CurrentMix';
 import { Drafts } from './Drafts';
-import { selectInEditor } from './Mix';
+import { RECENT_DRAFT_KEY, selectInEditor } from './Mix';
 import { ViewProps } from './shared';
 import { Action } from '../ui/controls';
 import { Icon } from '../ui/Icon';
 import { PageLink } from '../shell/PageLink';
 
-const RECENT_DRAFT_KEY = 'selecta.recentDraft';
 // r8a: My Mixes redraws with the music clock (the current mix says Playing or Paused), and its list of
 // drafts mustn't redraw with it. Memoised, and handed functions that never change.
 const StableDrafts = memo(Drafts);

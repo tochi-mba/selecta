@@ -1,10 +1,10 @@
 {
-  "about": "Worker pools as code (ADR-0396, docs/saas/04-queue-and-scheduling.md 4A.6). Read by selecta.work.autoscale; tests/test_cloud_autoscale.py parses it. Costs are the beta Modal estimates from docs/saas/13-hosting-and-cost.md and are checked against the first staging invoice.",
+  "about": "Worker pools as code (ADR-0396, docs/saas/04-queue-and-scheduling.md 4A.6). Read by selecta.work.autoscale; tests/test_cloud_autoscale.py parses it. Costs are the beta Modal estimates from docs/saas/13-hosting-and-cost.md and are checked against the first staging invoice. The one place for each pool's size: infra/modal/selecta_workers.py reads cpu, memory_mb, max_workers (as each environment's max_containers) and timeout_s (default 3600) from here, so the autoscaler and the Modal functions always agree (T-20261129-6848). A worker runs one job at a time (workers/cloud.py registers slots=1), so slots_per_worker is 1. The gpu pool runs Spleeter on CPU; the T4 function and its CUDA image were removed (T-20261201-de83). The export pool joins FLAC parts (export.render version 2), so 2 vCPU and 2 GB, and a timeout of the job's 1800 s limit plus room to claim it (T-20261125-5759; to be checked against one export timed on a staging worker).",
   "pools": {
     "cpu-light": {
       "min_workers": 0,
-      "max_workers": 16,
-      "slots_per_worker": 2,
+      "max_workers": {"staging": 4, "production": 20},
+      "slots_per_worker": 1,
       "target_drain_s": 120,
       "p95_wait_target_s": 30,
       "daily_spend_ceiling_usd": 20,
@@ -12,7 +12,7 @@
     },
     "cpu-heavy": {
       "min_workers": 0,
-      "max_workers": 32,
+      "max_workers": {"staging": 2, "production": 10},
       "slots_per_worker": 1,
       "target_drain_s": 300,
       "p95_wait_target_s": 60,
@@ -22,23 +22,23 @@
     },
     "gpu": {
       "min_workers": 0,
-      "max_workers": 8,
+      "max_workers": {"staging": 1, "production": 4},
       "slots_per_worker": 1,
       "target_drain_s": 300,
       "p95_wait_target_s": 60,
       "daily_spend_ceiling_usd": 40,
       "warm_while_listening": true,
-      "primary": {"provider": "modal", "gpu": "T4", "cpu": 4, "memory_mb": 16384, "cost_per_hour_usd": 0.59, "speed_factor": 1.0},
-      "fallback": {"provider": "modal", "cpu": 8, "memory_mb": 16384, "cost_per_hour_usd": 0.48, "speed_factor": 0.15}
+      "primary": {"provider": "modal", "cpu": 8, "memory_mb": 16384, "cost_per_hour_usd": 0.48}
     },
     "export": {
       "min_workers": 0,
-      "max_workers": 8,
+      "max_workers": {"staging": 2, "production": 8},
       "slots_per_worker": 1,
       "target_drain_s": 1800,
       "p95_wait_target_s": 600,
       "daily_spend_ceiling_usd": 20,
-      "primary": {"provider": "modal", "cpu": 4, "memory_mb": 8192, "cost_per_hour_usd": 0.24}
+      "timeout_s": 2400,
+      "primary": {"provider": "modal", "cpu": 2, "memory_mb": 2048, "cost_per_hour_usd": 0.11}
     }
   }
 }

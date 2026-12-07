@@ -85,7 +85,7 @@ export function useZoneSpeaker({ api, workspaceId, zoneId, zoneName, speakerFor 
 
   const source = useCallback(async (index: number): Promise<string | null> => {
     let found = segments.current.find((item) => item.song_index === index);
-    if (!found) { await loadHorizon().catch(() => undefined); found = segments.current.find((item) => item.song_index === index); }
+    if (!found) { await loadHorizon().catch(() => undefined); found = segments.current.find((item) => item.song_index === index); } // a horizon that will not load leaves the song unfound, and null below says so
     if (!found) return null;
     const answer = await api<{ url: string }>(SPEAKER_ROUTES.segment(zoneId), { method: 'POST', body: JSON.stringify({ key: found.key }) }, workspaceId);
     return answer?.url ?? null;

@@ -21,7 +21,7 @@ vi.mock('../media', async (original) => ({
   rememberFolder: async (workspaceId: string) => { media.remembered.push(workspaceId); },
 }));
 
-const { applyImportEvent, ConnectMusic, summaryWords } = await import('./ConnectMusic');
+const { ConnectMusic, summaryWords } = await import('./ConnectMusic');
 
 const WS = 'ws';
 // `get` answers no row: with cloud.music_folders on, a lapsed song is listed only when no watched
@@ -71,14 +71,6 @@ const importCount = () => {
 };
 
 describe('Connect Music', () => {
-  it('folds importer events into one row per file, replacing in-progress stages', () => {
-    let rows = applyImportEvent([], { kind: 'file', name: 'a.mp3', stage: 'hashing' });
-    rows = applyImportEvent(rows, { kind: 'file', name: 'a.mp3', stage: 'registering' });
-    rows = applyImportEvent(rows, { kind: 'file', name: 'a.mp3', stage: 'done', songId: 3 });
-    rows = applyImportEvent(rows, { kind: 'file', name: 'b.mp3', stage: 'failed', reason: 'Not audio' });
-    expect(rows).toEqual([{ name: 'a.mp3', stage: 'done', duplicate: false }, { name: 'b.mp3', stage: 'failed', reason: 'Not audio' }]);
-  });
-
   it('says what an import did, and that a cancel changed nothing else', () => {
     expect(summaryWords(SUMMARY)).toBe('1 song connected, 1 could not be read.');
     expect(summaryWords({ ...SUMMARY, cancelled: true })).toMatch(/^Stopped\. .*Nothing else changed\.$/);

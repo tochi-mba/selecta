@@ -356,7 +356,7 @@ def add_routes(app, ctx) -> None:
             running[job_id] = cancel
             save(job)
         forget_old_records()
-        threading.Thread(target=run, args=(job, cancel), daemon=True).start()
+        threading.Thread(target=flags.carry(run), args=(job, cancel), daemon=True).start()
         return as_shown(job)
 
     @app.post("/api/exports/jobs/{job_id}/again")

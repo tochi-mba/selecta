@@ -4,7 +4,7 @@ import { KeyboardEvent, PointerEvent, useEffect, useId, useMemo, useRef, useStat
 import type { SongDetail } from '../api';
 import { clock } from '../lib';
 import { transportClock } from '../audio/transportWords';
-import { announce, Tooltip } from '../ui/controls';
+import { announce } from '../ui/controls';
 import { tick } from '../feel/haptics';
 import { useRevealed } from '../ui/Skeleton';
 import { useFeelPart } from './feelBits';

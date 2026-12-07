@@ -152,8 +152,11 @@ def test_a_song_arriving_mid_way_can_not_make_a_page_repeat_or_skip(client, conn
     assert second["total"] == 8
 
 
-@pytest.mark.parametrize("sort", ["title", "artist", "tempo", "recent"])
-def test_every_sort_pages_without_repeats(client, sort):
+@pytest.mark.parametrize("sort", ["title", "artist", "tempo", "recent", "album", "year"])
+def test_every_sort_pages_without_repeats(client, sort, conn):
+    # library.album_year: some songs have an album and year, the rest sort after them
+    conn.execute("UPDATE songs SET album='Same', year='2001' WHERE id IN (2,3,4)")
+    conn.commit()
     seen = []
     after = None
     while True:
@@ -167,6 +170,19 @@ def test_every_sort_pages_without_repeats(client, sort):
             break
     assert sorted(seen) == list(range(1, 8))
     assert len(seen) == len(set(seen))
+
+
+def test_album_and_year_sort_the_library_and_name_each_row(client, conn):
+    """library.album_year (T-20261125-fc01): oldest year first, songs with none last."""
+    conn.execute("UPDATE songs SET album='Zed', year='1999-05-01' WHERE id=5")
+    conn.execute("UPDATE songs SET album='Alpha', year='2010' WHERE id=3")
+    conn.commit()
+    by_year = client.get("/api/library", params={"state": "all", "sort": "year"}).json()["songs"]
+    assert [song["id"] for song in by_year[:2]] == [5, 3]
+    assert (by_year[0]["album"], by_year[0]["year"]) == ("Zed", 1999)
+    assert by_year[2]["album"] is None and by_year[2]["year"] is None
+    by_album = client.get("/api/library", params={"state": "all", "sort": "album"}).json()
+    assert [song["id"] for song in by_album["songs"][:2]] == [3, 5]
 
 
 def test_an_unknown_sort_falls_back_rather_than_reaching_the_database(client):

@@ -113,5 +113,5 @@ def test_a_history_file_with_no_row_reaches_the_memory(home):
 
 
 def test_flag_off_reads_no_table(home):
-    flags.use("")
+    flags.use("-core.engine_store")
     assert seam_mirror.states(home) is None and seam_mirror.ready(home) is None

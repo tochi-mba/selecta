@@ -21,6 +21,7 @@ from weftai._abort import AbortController
 from weftai.adapter.bind import bind_tool, format_invalid_plan
 from weftai.plan.types import PlanSchema
 
+from selecta import flags
 from selecta.lucy import (
     builtin,
     context,
@@ -95,7 +96,7 @@ class Runner:
             run=run,
         )
         thread = threading.Thread(
-            target=self._thread, args=(app, active), daemon=True, name=f"lucy-{run}"
+            target=flags.carry(self._thread), args=(app, active), daemon=True, name=f"lucy-{run}"
         )
         self.threads = [t for t in self.threads if t.is_alive()] + [thread]
         thread.start()

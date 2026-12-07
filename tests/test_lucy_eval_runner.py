@@ -448,7 +448,8 @@ class Scripted(ScriptedProvider):
 
 PLAIN = "-lucy.cloud_plans"
 """The flags a run on the older plain tools names: the baseline to compare the plan path with."""
-PLANS = "+lucy.cloud_plans"
+# lucy.actions_own off: the summary names the plain plan tool (T-20261206-2121)
+PLANS = "+lucy.cloud_plans,-lucy.actions_own"
 HELLO = [{"chunks": ["Hi! I can help with your music and mixes."], "tokens_in": 1000,
           "tokens_out": 20, "cache_read": 800}]
 SADE_PLAN = [

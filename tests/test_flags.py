@@ -154,6 +154,19 @@ def test_asking_for_a_flag_that_doesnt_exist_is_a_mistake():
         flags.on("no.such.flag")
 
 
+def test_on_if_known_treats_an_unknown_flag_as_off_and_build_only_ignores_bound_answers():
+    flags.use("-requests")
+    assert flags.on_if_known("no.such.flag") is False
+    assert flags.on_if_known("no.such.flag", build_only=True) is False
+    assert flags.on_if_known("export") is True
+    assert flags.on_if_known("requests") is False
+    with flags.bound({"requests": True, "export": False}):
+        assert flags.on_if_known("requests") is True
+        assert flags.on_if_known("export") is False
+        assert flags.on_if_known("requests", build_only=True) is False
+        assert flags.on_if_known("export", build_only=True) is True
+
+
 def test_require_names_the_feature():
     flags.use("-export")
     with pytest.raises(flags.FlagOff, match="Export is turned off"):

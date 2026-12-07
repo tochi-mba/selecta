@@ -51,8 +51,8 @@ export function audioSpeaker(audio: HTMLAudioElement, source: (index: number) =>
         void made.then((url) => { if (url?.startsWith('blob:')) URL.revokeObjectURL(url); }, () => undefined);
       }
     }
-    void copy(songIndex + 1).catch(() => undefined);
-    void copy(songIndex + 2).catch(() => undefined);
+    void copy(songIndex + 1).catch(() => undefined); // a copy made ahead is a head start only; play fetches the song again
+    void copy(songIndex + 2).catch(() => undefined); // a copy made ahead is a head start only
   };
 
   const clearFade = () => { window.clearInterval(fade); fade = 0; audio.volume = targetVolume; };
@@ -89,7 +89,7 @@ export function audioSpeaker(audio: HTMLAudioElement, source: (index: number) =>
       if (disposed || mine !== generation) return;
       try { audio.currentTime = Math.max(0, offsetMs / 1000); } catch { /* not seekable yet */ }
       audio.volume = targetVolume;
-      if (playing) await audio.play().catch(() => undefined);
+      if (playing) await audio.play().catch(() => undefined); // a refused play leaves the element paused, and position() reports paused
       else audio.pause();
     },
     stop(fadeMs) {
@@ -114,7 +114,7 @@ export function audioSpeaker(audio: HTMLAudioElement, source: (index: number) =>
       if (!fade) audio.volume = targetVolume;
     },
     pause() { audio.pause(); },
-    resume() { void audio.play().catch(() => undefined); },
+    resume() { void audio.play().catch(() => undefined); }, // a refused play leaves the element paused, and position() reports paused
     position(): Position | null {
       if (index < 0) return null;
       return { song_index: index, offset_ms: Math.round(audio.currentTime * 1000), state: audio.paused ? 'paused' : 'playing' };

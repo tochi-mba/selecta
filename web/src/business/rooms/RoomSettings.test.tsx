@@ -9,7 +9,8 @@ import type { Api } from '../../cloud/api';
 import { encodeQr } from '../../rooms/qr';
 import { BusinessContext, type BusinessCtx } from '../context';
 import { NOW, org, venue } from '../fixtures';
-import { cardLinks, printSheetHtml } from './printSheet';
+import { printSheetHtml } from './printSheet';
+import { joinUrl } from './roomsClient';
 import { RoomSettings } from './RoomSettings';
 import { ROOM_ROUTES, type PrintSheet, type RoomView } from './roomsClient';
 
@@ -115,7 +116,7 @@ describe('the print sheet', () => {
   };
 
   it('puts each zone link in a QR code that scans back to it', () => {
-    for (const { url } of cardLinks(sheet, 'https://selectadj.app/')) {
+    for (const url of sheet.zones.map((zone) => joinUrl(zone.join_url, 'https://selectadj.app/'))) {
       expect(url.startsWith('https://selectadj.app/r/')).toBe(true);
       expect(decode(url)).toBe(url);
     }

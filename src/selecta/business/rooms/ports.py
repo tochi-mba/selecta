@@ -198,7 +198,10 @@ class SessionPlayback:
                                    "length_s": song.duration_s,
                                    "play_key": f"{session.mix_revision_id or ''}:"
                                                f"{session.song_index}:{ref.song_id}",
-                                   "offset_s": max(0, session.offset_ms) / 1000.0}
+                                   "offset_s": max(0, session.offset_ms) / 1000.0,
+                                   # for the catalogue cover on the patron screen (1b96)
+                                   "song_id": int(ref.song_id),
+                                   "workspace_id": session.workspace_id}
                 return Playback(paused=session.state is not PlayState.PLAYING,
                                 now_playing=playing)
         except sa.exc.SQLAlchemyError:

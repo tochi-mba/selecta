@@ -180,8 +180,12 @@ class FakeRender:
 
 
 class FakeGitHub:
-    def __init__(self, newest=SHA_A, busy=False, manual=()):
+    def __init__(self, newest=SHA_A, busy=False, manual=(), workers=True):
         self.newest, self.busy, self.manual = newest, busy, list(manual)
+        self.workers = workers
+
+    def workers_deployed(self, sha):
+        return self.workers
 
     def newest_image(self):
         return self.newest
@@ -209,7 +213,8 @@ def test_wake_resumes_the_database_first_and_waits_for_it():
     out = power.wake(render, FakeGitHub(), CFG, quiet, pause=pauses.append, clock=lambda: 0.0)
     assert render.calls == ["resume dpg-1", *[f"resume srv-{n}" for n in CFG["services"]]]
     assert len(pauses) == 2
-    assert out == {"woke": "true", "current_tag": SHA_A, "deploy_tag": "", "wait_tag": SHA_A}
+    assert out == {"woke": "true", "current_tag": SHA_A, "deploy_tag": "", "wait_tag": SHA_A,
+                   "workers_tag": ""}
 
 
 def test_a_database_that_never_comes_back_fails_the_wake():
@@ -224,6 +229,15 @@ def test_a_wake_behind_main_deploys_the_newest_image():
     out = power.wake(FakeRender(asleep=True), FakeGitHub(newest=SHA_B), CFG, quiet,
                      pause=lambda _s: None, clock=lambda: 0.0)
     assert out["deploy_tag"] == SHA_B and out["wait_tag"] == SHA_B
+    assert out["workers_tag"] == SHA_B  # the workers follow the API from the same commit
+
+
+def test_a_wake_deploys_workers_left_behind_by_a_failed_modal_deploy():
+    """Render runs the newest image but the Modal deploy after it failed: the wake deploys
+    the workers on their own (T-20261206-b02e)."""
+    out = power.wake(FakeRender(asleep=True), FakeGitHub(workers=False), CFG, quiet,
+                     pause=lambda _s: None, clock=lambda: 0.0)
+    assert out["deploy_tag"] == "" and out["workers_tag"] == SHA_A and out["wait_tag"] == SHA_A
 
 
 def test_a_wake_on_an_unknown_build_without_github_waits_for_nothing():
@@ -317,6 +331,33 @@ def test_the_newest_built_image_skips_runs_whose_build_failed():
     assert github.newest_image() == SHA_A
 
 
+def _workers_runs(deploy_step: str, wake_step: str) -> FakeHttp:
+    step = power.WORKERS_STEP
+    return FakeHttp({
+        "/repos/o/r/actions/workflows/deploy.yml/runs": {"workflow_runs": [
+            {"id": 1, "head_sha": SHA_A, "created_at": "2026-12-05T10:00:00Z"}]},
+        "/repos/o/r/actions/runs/1/jobs": {"jobs": [
+            {"name": "Image", "steps": [{"name": "Build", "conclusion": "success"}]},
+            {"name": "Staging", "steps": [{"name": step, "conclusion": deploy_step}]}]},
+        "/repos/o/r/actions/workflows/cloud-power.yml/runs": {"workflow_runs": [
+            {"id": 2, "head_sha": SHA_B, "created_at": "2026-12-05T12:00:00Z"}]},
+        "/repos/o/r/actions/runs/2/jobs": {"jobs": [
+            {"name": "Sleep or wake", "steps": [{"name": step, "conclusion": wake_step}]}]},
+    })
+
+
+@pytest.mark.parametrize(("deploy_step", "wake_step", "deployed"), [
+    ("success", "skipped", True),
+    ("failure", "success", True),
+    ("failure", "skipped", False),
+    ("failure", "failure", False),
+])
+def test_the_workers_count_as_deployed_after_a_passing_modal_step(deploy_step, wake_step,
+                                                                  deployed):
+    github = power.GitHub(_workers_runs(deploy_step, wake_step), "o/r")
+    assert github.workers_deployed(SHA_A) is deployed
+
+
 def test_the_deployed_tag_is_read_from_the_newest_deploy_that_did_not_fail():
     render = power.Render(FakeHttp({"/services/srv-1/deploys": [
         {"deploy": {"status": "build_failed",
@@ -347,6 +388,16 @@ def test_the_workflow_titles_manual_runs_the_way_the_script_reads_them():
     run = job["steps"][1]["run"]
     # the schedule applies production first so staging's outputs drive the deploy steps
     assert run.index("apply --environment production") < run.index("apply --environment staging")
+    # the workers deploy whenever they are behind, from the image's own commit (b02e)
+    (modal,) = [step for step in job["steps"] if step.get("name") == power.WORKERS_STEP]
+    assert modal["if"] == "steps.power.outputs.workers_tag != ''"
+    assert modal["working-directory"] == "workers-build"
+    (checkout,) = [step for step in job["steps"]
+                   if step.get("with", {}).get("path") == "workers-build"]
+    assert checkout["with"]["ref"] == "${{ steps.power.outputs.workers_tag }}"
+    deploy = yaml.safe_load((ROOT / ".github" / "workflows" / "deploy.yml").read_text("utf-8"))
+    assert any(step.get("name") == power.WORKERS_STEP
+               for each in deploy["jobs"].values() for step in each.get("steps", []))
 
 
 def test_only_the_power_workflow_and_the_awake_check_read_the_render_key():

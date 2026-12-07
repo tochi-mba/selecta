@@ -146,6 +146,7 @@ calm notice (`web/src/cloud/BillingStanding.tsx`), dated in the person's own tim
 | The bank wants a payment confirmed (3D Secure, `incomplete` or `invoice.payment_action_required`) | Your bank wants you to confirm your last payment. | Confirm payment (portal) |
 | Cancelled, running to period end | Your {plan} plan ends on {date}. After that you're on Free. | Keep my plan (portal) |
 | Dropped to Free because payment failed (shown for 30 days) | Your {plan} plan ended on {date} because payment failed. Your music and mixes are still here. | none |
+| A pause chosen, not started (flag `billing.pause`, §8.8; Plan & billing only) | Your {plan} plan pauses on {date} and starts again on {date}. | Remove the pause (portal) |
 | Paused in the portal (flag `billing.pause`, §8.8) | Your {plan} plan has been paused since {date} and won't renew while it is. You're on Free until it starts again. Your music and mixes are still here. | Start it again (portal) |
 
 Dismissing hides that one event in this browser for good; a new state or date shows again. A
@@ -272,8 +273,19 @@ made, so the first real run is the owner's portal set-up in test mode):
   when it starts again (§8.6).
 - With the flag off for an account, a paused plan says nothing in the app, as before.
 
-Not built: the notice only appears once the pause has started. Between choosing a pause and the
-period end the plan is still active and only Stripe's portal shows the date (T-20261129-3f80).
+- Between choosing a pause and the period end the plan is still active. The portal keeps the
+  dates on a subscription schedule it creates, not on the subscription:
+  `pause_schedules[].pause.pause_at` and `.resume.resume_at` (Unix seconds), each with
+  `status.type` `scheduled` until it happens (Stripe's
+  [pause schedules guide](https://docs.stripe.com/billing/subscriptions/pause/schedules), API
+  2026-09-30.endive). Stripe's client reads every subscription with `expand[]=schedule`, the
+  webhook takes `subscription_schedule.created`, `.updated` and `.released` (the portal sends
+  them when a pause is chosen, removed, or the plan starts again early) and fetches the
+  subscription again, and `billing.standing.state = "pausing"` says the pause date with
+  `resumes_at`. Plan & billing shows "Your {plan} plan pauses on {date} and starts again on
+  {date}" with "Remove the pause", which opens the portal; the shell does not, since nothing
+  changes until the date (T-20261129-3f80). The three events must be added to the Stripe
+  webhook endpoints; `python setup_cloud.py --audit-stripe-webhook` names them until they are.
 
 ### 8.9 Live prices from Stripe (flag `billing.live_prices`)
 

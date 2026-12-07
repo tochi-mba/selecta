@@ -7,6 +7,7 @@ import { useMemo, useState } from 'react';
 import { Action } from '../../ui/controls';
 import { Select, TextField } from '../../ui/formControls';
 import { showToast } from '../../ui/toasts';
+import { LoadFailed } from '../components/LoadFailed';
 import { businessOn, useBusiness } from '../context';
 import type { Venue, Zone } from '../types';
 import { useLoad } from '../venue/useVenue';
@@ -31,7 +32,7 @@ function ZonePool({ zone, tools, disabled, now }: { zone: Zone; tools: ContentCl
   const [hours, setHours] = useState('4');
   const [error, setError] = useState('');
   const off = disabled != null;
-  if (pool.error && !pool.data) return <p role="alert">Couldn't read what {zone.name} can play. <button type="button" onClick={() => { void pool.reload(); }}>Retry</button></p>;
+  if (pool.error && !pool.data) return <LoadFailed retry={pool.reload}>Couldn't read what {zone.name} can play.</LoadFailed>;
   if (!pool.data) return <p role="status">Reading {zone.name}</p>;
   const data = pool.data;
   return <section className="biz-stack" aria-label={`${zone.name} pool`}>

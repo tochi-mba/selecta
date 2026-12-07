@@ -7,7 +7,6 @@ import { mixReadiness, occurrenceKeys, orderOf } from '../state/readiness';
 import { Action, announce, Dialog, Sheet } from '../ui/controls';
 import { Icon } from '../ui/Icon';
 import { useReducedMotion } from '../ui/useReducedMotion';
-import { PageLink } from '../shell/PageLink';
 import { Adder } from './Adder';
 import { RenameDraft } from './Drafts';
 import { AddGap, MoveHow, RowActions, SeamUnlessReplaced, SongInspector, SongLine } from './EditorRows';
@@ -61,7 +60,8 @@ export function selectedInEditor(player: ViewProps['player'], scope: string): Se
 /** Above this, rows skip being drawn until they're scrolled near. Everything stays in the page, so
  * focus, find-in-page and screen readers all carry on working, which virtualizing the list would break. */
 const LONG_MIX = 40;
-const RECENT_DRAFT_KEY = 'selecta.recentDraft';
+/** The draft last edited and its order, for My Mixes' way back; the one name for both pages. */
+export const RECENT_DRAFT_KEY = 'selecta.recentDraft';
 
 function FragmentRow({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
@@ -668,7 +668,7 @@ function MixView(props: ViewProps) {
       <main className="page mix" id="main">
         <MixSwitcher draftId={draftId} openDraft={openDraft} closeDraft={backToCurrent} />
         <p className="eyebrow">Draft</p>
-        <h1 className="display small">{mixName}</h1>
+        {renameForm ? <div className="editor-rename">{renameForm}</div> : <h1 className="display small">{mixName}</h1>}
         <p className="lede">Add the first song. Nothing here touches what’s playing.</p>
         <div className="row wrap">
           <button onClick={() => setAdding('start')}>Add a song</button>
@@ -676,7 +676,6 @@ function MixView(props: ViewProps) {
           <button onClick={() => setConfirmDelete(true)}>Delete</button>
           <button onClick={backToCurrent}>Back to current mix</button>
         </div>
-        {renameForm}
         {deleteConfirmation}
         {problem && <p className="warn" role="alert">{problem}</p>}
         {adding === 'start' && adder('start')}
@@ -798,7 +797,7 @@ function MixView(props: ViewProps) {
         if (idx > 0) { setInspectorTab('listen'); setHearNow(true); selectSeamAt(idx); }
       }}
       onDismiss={() => {
-        void post<MixData>(at('/mix/render-review/ack'), {}).then(setMixData).catch(() => {});
+        void post<MixData>(at('/mix/render-review/ack'), {}).then(setMixData).catch(() => { /* a dismiss that does not arrive leaves the notice up to dismiss again */ });
       }}
     />
   );
@@ -849,9 +848,9 @@ function MixView(props: ViewProps) {
         view={<ViewSwitch mode={mode} onChange={chooseMode} />}
         viewName={EDITOR_MODES.find((option) => option.id === mode)?.label}
         saving={movingKey !== null}
+        renaming={renameForm || null}
       />
       {reviewNotice}
-      {renameForm}
       {deleteConfirmation}
       {clearConfirmation}
       {namingForm}

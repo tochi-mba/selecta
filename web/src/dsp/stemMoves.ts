@@ -7,4 +7,3 @@ export * from './stemMoves/intertwine';
 export * from './stemMoves/ride';
 export * from './stemMoves/arrange';
 export * from './stemMoves/choose';
-export * from './stemMoves/events';

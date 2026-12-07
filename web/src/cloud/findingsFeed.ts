@@ -67,8 +67,8 @@ export async function noteSongMeasured(workspaceId: string, song: StoredSong, pr
   if (!flagOn('library.live_findings')) return;
   const sha = song.identity.content_sha256;
   const [facts, record] = await Promise.all([
-    flagOn('cloud.device_analysis') ? read(sha).catch(() => null) : Promise.resolve(null),
-    (profiles.lookup ? profiles.lookup(sha) : profiles.records().then((all) => all.get(sha) ?? null)).catch(() => null),
+    flagOn('cloud.device_analysis') ? read(sha).catch(() => null) : Promise.resolve(null), // findings are extras: a song without facts shows none
+    (profiles.lookup ? profiles.lookup(sha) : profiles.records().then((all) => all.get(sha) ?? null)).catch(() => null), // findings are extras: a song without a record shows none
   ]);
   const profile = record && 'profile' in record ? record.profile : null;
   const finding = songFinding({
@@ -99,7 +99,7 @@ const matchesRead = new Set<string>();
 export async function noteAccountMatches(workspaceId: string, read: (path: string) => Promise<unknown>): Promise<void> {
   if (!flagOn('library.live_findings') || matchesRead.has(workspaceId)) return;
   matchesRead.add(workspaceId);
-  const rows = await read('/discoveries?limit=3').catch(() => null);
+  const rows = await read('/discoveries?limit=3').catch(() => null); // matches are extras: none show when they will not load
   const found: Finding[] = (Array.isArray(rows) ? rows as AccountMatch[] : [])
     .filter((row) => Number.isSafeInteger(row?.id) && typeof row.title_a === 'string' && !!row.title_a && typeof row.title_b === 'string' && !!row.title_b && row.status !== 'rejected')
     .map((row) => ({ kind: 'harmonic', key: `harmonic:account:${String(row.id)}`, from: row.title_a as string, into: row.title_b as string }));

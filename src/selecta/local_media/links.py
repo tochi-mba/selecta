@@ -27,7 +27,6 @@ from __future__ import annotations
 
 import threading
 import time
-import weakref
 from collections import OrderedDict
 from collections.abc import Callable
 from typing import Any
@@ -39,6 +38,7 @@ from sqlalchemy.engine import Connection, Engine
 from selecta.ai.schema import insert_ignore
 from selecta.authz.roles import WorkspaceAction
 from selecta.identity.tokens import Claims
+from selecta.keyed_locks import KeyedLocks, NamedLock
 from selecta.local_media.lyrics_schema import local_song_lyrics
 from selecta.local_media.schema import local_songs
 from selecta.persistence import db_now, transaction
@@ -68,10 +68,7 @@ def lrclib_lookup(artist: str, title: str, album: str | None, duration: float) -
 def lookup_allowed() -> bool:
     from selecta import flags
 
-    try:
-        return flags.on("lyrics.lookup")
-    except KeyError:
-        return False
+    return flags.on_if_known("lyrics.lookup")
 
 
 def answer_of(found: dict | None) -> tuple[str, str | None]:
@@ -245,25 +242,12 @@ class _LinkCache:
                 self._entries.popitem(last=False)
 
 
-class _WeakLock:
-    __slots__ = ("lock", "__weakref__")
-
-    def __init__(self) -> None:
-        self.lock = threading.Lock()
-
-
 _links_cache = _LinkCache()
-_lookup_locks: weakref.WeakValueDictionary[str, _WeakLock] = weakref.WeakValueDictionary()
-_lookup_locks_guard = threading.Lock()
+_lookup_locks = KeyedLocks()
 
 
-def _lookup_lock(workspace_id: str) -> threading.Lock:
-    with _lookup_locks_guard:
-        holder = _lookup_locks.get(workspace_id)
-        if holder is None:
-            holder = _WeakLock()
-            _lookup_locks[workspace_id] = holder
-        return holder.lock
+def _lookup_lock(workspace_id: str) -> NamedLock:
+    return _lookup_locks.of(workspace_id)
 
 
 def workspace_links(conn: Connection, workspace_id: str) -> tuple[list, dict[int, Any]]:

@@ -10,6 +10,7 @@ code path it describes:
 | `selecta_api_requests_total{cohort,status_class}` | counter | Cloud API middleware (cohorts) |
 | `selecta_client_problems_total{kind}` | counter | `identity.routes` problem reports from pages |
 | `selecta_rate_limited_total{bucket}` | counter | `ratelimit` (a request refused with 429) |
+| `selecta_csp_reports_total{directive,blocked}` | counter | `csp_reports` (site CSP reports) |
 | `selecta_webhook_to_entitlement_seconds` | histogram | `billing.webhooks.process_event` |
 | `selecta_oldest_queued_seconds{lane}` | gauge | `maintain` task `queue_metrics` |
 | `selecta_jobs_quarantined_total` | counter | `work.lifecycle` (a job quarantined) |
@@ -18,6 +19,7 @@ code path it describes:
 | `selecta_audit_writes_total` | counter | `authz.audit.record` |
 | `selecta_reconciliation_drift{check}` | gauge | usage and Stripe reconciliation |
 | `selecta_backup_last_success_timestamp_seconds` | gauge | `maintain` task `backup_freshness` |
+| `selecta_backup_max_age_seconds` | gauge | `maintain` task `backup_freshness` (by environment) |
 | `selecta_maintenance_leader_renewed_timestamp_seconds` | gauge | `work.maintenance.Leadership` |
 
 Instruments go through the OpenTelemetry metrics API, a no-op until `configure_from_environment`
@@ -73,6 +75,9 @@ SERIES: Mapping[str, Series] = {
                ("kind",)),
         Series("selecta_rate_limited_total", "counter",
                "Cloud API requests refused by a rate limit, by bucket.", ("bucket",)),
+        Series("selecta_csp_reports_total", "counter",
+               "What the site's report-only security policy would have blocked on our own pages, "
+               "by directive and what was blocked.", ("directive", "blocked")),
         Series("selecta_api_requests_total", "counter",
                "Cloud API requests by where the account's music lives (device or cloud library) "
                "and HTTP status class.",
@@ -89,6 +94,8 @@ SERIES: Mapping[str, Series] = {
                "Differences the last reconciliation found, by check.", ("check",)),
         Series("selecta_backup_last_success_timestamp_seconds", "gauge",
                "When the newest nightly database dump finished.", unit="s"),
+        Series("selecta_backup_max_age_seconds", "gauge",
+               "How old the newest dump may be in this environment before it alerts.", unit="s"),
         Series("selecta_maintenance_leader_renewed_timestamp_seconds", "gauge",
                "When the maintenance leader last renewed its term.", unit="s"),
     )
@@ -109,10 +116,7 @@ def use_provider(provider: otel.MeterProvider | None) -> None:
 
 
 def enabled() -> bool:
-    try:
-        return flags.on(FLAG)
-    except KeyError:
-        return False
+    return flags.on_if_known(FLAG)
 
 
 def _instrument(name: str, labels: Mapping[str, str], kind: str):

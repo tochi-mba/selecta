@@ -18,7 +18,6 @@ whether the next room may open.
 
 from __future__ import annotations
 
-import datetime as dt
 from typing import Any
 
 import sqlalchemy as sa
@@ -26,18 +25,11 @@ from sqlalchemy.engine import Connection
 
 from selecta import flags
 from selecta.billing import offers, party_pass, plans
+from selecta.billing.lucy_packs import month_bounds  # the calendar month (UTC) holding a time
 from selecta.rooms import first_free
 from selecta.rooms.errors import Refusal
 from selecta.rooms.ports import RoomEntitlement
 from selecta.rooms.schema import room_free_grants, rooms
-
-
-def month_bounds(now: float) -> tuple[float, float]:
-    """The start and end of the calendar month (UTC) holding `now`."""
-    moment = dt.datetime.fromtimestamp(now, dt.UTC)
-    start = moment.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
-    following = (start + dt.timedelta(days=32)).replace(day=1)
-    return start.timestamp(), following.timestamp()
 
 
 def opened_this_month(conn: Connection, workspace_id: str, now: float) -> int:
@@ -66,10 +58,7 @@ def opened_this_month(conn: Connection, workspace_id: str, now: float) -> int:
 
 
 def pass_on() -> bool:
-    try:
-        return flags.on(offers.PASS_FLAG)
-    except KeyError:
-        return False
+    return flags.on_if_known(offers.PASS_FLAG)
 
 
 def pass_plan() -> plans.Plan:

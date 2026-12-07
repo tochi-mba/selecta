@@ -369,6 +369,12 @@
       "status": "allowed",
       "version": "0.9.26"
     },
+    "pillow": {
+      "licence": "MIT-CMU",
+      "note": "HPND (the MIT-CMU historical permission notice); used unmodified to read catalogue cover colours.",
+      "status": "allowed",
+      "version": "13.0.0"
+    },
     "platformdirs": {
       "licence": "MIT",
       "status": "allowed",

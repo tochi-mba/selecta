@@ -91,10 +91,7 @@ def me(conn: Connection, actor: Actor) -> dict[str, Any]:
 def _flag_on(flag_id: str) -> bool:
     from selecta import flags
 
-    try:
-        return flags.on(flag_id)
-    except KeyError:
-        return False
+    return flags.on_if_known(flag_id)
 
 
 def preferences(conn: Connection, actor: Actor) -> dict[str, Any]:
@@ -132,7 +129,7 @@ def owner_checklist(conn: Connection, actor: Actor) -> list[dict[str, Any]]:
         ("config", "Check the config sanity page", "/admin/system",
          all(settings.values()) or None),
         ("support", "Confirm the support address", "/admin/system",
-         settings.get("SELECTA_SUPPORT_EMAIL") or None),
+         settings.get("SELECTA_SUPPORT_EMAIL") or _support_set(conn) or None),
         ("stripe", "Look at Stripe reconciliation", "/admin/billing/reconciliation", None),
         ("banner", "Write the maintenance banner text", "/admin/communications",
          banner_ever or None),
@@ -235,7 +232,7 @@ def revoke_role(conn: Connection, actor: Actor, assignment_id: str, *, reason: s
     safety.record(conn, actor, "role.revoke", resource_type="role_assignment",
                   resource_id=found.user_id, workspace_id=None, reason=reason,
                   assignment_id=assignment_id, role=found.role.value)
-    return {"id": done.id, "revoked_at": done.revoked_at}
+    return {"id": done.id, "user_id": found.user_id, "revoked_at": done.revoked_at}
 
 
 def propose_owner(conn: Connection, actor: Actor, *, user_id: str, reason: str,
@@ -295,6 +292,14 @@ def sessions(conn: Connection, actor: Actor) -> list[dict[str, Any]]:
 def _banner_json(row) -> dict[str, Any]:
     return {k: row[k] for k in ("id", "text", "level", "starts_at", "ends_at", "dismissable",
                                 "created_at", "ended_at")}
+
+
+def _support_set(conn: Connection) -> bool:
+    """Staff set the support address in the console (admin.platform_settings)."""
+    from selecta.admin import platform_settings
+
+    return platform_settings.enabled() and platform_settings.SUPPORT_EMAIL in (
+        platform_settings._values(conn))
 
 
 def current_banner(conn: Connection) -> dict[str, Any] | None:

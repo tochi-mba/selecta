@@ -95,10 +95,7 @@ def _frames(event: dict[str, Any]):
 
 
 def enabled() -> bool:
-    try:
-        return flags.on(FLAG)
-    except KeyError:
-        return False
+    return flags.on_if_known(FLAG)
 
 
 def options(service: str, env: Mapping[str, str]) -> dict[str, Any] | None:

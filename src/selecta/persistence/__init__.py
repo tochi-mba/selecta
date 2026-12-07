@@ -25,7 +25,8 @@ import contextlib
 import os
 import secrets
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+from typing import Any
 
 import sqlalchemy as sa
 from sqlalchemy.engine import Connection, Engine
@@ -50,6 +51,84 @@ metadata = sa.MetaData(naming_convention=NAMING)
 # Column types shared by every table.
 Id = sa.String(36)
 Epoch = sa.Float(precision=53)
+
+
+def row_by_id(conn: Connection, table: sa.Table, row_id: str,
+              workspace_id: str | None = None) -> sa.RowMapping | None:
+    """The row of `table` with this `id`, only inside `workspace_id` when one is given; None
+    when there is none."""
+    inside = [] if workspace_id is None else [table.c.workspace_id == workspace_id]
+    query = sa.select(table).where(*inside, table.c.id == row_id)
+    return conn.execute(query).mappings().first()
+
+
+def update_in_workspace(conn: Connection, table: sa.Table, workspace_id: str, row_id: str,
+                        **values) -> None:
+    """Set `values` on the row of `table` with this `id` in `workspace_id` (none elsewhere)."""
+    conn.execute(
+        table.update()
+        .where(table.c.workspace_id == workspace_id, table.c.id == row_id)
+        .values(**values)
+    )
+
+
+def insert_ignore(
+    conn: Connection, table: sa.Table, values: Mapping[str, Any], conflict: Sequence[str]
+) -> bool:
+    """Insert one row unless one with the same `conflict` columns exists. True when inserted.
+
+    `ON CONFLICT DO NOTHING` on both engines, so a duplicate never aborts a PostgreSQL
+    transaction the way a caught IntegrityError would. Whether a row went in is read from
+    `RETURNING`, not the row count: psycopg reports -1 for this statement under SQLAlchemy 2.1.
+    """
+    from sqlalchemy.dialects import postgresql, sqlite  # only where a row is written
+
+    if conn.dialect.name == "postgresql":
+        statement = postgresql.insert(table)
+    elif conn.dialect.name == "sqlite":
+        statement = sqlite.insert(table)
+    else:
+        raise RuntimeError(f"Unsupported database: {conn.dialect.name}")
+    statement = (
+        statement.values(**values)
+        .on_conflict_do_nothing(index_elements=list(conflict))
+        .returning(*table.primary_key.columns)
+    )
+    return conn.execute(statement).first() is not None
+
+
+def cascade_id(name: str, target: str) -> sa.Column:
+    """A required, indexed id column that belongs to the row at `target` (`"table.id"`) and is
+    deleted with it."""
+    return sa.Column(
+        name, Id, sa.ForeignKey(target, ondelete="CASCADE"), nullable=False, index=True
+    )
+
+
+def organisation_tenant() -> list[sa.Column]:
+    """The two indexed columns of a table an organisation owns: its `workspace_id` (the tenant
+    the isolation policy checks) and its `organisation_id`."""
+    return [
+        sa.Column("workspace_id", Id, nullable=False, index=True),
+        sa.Column("organisation_id", Id, nullable=False, index=True),
+    ]
+
+
+def one_of(column: str, values: Iterable[str | int]) -> str:
+    """A CHECK constraint's text, `column IN ('a', 'b')` (or `IN (60, 3600)` for whole numbers),
+    for a column holding one of a fixed set of values. The one builder every schema module uses;
+    a migration keeps its own frozen copy, so a change here never changes a migration
+    (tests/test_smell_guards.py fails on a new copy). The values are the code's own constants,
+    never user text; a quote inside a word is doubled, as SQL spells it."""
+
+    def literal(value: str | int) -> str:
+        if isinstance(value, str):
+            return "'" + value.replace("'", "''") + "'"
+        if isinstance(value, int) and not isinstance(value, bool):
+            return str(value)
+        raise TypeError(f"A CHECK value must be a word or a whole number, not {value!r}.")
+
+    return f"{column} IN ({', '.join(literal(value) for value in values)})"
 
 
 def new_id() -> str:

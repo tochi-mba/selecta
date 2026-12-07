@@ -145,6 +145,7 @@ export class NamedStems {
     let entry = this.splitting.get(key);
     if (!entry) {
       const controller = new AbortController();
+      // no voice: the move goes on without it, as for a song with none
       const promise = this.find(song, audio, window, controller.signal).catch(() => null).then((voice) => {
         if (this.splitting.get(key) === entry) this.splitting.delete(key);
         if (voice) this.keep(key, voice);
@@ -188,19 +189,19 @@ export class NamedStems {
 
   private async find(song: Pick<StemSongRef, 'songId' | 'contentSha256'>, audio: AudioLike, window: NamedWindow, signal: AbortSignal): Promise<Voice | null> {
     const key = voiceCacheKey(song, window, this.scope());
-    const stored = await this.io.read(key).catch(() => null);
+    const stored = await this.io.read(key).catch(() => null); // an unreadable kept voice is split again below
     if (stored) {
       const decoded = decodeStems(stored);
       if (decoded && decoded.sampleRate === STEM_MODEL.sampleRate && decoded.planes.length === 2) {
         return { startMs: window.startMs, endMs: window.endMs, sampleRate: decoded.sampleRate, channels: [decoded.planes[0], decoded.planes[1]] };
       }
-      await this.io.evict(key).catch(() => undefined);
+      await this.io.evict(key).catch(() => undefined); // a kept voice that will not go is overwritten by the split below
     }
     // one split at a time: the splitter's worker holds one model
     const turn = this.queue.then(() => this.split(audio, window, signal));
-    this.queue = turn.catch(() => undefined);
+    this.queue = turn.catch(() => undefined); // the queue only orders splits; this caller awaits turn and sees its failure
     const voice = await turn;
-    if (voice) await this.io.write(key, encodeStems(voice.channels, voice.sampleRate)).catch(() => undefined);
+    if (voice) await this.io.write(key, encodeStems(voice.channels, voice.sampleRate)).catch(() => undefined); // a voice that cannot be kept is split again next time
     return voice;
   }
 

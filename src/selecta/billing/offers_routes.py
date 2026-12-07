@@ -35,7 +35,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.engine import Engine
 
 from selecta.authz.roles import WorkspaceAction
-from selecta.billing import offers, party_pass, plans, stripe_sync
+from selecta.billing import live_prices, offers, party_pass, plans, stripe_sync
 from selecta.billing.api import _misconfigured, _stripe_idempotency
 from selecta.billing.lucy_packs_routes import PackStripeClient
 from selecta.billing.schema import insert_ignore, stripe_customers, subscriptions
@@ -87,33 +87,11 @@ class OfferStripeClient(PackStripeClient):
     ) -> dict[str, Any]:
         """A Checkout Session in payment mode for one pass, as a pack's is, marked as a pass so
         the webhook credits a pass and never a pack."""
-        data = {
-            "mode": "payment",
-            "customer": customer_id,
-            # Cards settle at once, so a completed session is a paid one.
-            "payment_method_types[0]": "card",
-            "billing_address_collection": "required",
-            "automatic_tax[enabled]": "true",
-            "tax_id_collection[enabled]": "true",
-            "customer_update[address]": "auto",
-            "customer_update[name]": "auto",
-            "client_reference_id": workspace_id,
-            "line_items[0][price]": price_id,
-            "line_items[0][quantity]": "1",
-            "metadata[workspace_id]": workspace_id,
-            "metadata[kind]": party_pass.KIND,
-            "metadata[price_id]": price_id,
-            "metadata[consent_version]": consent_version,
-            "payment_intent_data[metadata][workspace_id]": workspace_id,
-            "payment_intent_data[metadata][kind]": party_pass.KIND,
-            "locale": "auto",
-            "success_url": success_url,
-            "cancel_url": cancel_url,
-        }
-        payload = self._post("/v1/checkout/sessions", data, idempotency_key)
-        self._require_response_string(payload, "id", "cs_")
-        self._require_stripe_host(self._require_session_url(payload), "checkout.stripe.com")
-        return payload
+        return self.payment_session(
+            kind=party_pass.KIND, workspace_id=workspace_id, customer_id=customer_id,
+            price_id=price_id, consent_version=consent_version, success_url=success_url,
+            cancel_url=cancel_url, idempotency_key=idempotency_key,
+        )
 
 
 def _refuse(status: int, code: str, message: str) -> HTTPException:
@@ -187,6 +165,10 @@ def install_routes(
             reason = addon_why_not(conn, workspace_id, plan)
             catalogue = offers.public_catalogue()["storage_addons"]
             for entry in catalogue:
+                # Stripe's amounts once read (billing.live_prices), else the built-in ones
+                for interval in offers.INTERVALS:
+                    entry[interval] = live_prices.extra_now(f"{entry['id']}.{interval}")
+                entry["yearly_saving"] = offers.yearly_saving_pence(entry["month"], entry["year"])
                 entry["on_sale"] = {
                     interval: offers.price_id_for(entry["id"], interval, prices) is not None
                     for interval in offers.INTERVALS
@@ -336,7 +318,7 @@ def install_routes(
                 "available": reason is None,
                 "reason": reason,
                 "consent_version": os.environ.get("SELECTA_CHECKOUT_CONSENT_VERSION", "").strip(),
-                "price": offers.PARTY_PASS.pence,
+                "price": live_prices.extra_now(offers.PARTY_PASS.id),
                 "hours": offers.PARTY_PASS.hours,
                 "room": {
                     "max_guests": plans.plan_for(offers.PARTY_PASS.room_plan).rooms.max_guests,

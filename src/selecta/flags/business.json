@@ -172,6 +172,16 @@
       "kind": "release",
       "owner": "business"
     },
+    "business.pair_page": {
+      "label": "Pair a player from its code",
+      "about": "The address a kiosk player shows and its QR opens, /pair?code=: it finds the venues this person can see, opens the one venue's Players with the code filled in or asks which venue, and says plainly when the code has run out. Off: /pair opens SelectaDJ itself, where the player's other words (open the venue, Players, Pair a player) still lead. Off by default like the other business flags; on with business.workspaces for a pilot.",
+      "default": false,
+      "requires": ["business.workspaces"],
+      "modes": ["cloud"],
+      "scope": "user",
+      "kind": "release",
+      "owner": "business"
+    },
     "business.billing": {
       "label": "Business billing",
       "about": "The owner and admin billing page: quantities and prices, a cost preview before adding venues, zones or seats, PO number and cost centres for invoices, a cost breakdown CSV, and dunning that stops a venue only at its close after warnings. Stripe test mode only.",

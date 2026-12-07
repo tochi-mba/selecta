@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from contextlib import contextmanager
 from typing import Any
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
@@ -16,7 +15,7 @@ from selecta.persistence import transaction
 from selecta.storage.artifacts import DEFAULT_BUCKETS, MAX_URL_TTL, Buckets
 from selecta.storage.ids import require_id
 from selecta.storage.keys import Bucket, UnsafeKey, original_key, validate_key, workspace_of
-from selecta.storage.objects import ObjectClient, R2Error, R2NotFound
+from selecta.storage.objects import ObjectClient, R2Error, R2NotFound, opened
 from selecta.storage.schema import assets, upload_sessions
 from selecta.usage import ledger, observability
 
@@ -45,16 +44,6 @@ def install_routes(
     workspace and reconstructs the canonical key. Derived keys are accepted only when they are
     valid derived-layout keys in that same workspace.
     """
-
-    @contextmanager
-    def client_context():
-        client = object_client_factory()
-        try:
-            yield client
-        finally:
-            close = getattr(client, "close", None)
-            if callable(close):
-                close()
 
     def workspace(request: Request, claims: Claims) -> str:
         principal = principal_for(engine, claims, request.headers.get("x-workspace-id"))
@@ -120,7 +109,7 @@ def install_routes(
             raise HTTPException(status_code=404, detail={"code": "asset_not_found"})
 
         try:
-            with client_context() as client:
+            with opened(object_client_factory) as client:
                 head = client.head_object(buckets.name(bucket), canonical_key)
                 metadata = {name.lower(): value for name, value in head.metadata.items()}
                 if (
@@ -172,7 +161,7 @@ def install_routes(
             # Don't reveal whether another tenant's key exists.
             raise HTTPException(status_code=404, detail=ARTIFACT_NOT_FOUND)
         try:
-            with client_context() as client:
+            with opened(object_client_factory) as client:
                 head = client.head_object(buckets.name(bucket), body.key)
                 url = client.presign_get(buckets.name(bucket), body.key, body.ttl)
         except R2Error as error:

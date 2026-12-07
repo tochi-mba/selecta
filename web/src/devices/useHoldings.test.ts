@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { DeviceHolding, Holdings } from './controller';
+import type { DeviceHolding } from './controller';
 import { HOLDINGS_EVERY_MS, sameDevices, useHoldings } from './useHoldings';
 import { setFlags } from '../flags';
 import { QUIET_HOLDINGS_MS, setStreamLive } from '../cloud/quietPolls';

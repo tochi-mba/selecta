@@ -7,30 +7,14 @@ transaction, so the page and Lucy can never mark a song two different ways.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
-
 import sqlalchemy as sa
 from sqlalchemy.engine import Connection
 
-from selecta.local_media.schema import local_songs
+from selecta.local_media.places import live_songs
 from selecta.taste.schema import song_favourites
 
-
-def songs_here(conn: Connection, workspace_id: str, song_ids: Iterable[int]) -> set[int]:
-    """Which of these songs are this workspace's own, and not deleted."""
-    wanted = sorted({int(one) for one in song_ids})
-    if not wanted:
-        return set()
-    return {
-        int(found)
-        for found in conn.execute(
-            sa.select(local_songs.c.id).where(
-                local_songs.c.workspace_id == workspace_id,
-                local_songs.c.id.in_(wanted),
-                local_songs.c.deleted_at.is_(None),
-            )
-        ).scalars()
-    }
+songs_here = live_songs
+"""Which of these songs are this workspace's own, and not deleted (`places.live_songs`)."""
 
 
 def is_favourite(conn: Connection, workspace_id: str, song_id: int) -> bool:

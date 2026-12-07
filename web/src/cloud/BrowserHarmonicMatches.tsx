@@ -14,8 +14,9 @@ import { useVisiblePoll } from '../ui/useVisiblePoll';
 import { answersShapeMixesOn, harmonicBackgroundOn, harmonicMatchesOn } from './accountDiscoveries';
 import type { AccountProgress, BrowserAudition, BrowserDiscovery, ChordAudition, EdgeAudition, ProfileProgress } from './deviceMusicDiscoveries';
 import { chordSteps, makeChordAudition } from './harmonicAudition';
-import { accountWords, emptyWords, introWords } from './harmonicWords';
-import { RestingPair, useFeelAlive } from '../views/Links';
+import { accountWords, elsewhereWords, emptyWords, introWords } from './harmonicWords';
+import { PageLink } from '../shell/PageLink';
+import { RestingPair, useFeelAlive, usePairsInLine } from '../views/Links';
 import { LucyHookButton } from '../views/LucyHookButton';
 import { AnswerBar, ChordPills, MatchDeckHead, signedShift } from '../views/MatchDeck';
 
@@ -42,13 +43,16 @@ type Held =
  * of one song and then the start of the other, as recorded, and answers stay in this browser.
  * The words on the page say which is which, for music in the cloud library, on this device or both.
  */
-export function BrowserHarmonicMatches({ resolveTrack, hearTrack, home }: {
+export function BrowserHarmonicMatches({ resolveTrack, hearTrack, home, upload = null }: {
   /** This device's own files: a key-profile pair is heard from them. */
   resolveTrack: MediaResolver;
   /** Where any song plays from (this device, then the cloud library): a chord match is heard from it. */
   hearTrack?: MediaResolver;
   /** Where the account's music lives; read from the copy layer when left out. */
   home?: MusicHome;
+  /** The uploads place (its address and name on this account), where a song the cloud studio
+   * could not measure is tried again. */
+  upload?: { path: string; label: string } | null;
 }) {
   const { get, post } = useApi();
   const where = home ?? musicHome();
@@ -105,25 +109,19 @@ export function BrowserHarmonicMatches({ resolveTrack, hearTrack, home }: {
     if (!here.current || !next) return;
     setProgress((before) => (before ? { ...before, account: next } : before));
     if ((next.swept_now ?? 0) > 0) void load();
-  }).catch(() => undefined), [post, load]);
+  }).catch(() => undefined), [post, load]); // a catch-up that fails is asked again on the next poll
   // cloud.harmonic_background: SelectaDJ compares them in the background; the 15 s read above
   // brings the progress, and the page never asks for a sweep
   const background = whole && harmonicBackgroundOn();
   useVisiblePoll(catchUp, CATCH_UP_MS, whole && comparing && !background);
 
   // the pair being looked at stays put until it is answered or skipped
-  const showing = useRef<number | undefined>(undefined);
-  const before = showing.current !== undefined && !skipped.includes(showing.current) ? showing.current : undefined;
-  const waiting = items
-    .filter((row) => row.status === 'new')
-    .sort((a, b) => Number(skipped.includes(a.id)) - Number(skipped.includes(b.id)) || Number(b.id === before) - Number(a.id === before));
-  const answered = items.filter((row) => row.status !== 'new');
-  const item = waiting[0];
-  showing.current = item?.id;
-  const following = waiting[1];
+  const { waiting, answered, item, following, showing } = usePairsInLine(items, skipped);
   // an account pair is a chord match: with cloud.harmonic_matches it is heard as the Desktop's is
   const fromAccount = item?.payload.method === 'chord_sequence_account';
   const chordsHere = !!item && fromAccount && whole;
+  // cloud.harmonic_elsewhere: a song held only on another device lists the pair to answer, never to hear
+  const away = item?.elsewhere ?? [];
 
   const forget = () => {
     const kept = audition.current;
@@ -237,6 +235,7 @@ export function BrowserHarmonicMatches({ resolveTrack, hearTrack, home }: {
     <>
       <p className="hint">{introWords({ whole, home: where, keyPairs: (progress?.songs ?? 0) > 0, shapes: whole && answersShapeMixesOn() })}</p>
       {sweepLines.map((line) => <p key={line} className="hint" role="status">{line}</p>)}
+      {whole && (account?.failed ?? 0) > 0 && upload && <p className="hint"><PageLink to={upload.path}>See why and try again on {upload.label}</PageLink></p>}
       {measuring && <p className="hint" role="status">{measuring}</p>}
     </>
   );
@@ -328,8 +327,9 @@ export function BrowserHarmonicMatches({ resolveTrack, hearTrack, home }: {
               {item.payload.transpose !== 0 && ` Their profiles line up most closely with one moved ${Math.abs(item.payload.transpose)} semitone${Math.abs(item.payload.transpose) === 1 ? '' : 's'}, but the keys already sit together, and the preview plays both as recorded.`}
             </p>
             )}
+            {away.length > 0 && <p className="hint">{elsewhereWords(away)}</p>}
             <div className="discovery-actions">
-              <button className="primary discovery-hear" disabled={getting} onClick={() => (step !== null ? stop() : void hear(item))}>
+              <button className="primary discovery-hear" disabled={getting || away.length > 0} onClick={() => (step !== null ? stop() : void hear(item))}>
                 {getting ? 'Getting it ready…' : step !== null ? <><Icon name="stop" /> Stop</> : chordsHere ? <><Icon name="play" /> Hear blend</> : <><Icon name="play" /> Hear one into the other</>}
               </button>
               <LucyHookButton
@@ -343,7 +343,7 @@ export function BrowserHarmonicMatches({ resolveTrack, hearTrack, home }: {
                 <li key={label}>
                   <button
                     aria-current={step === index ? 'step' : undefined}
-                    disabled={getting}
+                    disabled={getting || away.length > 0}
                     onClick={() => { if (audition.current?.id === item.id) playPart(index); else void hear(item, index); }}
                   >
                     <span className="discovery-step-number" aria-hidden="true">{index + 1}</span> {label}

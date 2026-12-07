@@ -1,6 +1,7 @@
 import { askReadAccess } from '../../media/withTimeout';
 import { AUDIO_ENDINGS, isAudioFile } from './uploadFiles';
-import type { FileHandleLike, RootHandleLike } from './uploadRunState';
+import { MOVED } from './uploadPageWords';
+import { attachFile, type Entry, type FileHandleLike, type RootHandleLike, type Run, type UploadItem } from './uploadRunState';
 
 // Choosing songs so they can be read again after a reload (`cloud.upload_keeps_going`).
 //
@@ -61,7 +62,7 @@ export async function inTurns<T, R>(items: readonly T[], work: (item: T) => Prom
     for (;;) {
       const at = next++;
       if (at >= items.length) return;
-      found[at] = await work(items[at]).catch(() => null);
+      found[at] = await work(items[at]).catch(() => null); // a song whose work fails is left out of what was read
     }
   }));
   return found.filter((one): one is R => one !== null);
@@ -144,6 +145,7 @@ export async function pickFolder(how: PickHow = {}): Promise<Picked | null> {
 export function handlesFromDrop(transfer: DataTransfer | null, orFiles = false): Promise<Picked> | null {
   if (!transfer || typeof DataTransferItem === 'undefined' || !('getAsFileSystemHandle' in DataTransferItem.prototype)) return null;
   const items = Array.from(transfer.items ?? []).filter((item) => item.kind === 'file');
+  // an item that gives no handle is taken as a plain file below, or left out
   const asked = items.map((item) => (item as DataTransferItem & { getAsFileSystemHandle: () => Promise<unknown> }).getAsFileSystemHandle().catch(() => null));
   // the plain file is taken now too: after the drop event the browser gives nothing
   const plain = orFiles ? items.map((item) => { try { return item.getAsFile(); } catch { return null; } }) : [];
@@ -246,4 +248,24 @@ export async function readAgain<T extends { handle?: FileHandleLike; root?: Root
     }
   });
   return new Map(answers);
+}
+
+/** Songs whose file went away and that wait to be read again through their handles. */
+export function waitingToRead(run: Run): [number, Entry][] {
+  return [...run.entries].filter(([id, entry]) => !entry.file && entry.handle && run.items.get(id)?.away === 'ask');
+}
+
+/** Put back what reading those songs again gave: a file read is attached, a song no longer there
+ * asks to be chosen again. True when some still wait for a press. */
+export function takeReadBack(run: Run, asked: readonly [number, Entry][], back: ReadonlyMap<Entry, ReadBack>): boolean {
+  let waiting = false;
+  for (const [id, entry] of asked) {
+    const answer = back.get(entry);
+    const item = run.items.get(id);
+    if (!answer || !item || run.entries.get(id) !== entry) continue;
+    if (answer.file) attachFile(run, id, answer.file, { keep: 'handle' });
+    else if (answer.why === 'gone') run.items.set(id, { ...item, away: 'choose', detail: MOVED } satisfies UploadItem);
+    else waiting = true;
+  }
+  return waiting;
 }

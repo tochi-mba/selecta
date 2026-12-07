@@ -27,6 +27,7 @@ import { chooseDensity } from '../ui/densityMorph';
 import { INDICATOR_CLASS, useSlidingIndicator } from '../feel/indicator';
 import { RollingCount, useArrivalFlash, useFeelOn, visibleRows } from './feelPieces';
 import { cascadeTicks, openFromRow, useRowSwipe } from './feelLibrary';
+import { localPreview, RowPreviewProvider } from './rowPreview';
 import { LucyPageHooks } from './LucyHookButton';
 
 /** How many songs the list shows, in the words the count line has always used. */
@@ -49,12 +50,16 @@ const FILTERS: ({ name: string; label: string; measures?: true; browserOnly?: tr
   { name: 'favourites', label: 'Favourites', flag: 'learning.favourites', browserOnly: true },
 ];
 
-const SORTS = [
+const ALL_SORTS: ({ name: string; label: string } & Gate)[] = [
   { name: 'title', label: 'Title' },
   { name: 'artist', label: 'Artist' },
+  // library.album_year: from the files' own tags
+  { name: 'album', label: 'Album', flag: 'library.album_year' },
+  { name: 'year', label: 'Year', flag: 'library.album_year' },
   { name: 'tempo', label: 'Tempo' },
   { name: 'recent', label: 'Newest first' },
 ];
+const shownSorts = () => visible(ALL_SORTS);
 
 const PAGE_SIZE = 100;
 // the server's own limit on one page, which keeps refreshing what's on screen cheap
@@ -576,7 +581,7 @@ export function Library({ mix, now, player, setMixData, setView, notify, status,
         const exact = page.songs.find((song) => song.id === opened);
         if (live && exact) setLinkedSong(exact);
       })
-      .catch(() => undefined);
+      .catch(() => undefined); // a linked song that cannot be found is simply not opened
     return () => { live = false; };
   }, [opened, missingOpenSong, linkedSong?.id]);
   const lastShown = useRef<LibrarySong | null>(null);
@@ -693,7 +698,7 @@ export function Library({ mix, now, player, setMixData, setView, notify, status,
           filters={placed ? chipsFor(placed) : shownFilters.filter((option) => analysisAvailable || !option.measures).map((option) => ({ name: option.name, label: option.name === 'all' ? 'All' : option.name === 'ready' ? (browser.cloudOnly ? 'Plays here' : 'On this device') : option.label }))}
           pressed={placed ? (name) => chipsFor(placed).some((chip) => chip.name === name && chip.pressed) : undefined}
           filter={filter} onFilter={(name) => setAddressQuery(placed ? { ...pressPlace(placed, name), pages: null } : { show: name === 'all' ? null : name, pages: null }, { push: true })}
-          sorts={placed ? placeSorts(SORTS.filter((option) => option.name !== 'tempo'), placed) : SORTS.filter((option) => analysisAvailable || option.name !== 'tempo')} sort={sort}
+          sorts={placed ? placeSorts(shownSorts().filter((option) => option.name !== 'tempo'), placed) : shownSorts().filter((option) => analysisAvailable || option.name !== 'tempo')} sort={sort}
           onSort={(name) => setAddressQuery({ sort: name === 'title' ? null : name, pages: null }, { push: true })}
           cards={cardLayout} onCards={(cards) => changeLayout(cards ? 'cards' : 'list')} cardsOffered={on('library.card_view')} />
       )}
@@ -702,7 +707,7 @@ export function Library({ mix, now, player, setMixData, setView, notify, status,
         <label className="library-sort">
           Sort by
           <select value={sort} onChange={(event) => setAddressQuery({ sort: event.target.value === 'title' ? null : event.target.value, pages: null }, { push: true })}>
-            {SORTS.map((option) => <option key={option.name} value={option.name}>{option.label}</option>)}
+            {shownSorts().map((option) => <option key={option.name} value={option.name}>{option.label}</option>)}
           </select>
         </label>
         <div className="row library-density" role="group" aria-label="Row size">
@@ -883,6 +888,8 @@ export function Library({ mix, now, player, setMixData, setView, notify, status,
           <span>{browser ? '' : 'Actions'}</span>
         </div>
       )}
+      {/* library.row_preview: local mode plays the song's own file through the API; Cloud passes a device file reader */}
+      <RowPreviewProvider source={browser ? browser.preview ?? null : localPreview}>
       <ul ref={listRef} className={`rows library-rows ${cardLayout ? 'library-cards' : ''}`} aria-busy={searching}>
         {committedRows?.map((song) => (
           <LibraryRow key={song.id} song={song} page={pageBySong.current.get(song.id) ?? 0} actions={rowActions}
@@ -896,6 +903,7 @@ export function Library({ mix, now, player, setMixData, setView, notify, status,
             art={on('library.art_embedded')} mark={marking && query ? query : ''} />
         ))}
       </ul>
+      </RowPreviewProvider>
       {pageProblem && <p role="alert" className="warn">{pageProblem}</p>}
       {next && <Action className="library-more" disabled={searching} working="Loading…" run={more}>{pageProblem ? 'Retry showing more songs' : 'Show more songs'}</Action>}
       {songAsked !== null && songWanted === null && (
@@ -909,6 +917,7 @@ export function Library({ mix, now, player, setMixData, setView, notify, status,
         </p>
       )}
       {tail}
+      {places?.exports}
       {shownDetails && <SongDetails key={shownDetails.id} song={shownDetails} onClose={closeDetails} onChanged={() => { refreshStatus(); void load(); }} notify={notify} onPriority={setPriority} onNever={never} measured={analysisAvailable || shownDetails.bpm !== null} analysedHere={analysisAvailable}
         onPlayNext={holder?.speaking && now.phase !== 'idle' ? (song) => add(song, now.position + 1) : undefined} />}
       {rowRemove && places && (rowRemove.kind === 'cloud' ? (

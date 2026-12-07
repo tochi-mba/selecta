@@ -203,7 +203,6 @@ READS_BY_ID_OR_HASH = {
     "src/selecta/storage/shared_derivations.py": "by content hash",
     "src/selecta/storage/upload_identity.py": "an upload's song, by id, content hash or audio id",
     "src/selecta/usage/meters.py": "counts through listed_songs",
-    "src/selecta/admin/read_models.py": "staff count; see the admin to-do on counting songs",
     "src/selecta/devstack/lucy_practice.py": "local practice data",
     "src/selecta/business/content/library.py": "by content hash",
     "src/selecta/business/health.py": "by id",

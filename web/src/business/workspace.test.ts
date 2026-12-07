@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Workspace } from './apiTypes';
-import { canSwitch, createWorkspaceStore, rememberedWorkspace, storageKey, SWITCH_REASONS, workspaceLabel, WorkspaceState } from './workspace';
+import { canSwitch, createWorkspaceStore, rememberedWorkspace, storageKey, SWITCH_REASONS, WorkspaceState } from './workspace';
 
 const personal: Workspace = { id: 'p1', name: 'Personal', kind: 'personal', role: 'owner', pilot_until: null };
 const crown: Workspace = { id: 'b1', name: 'The Crown Group', kind: 'business', role: 'venue_manager', pilot_until: null };
@@ -92,12 +92,5 @@ describe('canSwitch', () => {
 
   it('only asks about personal music when the current workspace is personal', () => {
     expect(canSwitch(state({ playingPersonal: true, currentId: 'b1' }), 'p1')).toBeNull();
-  });
-});
-
-describe('workspaceLabel', () => {
-  it('says Personal or the organisation with the role', () => {
-    expect(workspaceLabel(personal)).toBe('Personal');
-    expect(workspaceLabel(crown)).toBe('The Crown Group, venue manager');
   });
 });

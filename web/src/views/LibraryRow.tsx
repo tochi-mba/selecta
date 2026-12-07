@@ -14,6 +14,7 @@ import { DrawnTick, PlayingBars, useReadyPop } from './feelPieces';
 import { Matched } from './feelLibrary';
 import { isKeptNowhere, LibraryPlacesContext } from './LibraryPlaces';
 import { PlaceChip } from './PlaceChip';
+import { PreviewButton } from './rowPreview';
 
 /** What a Library row asks its page to do. The page passes one stable object, so a poll that leaves a
  * song's own facts alone does not re-render its row (MI-0162-04). */
@@ -140,6 +141,8 @@ export const LibraryRow = memo(function LibraryRow({
   const queued = linePlace >= 0;
   if (browser) {
     const artist = song.artist ?? 'Unknown artist';
+    // library.album_year: the album and year the file's tags gave (absent when the flag is off)
+    const albumYear = [song.album?.trim(), song.year ? String(song.year) : ''].filter(Boolean).join(' · ');
     const remoteNext = !!holder?.speaking && playing && facts.canAdd && song.availability !== 'here' && song.availability !== 'hosted';
     // I85: the speaker lacks it and another open device has it: the tap offers to move there
     const movesTo = remoteNext && holder?.ids && !holder.ids.has(song.id) ? holder.places?.(song.id).online.find((name) => name !== holder.name) ?? null : null;
@@ -159,12 +162,14 @@ export const LibraryRow = memo(function LibraryRow({
             aria-disabled={failed || undefined}
             onChange={(event) => { if (!failed) actions.toggle(song.id, (event.nativeEvent as MouseEvent).shiftKey === true); }} />
         </label>}
-        <button className="link song-open lw-open" onClick={() => actions.open(song.id)} aria-label={`Details for ${name} ${artist}${searched && song.match ? ` · ${song.match}` : ''}`} data-focus-key={`song-details-${song.id}`}>
+        {/* a song whose file is on this device; the cloud copy and other devices are not previewed */}
+        {art && song.availability === 'here' && <PreviewButton songId={song.id} duration={song.duration} name={`${title} by ${artist}`} />}
+        <button className="link song-open lw-open" onClick={() => actions.open(song.id)} aria-label={`Details for ${name} ${artist}${albumYear ? ` · ${albumYear}` : ''}${searched && song.match ? ` · ${song.match}` : ''}`} data-focus-key={`song-details-${song.id}`}>
           {face}
           <span className="lw-song">
             {/* the name holds every word the row shows (WCAG 2.5.3), so title and artist are two words apart */}
             <b dir="auto" title={title}><Matched text={title} mark={mark} /></b>{' '}
-            <span dir="auto" title={artist}><Matched text={artist} mark={mark} />{searched && song.match ? ` · ${song.match}` : ''}</span>
+            <span dir="auto" title={artist}><Matched text={artist} mark={mark} />{albumYear ? ` · ${albumYear}` : ''}{searched && song.match ? ` · ${song.match}` : ''}</span>
           </span>
         </button>
         <span className="lw-length">{clock(song.duration)}</span>
@@ -201,6 +206,9 @@ export const LibraryRow = memo(function LibraryRow({
                   <Icon name="trash" size="compact" /> Remove from cloud library
                 </button>
               )}
+              {placesChrome?.downloadOriginal && song.places?.cloud && (
+                <Action role="menuitem" working="Getting the file…" run={() => placesChrome.downloadOriginal!(song.places!.cloud!.asset_id)}>Download original</Action>
+              )}
               {placesChrome && isKeptNowhere(song) && actions.removeUnbacked && (
                 <button type="button" role="menuitem" onClick={() => actions.removeUnbacked?.(song)}>
                   <Icon name="trash" size="compact" /> Remove from library
@@ -222,6 +230,8 @@ export const LibraryRow = memo(function LibraryRow({
             aria-disabled={failed || undefined}
             onChange={(event) => { if (!failed) actions.toggle(song.id, (event.nativeEvent as MouseEvent).shiftKey === true); }} />
         </label>}
+        {/* the local server plays a song once it is analysed */}
+        {art && song.detected_bpm !== null && <PreviewButton songId={song.id} duration={song.duration} name={spoken} />}
         <button className="link song-open" onClick={() => actions.open(song.id)} aria-label={`Details for ${spoken}`} data-focus-key={`song-details-${song.id}`}>
           {face}<b dir="auto" title={title}><Matched text={title} mark={mark} /></b>
         </button>

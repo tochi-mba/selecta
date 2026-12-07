@@ -15,13 +15,20 @@ const PART = 4;
 const song = (name: string) => new File(['0123456789'], name, { type: 'audio/mpeg' });
 const leftover = (index: number): UploadSession => ({ id: `left-${index}`, name: `left ${index}.flac`, size: 99, sha256: `x${index}`, part_size: PART, part_count: 3, status: 'uploading' });
 
-function fakeApi(unfinished: UploadSession[] = []) {
+function fakeApi(unfinished: UploadSession[] = [], options: { clearFails?: boolean } = {}) {
   const calls: string[] = [];
   let open = [...unfinished];
   const api = (async (path: string, init?: RequestInit) => {
     const method = init?.method ?? 'GET';
     calls.push(`${method} ${path}`);
     if (path === '/uploads') return { uploads: open };
+    if (path === '/uploads/clear') {
+      if (options.clearFails) throw new Error('an older server');
+      const { ids } = JSON.parse(String(init?.body)) as { ids: string[] };
+      calls.push(`cleared ${ids.length}`);
+      open = open.filter((session) => !ids.includes(session.id));
+      return { cleared: ids };
+    }
     if (path === '/uploads/plan') {
       const { files } = JSON.parse(String(init?.body)) as { files: { name: string; size: number; sha256: string }[] };
       return { uploads: files.map((file, index) => ({ index, name: file.name, refused: null, duplicate_of: null, same_as: null, session: { id: `up-${file.name}`, name: file.name, size: file.size, sha256: file.sha256, part_size: PART, part_count: 3, status: 'uploading' } })) };
@@ -148,6 +155,32 @@ describe('Upload music (cloud.upload_page)', () => {
     await userEvent.click(screen.getAllByRole('button', { name: 'Clear them' }).at(-1)!);
     await waitFor(() => expect(screen.queryByRole('region', { name: /did not finish|Clearing/ })).toBeNull());
     expect(fake.calls.filter((call) => call.startsWith('DELETE /uploads/left-'))).toHaveLength(32);
+  });
+
+  // storage.clear_uploads_together (T-20261129-96dc)
+  async function clearAll(count: number) {
+    await userEvent.click(within(await screen.findByRole('region', { name: `${count} uploads did not finish` })).getByRole('button', { name: 'Clear them' }));
+    await userEvent.click(screen.getAllByRole('button', { name: 'Clear them' }).at(-1)!);
+    await waitFor(() => expect(screen.queryByRole('region', { name: /did not finish|Clearing/ })).toBeNull());
+  }
+
+  it('clears many unfinished uploads fifty to a request', async () => {
+    setAccountFeatures({ 'cloud.upload_page': true, 'cloud.move_to_cloud': false, 'cloud.hosted_render': false, 'storage.clear_uploads_together': true });
+    const fake = fakeApi(Array.from({ length: 120 }, (_unused, index) => leftover(index)));
+    render(panel(fake.api));
+    await clearAll(120);
+    expect(fake.calls.filter((call) => call === 'POST /uploads/clear')).toHaveLength(3);
+    expect(fake.calls.filter((call) => call.startsWith('cleared ')).sort()).toEqual(['cleared 20', 'cleared 50', 'cleared 50']);
+    expect(fake.calls.filter((call) => call.startsWith('DELETE '))).toEqual([]);
+  });
+
+  it('clears them one each when the request together fails', async () => {
+    setAccountFeatures({ 'cloud.upload_page': true, 'cloud.move_to_cloud': false, 'cloud.hosted_render': false, 'storage.clear_uploads_together': true });
+    const fake = fakeApi(Array.from({ length: 7 }, (_unused, index) => leftover(index)), { clearFails: true });
+    render(panel(fake.api));
+    await clearAll(7);
+    expect(fake.calls.filter((call) => call === 'POST /uploads/clear')).toHaveLength(1);
+    expect(fake.calls.filter((call) => call.startsWith('DELETE /uploads/left-'))).toHaveLength(7);
   });
 
   it('draws an organisation’s venue page without the personal parts', () => {

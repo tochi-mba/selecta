@@ -19,10 +19,15 @@ import { forgetFingerprintRun } from '../media/fingerprintLog';
 // by any of this.
 
 /** Workspace-scoped device keys removed with the workspace (the import marker has its own
- * helper): the media profile id and the device key the availability report uses. */
+ * helper): the media profile id, the device key the availability report uses, and the
+ * requested songs and mix feels. */
 const WORKSPACE_KEYS = (workspaceId: string) => [
   `selecta.media-profile.${workspaceId}`,
   `selecta.device.${workspaceId}`,
+  // the songs asked for in a browser mix and the mix feel per pair are this workspace's too
+  `selecta-requests:${workspaceId}`,
+  `selecta-requests-room:${workspaceId}`,
+  `selecta-mix-feel:${workspaceId}`,
 ];
 
 /** Forget one workspace on this device: its song index, folder and import marker. */
@@ -70,8 +75,9 @@ async function mediaDatabases(): Promise<string[]> {
 
 /** localStorage prefixes "clear everything" removes. The sign-in itself is not here: clearing
  * device data must not be a way to lose the session mid-action, and signing out is its own
- * button. */
-const DEVICE_PREFIXES = ['selecta.', 'selecta-now'];
+ * button. The requested songs and the mix feel per pair use a dash, so they are named too
+ * (T-20261124-82ff); the mix outbox's keys are not, since they go with its queued changes. */
+const DEVICE_PREFIXES = ['selecta.', 'selecta-now', 'selecta-requests:', 'selecta-requests-room:', 'selecta-mix-feel:'];
 
 /** Clear everything SelectaDJ keeps in this browser: every account's song index and folder,
  * the shared derived cache, import markers and on-device preferences. `known` names workspaces

@@ -1,3 +1,4 @@
+import { committed, settled } from './idb';
 import { bytesSha256, type TrackIdentity } from './identity';
 
 // The local media index (ADR-0458, BF-0458-06): cache, not a second library.
@@ -142,25 +143,6 @@ function disposeLegacyIndex(): Promise<void> {
 /** Test seam: forget that the legacy index was already disposed this page. */
 export function resetLegacyDisposalForTests(): void {
   legacyDisposal = null;
-}
-
-/** The tiny promise wrapper: one request, one promise, no dependency. */
-function settled<T>(request: IDBRequest<T>): Promise<T> {
-  return new Promise((resolve, reject) => {
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error ?? new Error('IndexedDB request failed'));
-  });
-}
-
-/** A write is only durable once its transaction commits. A full disk is reported at commit
- * (the transaction aborts with QuotaExceededError), after the request itself has succeeded, so
- * writes wait for this instead of the request. */
-function committed(transaction: IDBTransaction): Promise<void> {
-  return new Promise((resolve, reject) => {
-    transaction.oncomplete = () => resolve();
-    transaction.onerror = () => reject(transaction.error ?? new Error('IndexedDB transaction failed'));
-    transaction.onabort = () => reject(transaction.error ?? new Error('IndexedDB transaction aborted'));
-  });
 }
 
 async function persistSong(db: IDBDatabase, song: StoredSong): Promise<void> {

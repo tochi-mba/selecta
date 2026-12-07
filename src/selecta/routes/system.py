@@ -17,7 +17,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-from selecta import cache_care, db, flags, jobs, mix, self_service
+from selecta import cache_care, db, dev_server, flags, jobs, mix, self_service
 from selecta.api_common import (
     API_FEATURES,
     API_VERSION,
@@ -84,7 +84,7 @@ def add_routes(app, ctx) -> None:
     def status() -> dict:
         nonlocal status_calls
         status_calls += 1
-        tracing = os.environ.get("SELECTA_DEV_STARTUP") == "1" and status_calls <= 3
+        tracing = dev_server.tracing() and status_calls <= 3
         start = time.monotonic()
         stage = ["Starting status handler"]
         finished = threading.Event()
@@ -92,7 +92,7 @@ def add_routes(app, ctx) -> None:
         def mark(message: str) -> None:
             stage[0] = message
             if tracing:
-                print(f"[STATUS] +{time.monotonic() - start:.1f}s {message}", flush=True)
+                dev_server.say(f"[STATUS] +{time.monotonic() - start:.1f}s {message}")
 
         if tracing:
             handler_thread = threading.get_ident()
@@ -100,15 +100,15 @@ def add_routes(app, ctx) -> None:
             def watchdog() -> None:
                 if finished.wait(10):
                     return
-                print(f"[STATUS] Still busy after 10s: {stage[0]}", flush=True)
+                dev_server.say(f"[STATUS] Still busy after 10s: {stage[0]}")
                 if finished.wait(20):
                     return
                 frame = sys._current_frames().get(handler_thread)
                 if frame:
                     stack = "".join(traceback.format_stack(frame)[-14:])
-                    print(f"[STATUS] Python stack at 30s:\n{stack}", flush=True)
+                    dev_server.say(f"[STATUS] Python stack at 30s:\n{stack}")
 
-            threading.Thread(target=watchdog, daemon=True).start()
+            threading.Thread(target=flags.carry(watchdog), daemon=True).start()
 
         try:
             mark("Opening local SQLite connection")

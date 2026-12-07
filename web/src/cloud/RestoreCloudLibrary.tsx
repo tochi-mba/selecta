@@ -78,7 +78,7 @@ async function lookIn(dir: Folder): Promise<{ names: Set<string>; bySize: Map<nu
         if (depth < FOLDER_DEPTH) await walk(handle as Folder, depth + 1);
         continue;
       }
-      const file = await (handle as FileSystemFileHandle).getFile().catch(() => null);
+      const file = await (handle as FileSystemFileHandle).getFile().catch(() => null); // a file that will not read is skipped
       if (!file) continue;
       bySize.set(file.size, [...(bySize.get(file.size) ?? []), handle as FileSystemFileHandle]);
     }
@@ -129,7 +129,7 @@ async function saveInto(dir: Folder, item: CloudRestoreAsset, names: Set<string>
   } catch (problem) {
     // nothing written is kept: a writable stream changes the file only when it is closed
     await writable.abort().catch(() => undefined);
-    await dir.removeEntry(name).catch(() => undefined);
+    await dir.removeEntry(name).catch(() => undefined); // an entry that will not go is the empty file the stream made
     names.delete(name);
     throw problem;
   }

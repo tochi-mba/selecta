@@ -191,7 +191,7 @@ export async function checkForInterruptedImport(parts: RunnerParts): Promise<voi
     setOffer(parts.workspaceId, { kind: 'repick', folder: marker.folder, marker });
     return;
   }
-  const handle = await recallFolder(parts.workspaceId).catch(() => null);
+  const handle = await recallFolder(parts.workspaceId).catch(() => null); // no folder kept: the offer below asks for it to be chosen again
   if (registered !== parts || importRunningHere()) return;
   if (!handle) {
     setOffer(parts.workspaceId, { kind: 'repick', folder: marker.folder, marker });
@@ -263,9 +263,4 @@ export function useImportCarryOn(parts: RunnerParts & { watch?: WatchExtras; ena
 /** Forget an interrupted import: its offer goes; ConnectMusic clears the marker and journal. */
 export function dropResumeOffer(): void {
   setOffer(null, null);
-}
-
-/** The parts the shell registered, for surfaces that start an import themselves. */
-export function registeredImportParts(): RunnerParts | null {
-  return registered;
 }

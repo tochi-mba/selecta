@@ -485,7 +485,7 @@ export class SetPlayer {
     this.tick();
     // Pre-warm the next song in the background so early Next presses are instant cache hits.
     const nextItem = this.getMix()[position + 1];
-    if (nextItem) void this.loadSong(nextItem.song_id).catch(() => {});
+    if (nextItem) void this.loadSong(nextItem.song_id).catch(() => { /* warming the next song is a head start; playing it loads it again and reports a failure */ });
   }
 
   /** Pause or carry on because something else needs the sound, not because anyone asked. */
@@ -553,7 +553,7 @@ export class SetPlayer {
       return;
     }
     const heard = (this.heard.get(current.songId) ?? 0) + Math.max(0, (this.context?.currentTime ?? current.startedAt) - current.startedAt);
-    void post('/playback/skip', { song_id: current.songId, heard_seconds: heard, source_position: this.songTime() }).catch(() => {});
+    void post('/playback/skip', { song_id: current.songId, heard_seconds: heard, source_position: this.songTime() }).catch(() => { /* the skip count only tunes taste; the skip itself has happened */ });
     listenEnded(current.songId, 'skip', heard, this.songTime());
     await this.playFrom(nextPosition);
   }
@@ -669,7 +669,7 @@ export class SetPlayer {
     }
     if (mix[current.position + 1]) {
       const heard = (this.heard.get(current.songId) ?? 0) + Math.max(0, (this.context?.currentTime ?? current.startedAt) - current.startedAt);
-      void post('/playback/skip', { song_id: current.songId, heard_seconds: heard, source_position: this.songTime() }).catch(() => {});
+      void post('/playback/skip', { song_id: current.songId, heard_seconds: heard, source_position: this.songTime() }).catch(() => { /* the skip count only tunes taste; the skip itself has happened */ });
       listenEnded(current.songId, 'skip', heard, this.songTime());
       await this.playFrom(current.position + 1);
       this.update({ notice: seam?.status === 'ready' ? '' : 'That seam wasn’t ready, so this skipped straight on.' });
@@ -706,13 +706,13 @@ export class SetPlayer {
       post(`/mix/${item.position}/seam`, { move: 'auto' })
         .then(() => post(`/mix/${item.position}/render`))
         .then(() => this.refreshMix())
-        .catch(() => {});
+        .catch(() => { /* if the new move fails too, the seam fades in and the notice says so */ });
       this.update({ notice: `That move couldn’t work into ${item.title}, so SelectaDJ picked another.` });
       return;
     }
     if ((seam.status === 'none' || seam.status === 'queued') && !this.requested.has(seam.key)) {
       this.requested.add(seam.key);
-      post(`/mix/${item.position}/render`).then(() => this.refreshMix()).catch(() => {});
+      post(`/mix/${item.position}/render`).then(() => this.refreshMix()).catch(() => { /* a render that does not start leaves the seam unready, and the fade there says so */ });
     }
   }
 
@@ -834,11 +834,11 @@ export class SetPlayer {
     if (seam) this.requestSeam(nextItem, seam);
     this.watchForPassing(nextItem, seam, time, inSeam);
     if (!this.planned && seam?.status === 'ready') {
-      this.loadSong(nextItem.song_id).catch(() => {});
+      this.loadSong(nextItem.song_id).catch(() => { /* warming the next song is a head start; playing it loads it again and reports a failure */ });
       void this.plan(current, nextItem, seam);
     }
     const left = current.duration - time;
-    if (left < LOAD_NEXT_WITHIN) this.loadSong(nextItem.song_id).catch(() => {});
+    if (left < LOAD_NEXT_WITHIN) this.loadSong(nextItem.song_id).catch(() => { /* warming the next song is a head start; playing it loads it again and reports a failure */ });
     // A ready seam may start within the normal fallback window. Give its audio
     // until its actual cue to decode; an early fallback must not steal that cue.
     const upcomingCue = seam?.status === 'ready' && seam.a_source_start !== undefined
@@ -861,7 +861,7 @@ export class SetPlayer {
         this.update({ notice: 'That transition has gone by, so SelectaDJ is making another further on.' });
         this.refreshMix();
       })
-      .catch(() => {});
+      .catch(() => { /* with no later way out, the song fades at its end as usual */ });
   }
 
   private async plan(current: Current, nextItem: MixItem, seam: SeamState) {

@@ -82,10 +82,7 @@ MOST_AT_ONCE = 100
 def on() -> bool:
     from selecta import flags
 
-    try:
-        return flags.on(FLAG)
-    except KeyError:
-        return False
+    return flags.on_if_known(FLAG)
 
 
 def idempotency_key(session_id: str) -> str:

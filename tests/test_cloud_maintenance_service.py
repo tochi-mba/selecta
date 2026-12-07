@@ -74,12 +74,15 @@ def test_every_core_cloud_task_runs_cleanly_and_missing_secrets_are_named(sqlite
         "lost_jobs",
         "operator_alerts",
         "service_health",
+        "lucy_retention",
     }
     assert set(plan.disabled) == {
         "derived_gc",
         "upload_checks",
         "harmonic_sweep",
         "name_from_tags",
+        "catalog_lookups",
+        "price_drift",
         "stripe_events",
         "business.billing.vat_recheck",
         "stripe_reconcile",
@@ -91,11 +94,13 @@ def test_every_core_cloud_task_runs_cleanly_and_missing_secrets_are_named(sqlite
         "backup_freshness",
         "dmca_renewal",
         "emails",
+        "lapsed_originals",
     }
     assert "SELECTA_EMAIL_PROVIDER" in plan.disabled["emails"]
     assert "SELECTA_DMCA_AGENT_REGISTERED_ON" in plan.disabled["dmca_renewal"]
     assert "SELECTA_MODAL_APP" in plan.disabled["autoscale"]
     assert "SELECTA_STRIPE_SECRET_KEY" in plan.disabled["stripe_events"]
+    assert "SELECTA_STRIPE_PRICES" in plan.disabled["price_drift"]
     copy = Service(sqlite_engine, None, plan, schedule=Schedule(**FAST))
     done = copy.loop.run_once(moment=0.0)
     assert "failed" not in done, done.get("failed")
@@ -141,6 +146,10 @@ def test_secrets_switch_the_external_tasks_on(sqlite_engine, monkeypatch):
         "export_expiry",
         "autoscale",
         "dmca_renewal",
+        "price_drift",
+        "catalog_lookups",
+        "lapsed_originals",
+        "lucy_retention",
     } <= {task.name for task in plan.tasks}
 
 

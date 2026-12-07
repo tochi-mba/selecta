@@ -61,14 +61,11 @@ def key_moves_on() -> bool:
     account's answers for each request and job. On this computer, where nothing is bound,
     `discover.key_moved_blend` as well (the Desktop's seams, `seams.SeamStore`, and the mixes it
     orders). False where no such flag is listed."""
-    try:
-        if not flags.on(KEY_FLAG):
-            return False
-        if KEY_FLAG in (flags.bound_answers() or {}):
-            return True  # the account's own answer, for this request or job
-        return flags.on(LOCAL_KEY_FLAG)
-    except KeyError:
+    if not flags.on_if_known(KEY_FLAG):
         return False
+    if KEY_FLAG in (flags.bound_answers() or {}):
+        return True  # the account's own answer, for this request or job
+    return flags.on_if_known(LOCAL_KEY_FLAG)
 
 
 CHORDS_PULL = 0.25

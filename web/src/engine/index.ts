@@ -4,7 +4,7 @@ import { COMPRESSOR_FALLBACK_IMPLEMENTATION, LimiterInstall } from './limiter';
 import { probeCapability, ProbeResult } from './probe';
 import { BrowserSpeaker, BrowserSpeakerOptions } from './speakerAdapter';
 import { createEngineStore, EngineState, EngineStore, registerDeviceOutputStore, UnsupportedHere } from './state';
-import type { WorkerBudgetEvidence, WorkerCalibration } from '../dsp/budget';
+import type { WorkerBudgetEvidence } from '../dsp/budget';
 import { STRETCH_PLAYBACK_INTEGRATION } from '../dsp/stretchLimits';
 import { loadStretchEvidence, type StretchEvidence } from '../dsp/stretchLoader';
 

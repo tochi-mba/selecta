@@ -1,7 +1,7 @@
 # The mixes slice
 
 ADR-0479, Phase 7 steps 2 and 3. The current mix, the drafts and the mix's own named values move
-onto the engine store, on the Desktop (SQLite, behind `core.engine_store`, off by default) and in
+onto the engine store, on the Desktop (SQLite, behind `core.engine_store`, on by default since 6 Dec 2026) and in
 Cloud (PostgreSQL, behind `cloud.brain` and `cloud.account_mixes`, on for accounts with the cloud
 library). Code:
 `engine_store/mixes.py` (the store side), `mix_backend.py` (the old path and the choice between

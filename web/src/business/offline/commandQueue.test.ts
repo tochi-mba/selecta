@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  createCommandQueue, expiredText, pendingText, type KeyValueStore, type QueuedCommand, type SendResult,
+  createCommandQueue, pendingText, type KeyValueStore, type QueuedCommand, type SendResult,
 } from './commandQueue';
 
 const NOW = 1_800_000_000;
@@ -123,9 +123,6 @@ describe('commandQueue', () => {
     expect(send).toHaveBeenCalledTimes(1);
     expect(send.mock.calls[0][0].map((c: QueuedCommand) => c.id)).toEqual(['id-2']);
     expect(queue.takeDropped()).toEqual([{ id: 'id-1', reason: 'queued_too_long' }]);
-    expect(expiredText(1)).toContain('SelectaDJ');
-    expect(expiredText(3)).toContain('3 changes');
-    expect(expiredText(0)).toBeNull();
   });
 
   it('kiosk facts never expire', () => {

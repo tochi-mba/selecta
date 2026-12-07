@@ -18,6 +18,7 @@ from pydantic import BaseModel, Field
 from selecta import db, flags
 from selecta.analysis import refresh as features_refresh
 from selecta.api_common import (
+    ALBUM_YEAR_SORTS,
     CAMELOT,
     FIRST_LOOK_SECONDS,
     HIGHEST_TEMPO,
@@ -39,6 +40,15 @@ LYRICS_KEY = "lyrics_lookup_in_progress"
 """library.scan_resume: set while a lyric lookup runs; left after a restart, it is offered again."""
 
 
+def _album_year(row) -> dict:
+    """library.album_year: the album and four-digit year the file's tags gave, else nothing."""
+    if not flags.on("library.album_year"):
+        return {}
+    year = str(row["year"] or "").strip()[:4]
+    return {"album": (row["album"] or "").strip() or None,
+            "year": int(year) if year.isdigit() else None}
+
+
 class BatchEntry(BaseModel):
     id: int
     # Snapshot visible when the action was offered; prevents stale edits.
@@ -50,6 +60,29 @@ class BatchEntry(BaseModel):
 class BatchRequest(BaseModel):
     action: str
     entries: list[BatchEntry] = Field(min_length=1, max_length=200)
+
+
+def _page_marker(after: str, *, numeric: bool) -> tuple[object, int]:
+    """The [sort value, song id] a library page carries on from (`library_page`). The endpoint
+    makes these itself; a malformed or wrong-sort marker is refused instead of allowing a 500, a
+    database binding error, or the wrong section of the library to show."""
+    try:
+        marker = json.loads(after) if len(after) <= 1024 else None
+    except ValueError as problem:
+        raise HTTPException(400, "That page marker isn't valid.") from problem
+    if not isinstance(marker, list) or len(marker) != 2:
+        raise HTTPException(400, "That page marker isn't valid.")
+    value, last = marker
+    if (
+        isinstance(last, bool)
+        or not isinstance(last, int)
+        or last <= 0
+        or (numeric and (isinstance(value, bool) or not isinstance(value, (int, float))))
+        or (not numeric and not isinstance(value, str))
+        or (isinstance(value, float) and not math.isfinite(value))
+    ):
+        raise HTTPException(400, "That page marker isn't valid.")
+    return value, last
 
 
 def add_routes(app, ctx) -> None:
@@ -139,7 +172,7 @@ def add_routes(app, ctx) -> None:
                 "done": int(resumed.get("done") or 0),
                 "found": resumed.get("found"),
             }
-        threading.Thread(target=run, daemon=True).start()
+        threading.Thread(target=flags.carry(run), daemon=True).start()
         return background.scan
 
     def resume_interrupted_scan() -> None:
@@ -249,7 +282,7 @@ def add_routes(app, ctx) -> None:
             look_up_lyrics()  # durable jobs: queued at most once more, never twice at once
             return {"started": True}
         if not lyrics_running.is_set():
-            threading.Thread(target=look_up_lyrics, daemon=True).start()
+            threading.Thread(target=flags.carry(look_up_lyrics), daemon=True).start()
         return {"started": True}
 
     def remember_folder(conn: sqlite3.Connection, folder: Path) -> None:
@@ -292,7 +325,7 @@ def add_routes(app, ctx) -> None:
         if not new:
             return 0
         background.found = {"count": len(new), "first": new[0]["title"], "at": time.time()}
-        threading.Thread(target=settle_new_songs, daemon=True).start()
+        threading.Thread(target=flags.carry(settle_new_songs), daemon=True).start()
         return len(new)
 
     @app.post("/api/library/check")
@@ -539,6 +572,8 @@ def add_routes(app, ctx) -> None:
         q = q.strip()
         if len(q) > 128:
             raise HTTPException(400, "Search must be 128 characters or fewer.")
+        if sort in ALBUM_YEAR_SORTS and not flags.on("library.album_year"):
+            sort = "title"
         order = SORTS.get(sort, SORTS["title"])
         limit = min(max(limit, 1), 200)
         with connect() as raw, library_rows.reading(raw) as conn:
@@ -603,40 +638,23 @@ def add_routes(app, ctx) -> None:
                 if state in {"ready", "not_yet", "attention"}
                 else (f"FROM songs s {search_join}")
             )
+            # S608: joins and conditions are fixed text from this function; values are bound
             total = conn.execute(f"SELECT COUNT(*) {counted} WHERE {where}", params).fetchone()[0]  # noqa: S608
             page_params = list(params)
             # Nearly every song is music, so the is_music index narrows nothing; the unary plus
             # keeps SQLite walking the sort-order index and stopping after one page instead.
             page_where = where.replace("s.is_music=1", "+s.is_music=1")
             if after:
-                # Cursor values are made by this endpoint: [sort value, stable song ID].
-                # Reject malformed or wrong-sort markers instead of allowing a 500, a
-                # database binding error, or the wrong section of the library to show.
-                try:
-                    marker = json.loads(after) if len(after) <= 1024 else None
-                except ValueError as problem:
-                    raise HTTPException(400, "That page marker isn't valid.") from problem
-                if not isinstance(marker, list) or len(marker) != 2:
-                    raise HTTPException(400, "That page marker isn't valid.")
-                value, last = marker
                 numeric = sort in {"tempo", "recent"} or (bool(q) and sort == "title")
-                if (
-                    isinstance(last, bool)
-                    or not isinstance(last, int)
-                    or last <= 0
-                    or (
-                        numeric and (isinstance(value, bool) or not isinstance(value, (int, float)))
-                    )
-                    or (not numeric and not isinstance(value, str))
-                    or (isinstance(value, float) and not math.isfinite(value))
-                ):
-                    raise HTTPException(400, "That page marker isn't valid.")
+                value, last = _page_marker(after, numeric=numeric)
                 # The same as ({order}, s.id) > (value, last), written so SQLite can seek the
                 # sort-order index to the marker instead of scanning every earlier song.
                 page_where += f" AND {order} >= ? AND ({order} > ? OR s.id > ?)"
                 page_params += [value, value, last]
+            # S608: `order` comes from SORTS and `ranking` is fixed text; values are bound
             rows = conn.execute(
-                "SELECT s.id,s.artist,s.title,s.genre,s.duration,s.is_music,s.set_aside_reason,"  # noqa: S608
+                "SELECT s.id,s.artist,s.title,s.genre,s.album,s.year,s.duration,s.is_music,"  # noqa: S608
+                "s.set_aside_reason,"
                 "s.path,s.processing_priority,s.music_override,"
                 "COALESCE(o.bpm,a.bpm) bpm,COALESCE(o.camelot,a.camelot) camelot,"
                 "a.bpm detected_bpm,a.camelot detected_camelot,o.bpm override_bpm,"
@@ -654,6 +672,7 @@ def add_routes(app, ctx) -> None:
                     "artist": row["artist"],
                     "title": row["title"],
                     "genre": row["genre"],
+                    **_album_year(row),
                     "duration": row["duration"],
                     "bpm": row["bpm"],
                     "camelot": row["camelot"],

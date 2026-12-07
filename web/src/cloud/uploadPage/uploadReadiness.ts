@@ -128,7 +128,7 @@ export function useReadiness({ api, workspaceId, scope, items, on }: {
   useVisiblePoll(ask, READY_EVERY_MS, following && due, { backoff: true });
   // the first question goes as soon as there is something to ask, not one interval later
   useEffect(() => {
-    if (following && due && document.visibilityState !== 'hidden') void ask().catch(() => undefined);
+    if (following && due && document.visibilityState !== 'hidden') void ask().catch(() => undefined); // the visible poll above asks again
   }, [following, due, ask]);
   return following ? book : null;
 }

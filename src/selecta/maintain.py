@@ -23,9 +23,12 @@ depends on a cron somebody forgot:
 | `export_expiry` | 1 h | Exports past their plan's retention (`storage.export_expiry`) |
 | `derived_gc` | 1 h | Unused derived files and idle playback files (`maintain_hosted`) |
 | `operator_alerts` | 1 min | Operator alert mail (`notify.operator_alerts`, `maintain_hosted`) |
+| `price_drift` | 5 min | An alert when the plan price line stands an hour (`billing.price_drift`) |
 | `autoscale` | 30 s | Size each worker pool and tell the launcher (`work.autoscale_leader`) |
 | `dmca_renewal` | 24 h | Owner alert as the DMCA agent's renewal nears (`admin.dmca`) |
 | `emails` | 60 s | Long-job and over-quota emails, each once (`notify.emails`) |
+| `lapsed_originals` | 1 h | Uploads of Free accounts a year over the limit, after warnings |
+| `lucy_retention` | 24 h | Lucy conversations unused for 24 months (`maintain_hosted`) |
 | `business.zone_clock` | 30 s | Each venue zone's next opening or closing change |
 | `business.zone_autoplan` | 60 s | Each live zone's music planned ahead from its dayparts |
 | `business.billing` | 15 min | Business dunning and the VAT recheck before renewal |
@@ -310,10 +313,7 @@ def _rooms(engine: Engine, env: Mapping[str, str], plan: Plan) -> None:
 def _flag_on(flag_id: str) -> bool:
     from selecta import flags
 
-    try:
-        return flags.on(flag_id)
-    except KeyError:
-        return False
+    return flags.on_if_known(flag_id)
 
 
 def _export_expiry(engine: Engine, env: Mapping[str, str], plan: Plan) -> None:
@@ -368,15 +368,19 @@ def _dmca(engine: Engine, env: Mapping[str, str], plan: Plan) -> None:
 
 
 def _emails(engine: Engine, env: Mapping[str, str], plan: Plan) -> None:
-    """Long-job and over-quota emails (`notify.emails`), once a provider is set up."""
+    """Long-job and over-quota emails (`notify.emails`), once a provider is set up, and the
+    lapsed-account retention job, which warns by email before it deletes anything."""
+    from selecta.billing import lapsed_originals
     from selecta.notify import emails, mail
 
     missing = mail.configured(env)
     if missing is not None:
         plan.disabled["emails"] = missing
+        plan.disabled[lapsed_originals.TASK_NAME] = missing
         return
     sender = mail.sender_from_environment(env)
     plan.tasks.append(Task("emails", emails.EVERY_S, emails.task(engine, env, sender)))
+    plan.tasks.append(lapsed_originals.task(engine, env, sender))
 
 
 def _business_hours(engine: Engine, plan: Plan) -> None:

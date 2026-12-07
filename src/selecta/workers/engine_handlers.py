@@ -29,14 +29,12 @@ import shutil
 import subprocess
 from collections.abc import Callable, Mapping
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 import soundfile as sf
 
 from selecta import audio
-from selecta.analysis.features import waveform_peaks
-from selecta.analysis.pipeline import Analysers, Earlier, analyse_audio
 from selecta.analysis.song import SongInfo
 from selecta.config import (
     ANALYSIS_KEY_VERSION,
@@ -53,6 +51,11 @@ from selecta.workers.analysis_file import (  # noqa: F401 - this module's public
 )
 from selecta.workers.context import Handler, InputInvalid, JobContext, run_tool
 from selecta.workers.export_join import EXPORT_VERSION, render_export  # noqa: F401 - re-exported
+
+if TYPE_CHECKING:
+    # The pipeline loads torch, librosa and the beat model: only `analyse.song` runs it, so
+    # it is imported there and an export or seam worker never pays for it (T-20261130-3b7b).
+    from selecta.analysis.pipeline import Analysers, Earlier
 
 SHA256 = re.compile(r"[0-9a-f]{64}")
 
@@ -174,8 +177,65 @@ def _audio_id(path: Path) -> str | None:
 def default_analysers() -> Analysers:
     """The pinned beat model from the image; key falls back to chroma (S-KEY isn't pinned)."""
     from selecta.analysis.beats import BeatTracker
+    from selecta.analysis.pipeline import Analysers
 
     return Analysers(beats=BeatTracker("small0"), key=None)
+
+
+def _reuse_shared(
+    ctx: JobContext, ref: Mapping, analysers: Callable[[], Analysers]
+) -> dict | None:
+    """The answer of `analyse` from a shared analysis of the same file, when the job names one
+    and its bytes check out; None to analyse the file itself."""
+    shared_hit = ref.get("shared_analysis")
+    if not (
+        isinstance(shared_hit, Mapping)
+        and shared_hit.get("shared_key")
+        and shared_hit.get("blob_sha256")
+    ):
+        return None
+    cached_path = ctx.scratch / "shared_analysis.npz"
+    try:
+        with ctx.open_input(str(shared_hit["shared_key"])) as local_shared:
+            if _sha256_of(local_shared, ctx) == str(shared_hit["blob_sha256"]):
+                cached_path.write_bytes(local_shared.read_bytes())
+    except Exception:
+        # a shared copy that can't be read or checked is analysed afresh, never trusted
+        cached_path.unlink(missing_ok=True)
+    if cached_path.is_file():
+        with np.load(cached_path) as data:
+            summary = json.loads(str(data["summary"]))
+        source_sha = _source_hash(ref, "song 'source'")
+        input_hash = _hash({"source_sha256": source_sha, "analysis": ANALYSIS_KEY_VERSION})
+        provenance = build_provenance(
+            inputs={"source": source_sha},
+            # the shared copy was made at this very spec (`hosted_analysis_cache`), which
+            # names the analysis version and the features revision
+            versions={"analysis": ANALYSIS_VERSION, "features": FEATURES_REVISION,
+                      "cache": "shared_verified"},
+            models={"beats": getattr(analysers().beats, "checkpoint", "small0")},
+        )
+        artifact = ctx.publish(
+            "analysis", input_hash, cached_path, "analysis.npz", provenance=provenance
+        )
+        ctx.progress(3, 3)
+        return {
+            "input_hash": input_hash,
+            "keys": artifact.keys,
+            "bpm": summary.get("bpm"),
+            "camelot": summary.get("camelot"),
+            "lufs": summary.get("lufs"),
+            "peak_db": summary.get("peak_db"),
+            "checksum": artifact.checksum,
+            "reused_shared_analysis": True,
+            # the song's audio id, as an analysis of its own file would say (T-20261203-2e7b)
+            **(
+                {"audio_id": shared_hit["audio_id"]}
+                if isinstance(shared_hit.get("audio_id"), str) and shared_hit["audio_id"]
+                else {}
+            ),
+        }
+    return None
 
 
 def analyse(
@@ -185,52 +245,9 @@ def analyse(
     if not isinstance(ref, Mapping):
         raise InputInvalid("Analysis input must be an object.")
     ctx.check_in()
-    shared_hit = ref.get("shared_analysis")
-    if (
-        isinstance(shared_hit, Mapping)
-        and shared_hit.get("shared_key")
-        and shared_hit.get("blob_sha256")
-    ):
-        cached_path = ctx.scratch / "shared_analysis.npz"
-        try:
-            with ctx.open_input(str(shared_hit["shared_key"])) as local_shared:
-                if _sha256_of(local_shared, ctx) == str(shared_hit["blob_sha256"]):
-                    cached_path.write_bytes(local_shared.read_bytes())
-        except Exception:
-            cached_path.unlink(missing_ok=True)
-        if cached_path.is_file():
-            with np.load(cached_path) as data:
-                summary = json.loads(str(data["summary"]))
-            source_sha = _source_hash(ref, "song 'source'")
-            input_hash = _hash({"source_sha256": source_sha, "analysis": ANALYSIS_KEY_VERSION})
-            provenance = build_provenance(
-                inputs={"source": source_sha},
-                # the shared copy was made at this very spec (`hosted_analysis_cache`), which
-                # names the analysis version and the features revision
-                versions={"analysis": ANALYSIS_VERSION, "features": FEATURES_REVISION,
-                          "cache": "shared_verified"},
-                models={"beats": getattr(analysers().beats, "checkpoint", "small0")},
-            )
-            artifact = ctx.publish(
-                "analysis", input_hash, cached_path, "analysis.npz", provenance=provenance
-            )
-            ctx.progress(3, 3)
-            return {
-                "input_hash": input_hash,
-                "keys": artifact.keys,
-                "bpm": summary.get("bpm"),
-                "camelot": summary.get("camelot"),
-                "lufs": summary.get("lufs"),
-                "peak_db": summary.get("peak_db"),
-                "checksum": artifact.checksum,
-                "reused_shared_analysis": True,
-                # the song's audio id, as an analysis of its own file would say (T-20261203-2e7b)
-                **(
-                    {"audio_id": shared_hit["audio_id"]}
-                    if isinstance(shared_hit.get("audio_id"), str) and shared_hit["audio_id"]
-                    else {}
-                ),
-            }
+    reused = _reuse_shared(ctx, ref, analysers)
+    if reused is not None:
+        return reused
     source = _CheckedSource(ctx, ref, "source", ffmpeg, identify=True)
     # a refresh (`hosted_render.prepare_songs`): the beats the song's older analysis found, so
     # only the bar features, key and loudness are measured again and Beat This never runs
@@ -241,6 +258,8 @@ def analyse(
         raise InputInvalid("The original could not be decoded.") from error
     ctx.progress(1, 3)
     ctx.check_in()
+    from selecta.analysis.pipeline import Analysers, analyse_audio
+
     if earlier is None:
         tools = analysers()
         checkpoint = str(getattr(tools.beats, "checkpoint", "small0"))
@@ -316,7 +335,7 @@ def analyse(
         energy_bars=features.energy_bars.astype(np.float16),
         rms_db_bars=features.rms_db_bars.astype(np.float16),
         low_share_bars=features.low_share_bars.astype(np.float16),
-        peaks=waveform_peaks(stereo.mean(axis=1)),
+        peaks=_waveform_peaks(stereo.mean(axis=1)),
         summary=np.array(json.dumps(summary)),
     )
     input_hash = _hash({"source_sha256": source.sha256, "analysis": ANALYSIS_KEY_VERSION})
@@ -346,6 +365,12 @@ def analyse(
     return found
 
 
+def _waveform_peaks(mono: np.ndarray):
+    from selecta.analysis.features import waveform_peaks
+
+    return waveform_peaks(mono)
+
+
 def _earlier(ctx: JobContext, ref: Any) -> tuple[Earlier, str] | None:
     """The raw beats of the song's older hosted analysis, named in a refresh job as
     `{"key": analysis object key}`, and the beat model it says found them; None for a first
@@ -365,6 +390,8 @@ def _earlier(ctx: JobContext, ref: Any) -> tuple[Earlier, str] | None:
     if beats.ndim != 1 or downbeats.ndim != 1 or beats.size < 2:
         raise InputInvalid("The older analysis holds no beats to keep.")
     model = ref.get("beats") if isinstance(ref.get("beats"), str) else "small0"
+    from selecta.analysis.pipeline import Earlier
+
     return Earlier(beats, downbeats, None), model
 
 

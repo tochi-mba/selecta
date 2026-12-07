@@ -1,5 +1,6 @@
 import { bytesSha256 } from './identity';
 import { cacheRead, MediaStore, readSongBytes } from './store';
+import { TAGS_READ } from './tags';
 
 // The engine's media resolver (ADR-0458 with ADR-0457).
 //
@@ -19,8 +20,11 @@ export type ResolvedTrack = {
   /** Which path answered; device when absent (the plain device resolver). */
   source?: MusicSource;
   /** The file on this device that answered: its catalogue song id (a version's own id when the
-   * song has several) and the content hash its bytes are checked against before they play. */
-  held?: { songId: number; sha: string };
+   * song has several) and the content hash its bytes are checked against before they play.
+   * `proven`: this workspace has proven that hash from the bytes (imported by reading them, or
+   * checked since, as `provenHashes`), so derived data shared by it may be read before they play;
+   * a remembered fingerprint or a file found changed proves nothing yet (ADR-0469). */
+  held?: { songId: number; sha: string; proven?: boolean };
   /** cloud.studio_seams: the linear gain this song must play at, the one its transition from the
    * cloud was made at. Absent everywhere else: the engine measures the song itself. */
   level?: number;
@@ -42,17 +46,29 @@ export function makeResolver(
   onAvailability?: AvailabilityObserver,
   /** `cloud.content_cache` (ADR-0469): on, cached bytes are found by content hash, so the same
    * song reuses one entry whatever workspace or title registered it; off, by workspace. */
-  options: { sharedCache?: boolean } = {},
+  options: {
+    sharedCache?: boolean;
+    /** lucy.cloud_tags: told once a song's own file has opened and played as itself, while its
+     * tags were read by an older reader, so its genre and year can be read from that file. */
+    onFileOpened?: (songId: number, file: File) => void;
+  } = {},
 ): MediaResolver {
+  const opened = (songId: number, file: File, song: { tagsRead?: number } | null | undefined) => {
+    if (options.onFileOpened && (song?.tagsRead ?? 0) < TAGS_READ) options.onFileOpened(songId, file);
+  };
   const scope = { workspaceId: store.workspaceId, shared: options.sharedCache === true };
   return async (songId) => {
     const session = store.sessionFile(songId);
     const song = await store.get(songId);
-    const held = song ? { held: { songId, sha: song.identity.content_sha256 } } : {};
+    const held = song
+      ? { held: { songId, sha: song.identity.content_sha256, proven: !song.fingerprint && song.availabilityIssue !== 'changed' } }
+      : {};
     if (session) {
       // A song whose hash came from the fingerprint memo is checked once against the bytes
       // before they first play (ADR-0469 memo rule); a picked file this import hashed itself is not.
-      if (song?.fingerprint !== 'remembered') return { id: songId, ...held, data: () => session.arrayBuffer() };
+      if (song?.fingerprint !== 'remembered') {
+        return { id: songId, ...held, data: async () => { const bytes = await session.arrayBuffer(); opened(songId, session, song); return bytes; } };
+      }
       return {
         id: songId,
         ...held,
@@ -64,6 +80,7 @@ export function makeResolver(
             throw new Error('This song’s file has changed since it was connected, so SelectaDJ will not play it as this song.');
           }
           await store.confirmFingerprint(songId);
+          opened(songId, session, song);
           return bytes;
         },
       };
@@ -98,6 +115,7 @@ export function makeResolver(
             if (song.availabilityIssue === 'changed') await store.clearChanged(songId);
             if (song.fingerprint) await store.confirmFingerprint(songId);
             onAvailability?.(songId, true);
+            opened(songId, file, song);
             return bytes;
           },
         };

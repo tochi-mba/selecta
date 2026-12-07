@@ -1,4 +1,3 @@
-import { musicHomeOf, musicHomeStart, type MusicHome } from '../copy';
 import { accountFlagOn, type FlagId } from '../flags';
 import { userLocale } from '../ui/format';
 import type { LucyWindows } from './lucyUsage';
@@ -21,9 +20,11 @@ export type Usage = {
 /** The billing moment the customer should hear about (billing/standing.py), or null for none.
  * `at` is epoch seconds; `key` changes whenever the event does, so a dismissal is per event. */
 export type BillingStanding = {
-  state: 'payment_failed' | 'action_required' | 'cancelling' | 'ended_payment_failed' | 'paused';
+  state: 'payment_failed' | 'action_required' | 'cancelling' | 'ended_payment_failed' | 'pausing' | 'paused';
   plan_label: string;
   at: number | null;
+  /** `pausing` only: when Stripe starts the plan again, or null when no date is set. */
+  resumes_at?: number | null;
   key: string;
   can_manage?: boolean;
 };
@@ -56,22 +57,6 @@ export type Account = {
   rooms?: { first_free?: 'available' | 'in_use' | 'used' | null; plan?: string | null };
 };
 
-export type MusicHomeCopy = {
-  heading: string;
-  privacy: string;
-  source: MusicHome | 'none';
-};
-
-/** Member-facing words for where the account's music lives (BF-0455-06), from copy.ts.
- *
- * Keyed by the account snapshot rather than scattering flag checks and jargon through pages. The
- * cloud library is described as available, never legacy or deprecated.
- */
-export function musicHomeCopy(account: (Pick<Account, 'experience'> & Partial<Pick<Account, 'features'>>) | null): MusicHomeCopy {
-  const source = musicHomeOf(account?.experience?.local_first === true, account?.experience?.hosted === true);
-  // cloud.move_to_cloud (it needs the cloud library grant): uploads from this device are copies
-  return { ...musicHomeStart(source, account?.features?.['cloud.move_to_cloud'] === true), source };
-}
 export type Asset = { id: string; name: string; size: number; sha256: string | null; format: string | null; duration_seconds: number | null; sample_rate: number | null; channels: number | null; created_at: number };
 export type Api = <T>(path: string, init?: RequestInit, workspaceId?: string) => Promise<T>;
 export type Page = 'home' | 'listen' | 'library' | 'uploads' | 'billing' | 'settings';

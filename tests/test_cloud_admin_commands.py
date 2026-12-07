@@ -153,3 +153,26 @@ def test_read_models_check_their_permission_and_audit_the_deny(world):
     assert "jobs.retry" in me["permissions"] and "jobs.cancel" not in me["permissions"]
     denied = {row["action"] for row in audit_actions(world.engine, result="deny")}
     assert {"accounts.list", "security.audit.read", "models.read"} <= denied
+
+
+def test_the_customer_list_counts_songs_not_files(world):
+    """A song kept in two folders is one song (ADR-0469 amendment 2): the staff count goes
+    through listed_songs, so a duplicate row and a deleted one are not counted."""
+    from selecta.local_media.schema import local_songs
+    from selecta.persistence import transaction
+
+    workspace = world.workspaces["customer"]
+    now = time.time()
+
+    def song(sha: str, **extra) -> int:
+        with transaction(world.engine) as conn:
+            return conn.execute(local_songs.insert().values(
+                workspace_id=workspace, content_sha256=sha * 64, title="Song " + sha,
+                artist="Artist", created_at=now, updated_at=now, **extra)).inserted_primary_key[0]
+
+    first = song("a")
+    song("b")
+    song("c", duplicate_of=first)
+    song("d", deleted_at=now)
+    rows = world.get("/api/admin/accounts", q=workspace).json()["accounts"]
+    assert [row["device_songs"] for row in rows] == [2]

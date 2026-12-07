@@ -49,6 +49,7 @@ from selecta.work.autoscale import (
     load_pools,
     outstanding_work_seconds,
 )
+from selecta.work.catalogue import SERVER_JOBS
 from selecta.work.modal_launcher import (
     MODAL_ENV,
     MODAL_ENVIRONMENT,
@@ -106,7 +107,8 @@ def p95_wait_seconds(conn: Connection, now: float) -> dict[str, float]:
     """The 95th percentile age of each pool's queued jobs."""
     rows = conn.execute(
         sa.select(jobs.c.pool, sa.func.coalesce(jobs.c.queued_at, jobs.c.created_at)).where(
-            jobs.c.state == JobState.QUEUED.value
+            jobs.c.state == JobState.QUEUED.value,
+            jobs.c.type.not_in(SERVER_JOBS),  # no fleet worker runs these (catalogue.SERVER_JOBS)
         )
     ).all()
     ages: dict[str, list[float]] = {}
@@ -252,7 +254,9 @@ def tick(
             continue
         if said.pop(decision.pool, None) is not None:
             log.info("The %s pool scales again", decision.pool)
-        meter.set(decision.pool, moment, decision.workers, decision.launch)
+        # workers still running (idle before they leave, or draining) cost until they end
+        billed = max(decision.workers, running.get(decision.pool, 0))
+        meter.set(decision.pool, moment, billed, decision.launch)
     with persistence.transaction(engine) as conn:
         read_models.report(conn, "health.modal", 0.0 if failed else 1.0, None, moment)
         for decision in decisions:
@@ -264,10 +268,7 @@ def tick(
 def _flag_on() -> bool:
     from selecta import flags
 
-    try:
-        return flags.on(FLAG)
-    except KeyError:
-        return False
+    return flags.on_if_known(FLAG)
 
 
 def maintenance_task(
@@ -288,7 +289,7 @@ def maintenance_task(
     path = Path(env.get("SELECTA_WORKER_POOLS", "").strip() or POOLS_FILE)
     if not path.is_file():
         return f"set SELECTA_WORKER_POOLS to the pools file ({path} is missing)"
-    pools = load_pools(path)
+    pools = load_pools(path, env.get(MODAL_ENVIRONMENT, "").strip() or None)
     for name, why in sorted(blocked_pools().items()):
         if pools.pop(name, None) is not None:
             log.info("The %s pool is not scaled in this build: %s", name, why)

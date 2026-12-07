@@ -35,7 +35,6 @@ export const HEARTBEAT_MS = 5_000;
 export const HEALTH_MS = 60_000;
 export const VIEW_MS = 15_000;
 export const HORIZON_MS = 60_000;
-export const PAIR_POLL_MS = 3_000;
 export const UPDATE_CHECK_MS = 30 * 60_000;
 /** The volume used when time is unknown and staff tapped to start (a cautious level). */
 export const UNTRUSTED_VOLUME = 40;
@@ -387,7 +386,7 @@ export function createController(deps: ControllerDeps) {
     if (!paired) return;
     const level = deps.audio.player.level();
     const state = deps.audio.player.playing() ? 'playing' : sessionPaused ? 'paused' : day().state === 'closed' ? 'closed' : 'stopped';
-    const estimate = deps.estimate ? await deps.estimate().catch(() => null) : null;
+    const estimate = deps.estimate ? await deps.estimate().catch(() => null) : null; // the estimate is extra: the report goes without it
     const report: HealthReport = {
       kiosk_version: deps.version,
       browser: browserName(),
@@ -403,7 +402,7 @@ export function createController(deps: ControllerDeps) {
       clock_offset_ms: Math.round(deps.clock.offsetS() * 1000),
       restarted_at: restartedAt,
       restart_reason: restartedAt ? deps.restart : null,
-      battery: deps.battery ? await deps.battery().catch(() => null) : null,
+      battery: deps.battery ? await deps.battery().catch(() => null) : null, // the battery is extra: the report goes without it
     };
     const key = JSON.stringify([report.audio_context, report.autoplay_allowed, report.wake_lock, report.playing_state, report.network]);
     const due = deps.wallNow() * 1000 >= healthDue;
@@ -511,5 +510,3 @@ export function createController(deps: ControllerDeps) {
     state: () => ({ paired, online, started, tapped, autoplay, speaker, updatingSince, permitProblem }),
   };
 }
-
-export type KioskController = ReturnType<typeof createController>;

@@ -60,7 +60,7 @@ async function runtimeFor(model: StemModelRef, deps: StemWorkerDeps): Promise<St
   if (loaded?.sha256 === model.sha256) return loaded.runtime;
   const previous = loaded;
   const runtime = (async () => {
-    if (previous) await (await previous.runtime.catch(() => null))?.release();
+    if (previous) await (await previous.runtime.catch(() => null))?.release(); // a model that never loaded holds nothing to release
     const bytes = model.bytes ?? await deps.readModel(model.sha256);
     if (!bytes) throw new Error('the stem splitter is not downloaded on this device');
     if (await deps.hash(bytes) !== model.sha256) throw new Error('the stem splitter on this device does not match its fingerprint');

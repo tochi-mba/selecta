@@ -573,6 +573,11 @@ class RulesCache:
     def version(self) -> int:
         return self.snapshot.version
 
+    def held(self) -> RuleSnapshot | None:
+        """The snapshot as this process holds it now, or None before the first load. Never
+        touches the database, so a route that must answer without it can still use the rules."""
+        return self._snapshot
+
     def refresh_if_newer(
         self,
         version: int | None = None,

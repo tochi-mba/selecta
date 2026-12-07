@@ -9,14 +9,10 @@ from __future__ import annotations
 import sqlalchemy as sa
 
 from selecta.local_media import schema as _catalogue  # noqa: F401
-from selecta.persistence import Epoch, Id, metadata
+from selecta.persistence import Epoch, Id, metadata, one_of
 
 LISTENING_EVENTS = ("complete", "skip")
 MEMORY_KINDS = ("explicit", "inferred")
-
-
-def _one_of(column: str, values: tuple[str, ...]) -> str:
-    return f"{column} IN ({', '.join(repr(v) for v in values)})"
 
 
 song_favourites = sa.Table(
@@ -42,7 +38,7 @@ workspace_listening_events = sa.Table(
     sa.Column("event", sa.String(16), nullable=False),
     sa.Column("heard_seconds", sa.Float, nullable=False, server_default="0"),
     sa.Column("created_at", Epoch, nullable=False),
-    sa.CheckConstraint(_one_of("event", LISTENING_EVENTS), name="ck_wle_event"),
+    sa.CheckConstraint(one_of("event", LISTENING_EVENTS), name="ck_wle_event"),
     sa.ForeignKeyConstraint(
         ["workspace_id", "song_id"],
         ["local_songs.workspace_id", "local_songs.id"],
@@ -76,7 +72,7 @@ lucy_cloud_memory = sa.Table(
     sa.Column("forgotten", sa.Boolean, nullable=False, server_default=sa.false()),
     sa.Column("created_at", Epoch, nullable=False),
     sa.Column("updated_at", Epoch, nullable=False),
-    sa.CheckConstraint(_one_of("kind", MEMORY_KINDS), name="ck_lucy_cloud_memory_kind"),
+    sa.CheckConstraint(one_of("kind", MEMORY_KINDS), name="ck_lucy_cloud_memory_kind"),
     sa.Index("ix_lucy_cloud_memory_active", "workspace_id", "forgotten", "updated_at"),
 )
 

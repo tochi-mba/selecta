@@ -22,6 +22,11 @@ describe('security headers', () => {
     }
   });
 
+  it('reports what it would block to the API on both hosts (T-20261124-7d84)', () => {
+    // one _headers serves staging and production; each API counts only its own site's reports
+    expect(policy).toMatch(/; report-uri https:\/\/api\.selectadj\.app\/api\/csp-report https:\/\/api\.staging\.selectadj\.app\/api\/csp-report\s*$/);
+  });
+
   it('keeps the enforced basics and sends HSTS and a permissions policy', () => {
     expect(headers).toMatch(/^ {2}Content-Security-Policy: frame-ancestors 'none'; object-src 'none'; base-uri 'self'$/m);
     for (const part of ["default-src 'self'", 'connect-src', 'media-src', 'blob:', 'worker-src', "frame-ancestors 'none'"]) expect(policy).toContain(part);

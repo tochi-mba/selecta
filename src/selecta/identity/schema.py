@@ -20,16 +20,11 @@ from __future__ import annotations
 
 import sqlalchemy as sa
 
-from selecta.persistence import Epoch, Id, metadata
+from selecta.persistence import Epoch, Id, metadata, one_of
 
 WORKSPACE_KINDS = ("personal", "team", "business")
 MEMBER_ROLES = ("owner", "editor", "viewer", "business_member")
 STORAGE_MODES = ("device", "cloud")
-
-
-def _one_of(column: str, values: tuple[str, ...]) -> str:
-    quoted = ", ".join(f"'{value}'" for value in values)
-    return f"{column} IN ({quoted})"
 
 
 users = sa.Table(
@@ -70,7 +65,7 @@ account_deletion_workflows = sa.Table(
     sa.Column("created_at", Epoch, nullable=False),
     sa.Column("updated_at", Epoch, nullable=False),
     sa.Column("completed_at", Epoch),
-    sa.CheckConstraint(_one_of("status", ("pending", "running", "complete")), name="status"),
+    sa.CheckConstraint(one_of("status", ("pending", "running", "complete")), name="status"),
     sa.CheckConstraint("next_step >= 0", name="next_step_nonnegative"),
     sa.CheckConstraint("lease_generation >= 0", name="lease_generation_nonnegative"),
     sa.CheckConstraint("attempt_count >= 0", name="attempt_count_nonnegative"),
@@ -104,9 +99,9 @@ workspaces = sa.Table(
     ),
     sa.Column("music_storage_updated_at", Epoch, nullable=True),
     sa.Column("music_storage_updated_by", Id, nullable=True),
-    sa.CheckConstraint(_one_of("kind", WORKSPACE_KINDS), name="kind"),
+    sa.CheckConstraint(one_of("kind", WORKSPACE_KINDS), name="kind"),
     sa.CheckConstraint(
-        f"music_storage_mode IS NULL OR {_one_of('music_storage_mode', STORAGE_MODES)}",
+        f"music_storage_mode IS NULL OR {one_of('music_storage_mode', STORAGE_MODES)}",
         name="music_storage_mode",
     ),
     sa.CheckConstraint("music_storage_revision >= 1", name="music_storage_revision_positive"),
@@ -132,7 +127,7 @@ workspace_members = sa.Table(
     sa.Column("user_id", Id, sa.ForeignKey("users.id", ondelete="CASCADE"), primary_key=True),
     sa.Column("role", sa.String(16), nullable=False),
     sa.Column("created_at", Epoch, nullable=False),
-    sa.CheckConstraint(_one_of("role", MEMBER_ROLES), name="role"),
+    sa.CheckConstraint(one_of("role", MEMBER_ROLES), name="role"),
     sa.Index("ix_workspace_members_user_id", "user_id"),
 )
 
@@ -170,7 +165,7 @@ workos_events = sa.Table(
     sa.Column("status", sa.String(16), nullable=False),
     sa.Column("error", sa.String(255)),
     sa.UniqueConstraint("event_id"),
-    sa.CheckConstraint(_one_of("status", WORKOS_EVENT_STATUSES), name="status"),
+    sa.CheckConstraint(one_of("status", WORKOS_EVENT_STATUSES), name="status"),
 )
 
 privileged_sessions = sa.Table(

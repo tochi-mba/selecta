@@ -93,7 +93,7 @@ def _side(script, part):
 
 def test_flag_off_plays_the_old_studio_mix_sample_for_sample(studio, monkeypatch):
     a, b, settings, folder, session = studio
-    flags.use("-render.one_engine")
+    flags.use("-render.one_engine -render.limit_span_everywhere")
     monkeypatch.setattr(studio_module, "render", lambda *_: pytest.fail("the engine ran"))
     shape = START_SHAPE
     rendered = render_shape(a, b, folder, session, shape, settings=settings)
@@ -220,7 +220,7 @@ def _intertwine_pair(tmp_path):
 
 def test_flag_off_plays_the_old_intertwine_mix(tmp_path, fake_stems, monkeypatch):
     a, b = _intertwine_pair(tmp_path)
-    flags.use("-render.one_engine")
+    flags.use("-render.one_engine -render.limit_span_everywhere")
     monkeypatch.setattr(intertwine_module, "render", lambda *_: pytest.fail("the engine ran"))
     result = intertwine_module.render_intertwined(Settings(tmp_path / "home"), a, b)
     assert result.rendered is None
@@ -284,7 +284,7 @@ def test_the_old_studio_mix_lets_its_limiter_go_at_each_end(studio, monkeypatch)
     assert np.array_equal(rendered.audio[-join:], mixed[-join:])
     # where they mix, the peaks are held as before
     assert np.max(np.abs(rendered.audio)) < np.max(np.abs(mixed))
-    flags.use("-render.one_engine")
+    flags.use("-render.one_engine -render.limit_span_everywhere")
     whole = render_shape(a, b, folder, session, START_SHAPE, settings=settings)
     assert np.array_equal(whole.audio, dsp.limit(mixed))
     assert not np.array_equal(whole.audio[:join], mixed[:join])

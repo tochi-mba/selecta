@@ -132,6 +132,7 @@ async function prepare(running: Running, songs: Song[], deps: ExportDeps): Promi
         // the clip before this one, when this file has one, says where native A takes over (C1)
         const before = clips[index - 1];
         const enteredUntil = before && fromAt === index ? before.bEndSample / before.sampleRate : null;
+        // a clip that fails or runs late joins the two songs without one
         const made = await Promise.race([studio.clipFor({ a, b, from, to, levels, enteredUntil }, SEAM_BUDGET_MS).catch(() => null), stopped]);
         clips[index] = made?.status === 'clip' ? made.rendered : null;
         from = to;
@@ -148,6 +149,7 @@ async function prepare(running: Running, songs: Song[], deps: ExportDeps): Promi
 /** A song read through the player's resolver: its file here, or its cloud library copy, read to
  * this device. */
 async function readable(songId: number, deps: ExportDeps): Promise<Song | null> {
+  // a song the resolver cannot read is left out, and gather says why
   const found = await (await deps.resolve?.().catch(() => null))?.(songId).catch(() => null);
   if (!found) return null;
   return { song: (found.source ?? 'device') === 'device' && found.held ? found.held : null, data: found.data };
@@ -162,6 +164,7 @@ async function gather(frozen: MixData, deps: ExportDeps): Promise<{ songs: Song[
   const left: string[] = [];
   for (const item of frozen.mix) {
     const title = item.title || 'A song';
+    // a song not on this device is looked for through the resolver next
     const found = (await songOf(item.song_id).catch(() => null)) ?? await readable(item.song_id, deps);
     if (found) {
       songs.push(found);

@@ -35,7 +35,7 @@ export function holdWakeLock(nav: Navigator = navigator, doc: Document = documen
     if (doc.visibilityState !== 'visible') {
       const held = sentinel;
       sentinel = null;
-      void held?.release().catch(() => undefined);
+      void held?.release().catch(() => undefined); // a lock that will not release has already been let go by the browser
     } else if (!sentinel || sentinel.released) void ask();
   };
   doc.addEventListener('visibilitychange', onVisible);
@@ -45,7 +45,7 @@ export function holdWakeLock(nav: Navigator = navigator, doc: Document = documen
     release: () => {
       wanted = false;
       doc.removeEventListener('visibilitychange', onVisible);
-      void sentinel?.release().catch(() => undefined);
+      void sentinel?.release().catch(() => undefined); // a lock that will not release has already been let go by the browser
       sentinel = null;
     },
   };

@@ -189,6 +189,35 @@
       "cloud_surface_kind": "headless",
       "cloud_surface_reason": "A server-side rule in the flag gate: no page shows it; the room's existing features simply stay."
     },
+    "rooms.display_covers": {
+      "label": "Covers on the room screen",
+      "about": "The room's paired screen shows the playing song's catalogue cover large, only for a confident catalogue match (ADR-0478), served from SelectaDJ's own origin. A venue zone's screen shows covers only once the venue turns 'The screen shows album covers' on; it is off by default for business venues (owner decision delegated 6 Dec 2026, T-20261125-1b96). Off, the screen shows the generated colour tile as before.",
+      "requires": ["rooms.display"],
+      "surfaces": ["cloud.listen"],
+      "words": ["The screen shows album covers"],
+      "modes": ["cloud"],
+      "kind": "release",
+      "owner": "rooms"
+    },
+    "rooms.screen_care": {
+      "label": "Room screen care for a TV left on",
+      "about": "A paired room screen keeps a five percent safe margin on every side for TVs that overscan, and dims once no music has played for ten minutes, so a screen left on for days holds no bright shape at full strength (owner decision delegated 6 Dec 2026, T-20261125-1b96). The slow drift of the whole picture stays either way. Off, the screen keeps its old margins and never dims.",
+      "requires": ["rooms.display"],
+      "modes": ["cloud"],
+      "kind": "release",
+      "owner": "rooms",
+      "cloud_surface_kind": "headless",
+      "cloud_surface_reason": "It changes only the paired TV page (/display), which has no Cloud shell surface; nothing in the app shows it."
+    },
+    "rooms.feed_tempo": {
+      "label": "Playing marks move at the song's tempo",
+      "about": "The room's pulse carries the playing song's measured tempo (a steady, confident grid, or the host's correction), so the playing marks on the room screen and the guest page pulse at it, at most three times a second and never under reduced motion (ADR-0477 rule 4: only measured music moves). A song without a confident tempo leaves them still. Off, the marks stand still as before.",
+      "requires": ["rooms"],
+      "surfaces": ["cloud.listen"],
+      "modes": ["cloud"],
+      "kind": "release",
+      "owner": "rooms"
+    },
     "rooms.guest_invite": {
       "label": "Host your own night link",
       "about": "After a guest's request has been accepted, their page shows one small link to SelectaDJ. It collects nothing and carries no tracking, and the host can take it off their room.",

@@ -15,6 +15,7 @@ export function changeWords(command: string, args: Record<string, unknown> | und
   if (command === 'stop') return 'Stopped';
   if (command === 'skip') return typeof args?.song_index === 'number' && songBefore !== null && args.song_index < songBefore ? 'Went back' : 'Skipped';
   if (command === 'set_programme') return 'Up next changed';
+  if (command === 'set_sleep') return args?.minutes == null ? 'Sleep timer off' : 'Sleep timer set';
   if (command === 'seek') {
     const target = typeof args?.song_index === 'number' ? args.song_index : null;
     if (target === null || songBefore === null || target === songBefore) return null;

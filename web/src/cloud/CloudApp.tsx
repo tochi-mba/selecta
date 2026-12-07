@@ -24,7 +24,7 @@ const Welcome = lazy(() => import('./Welcome').then((m) => ({ default: m.Welcome
 import { CloudEvent, useCloudEvents } from './events';
 import { UPLOAD_CHECKED_EVENT } from './uploadChecks';
 import { LIBRARY_CHANGED_EVENT } from './cloudLibraryMedia';
-import { setProblemReporter } from '../support';
+import { loadSupportEmail, setProblemReporter } from '../support';
 import { useLocationText } from '../router';
 import { isOnline, onReconnect, reportOk, useConnection } from './connection';
 import { startConnectionReports } from './connectionReports';
@@ -32,6 +32,7 @@ import { forgetAccountSnapshot, rememberAccount, rememberedAccount } from './off
 import { syncOfflineShell } from './offlineShell';
 import { canHeal, classify, resilient } from './resilientRequest';
 import { announceSignedIn, onAccountMessage } from './accountTabs';
+import { isBusinessPricingPath } from '../business/pricing/pricingTotal';
 import './cloud.css';
 // Shared business styles are scoped to .biz and loaded by the Cloud shell.
 import '../business/business.css';
@@ -48,6 +49,7 @@ const CloudSignedIn = lazy(() => withPageFeel(() => import('./CloudSignedIn')).t
 // SelectaDJ for Business (ADR-0453 D2): the workspace at `/b/{org}` and the invitation page are
 // their own chunks (the switcher is CloudSignedIn's), fetched only for an account with `business.workspaces` on.
 const BusinessApp = lazy(() => import('../business/BusinessApp'));
+const PairStart = lazy(() => import('../business/PairStart'));
 const JoinOrganisation = lazy(() => import('../business/JoinOrganisation'));
 const StartPage = lazy(() => import('../business/start/StartPage'));
 // The business price list (BZ-0441-05), only for an account `business.signups` reaches.
@@ -96,8 +98,6 @@ export const SIGN_IN_TIMING = { waits: [1500, 3000, 6000], patienceMs: 30_000, o
 /** An account read that failed while the connection itself is fine (a 500, a 429) and left the
  * kept account on screen is asked again by itself: first after `firstMs`, doubling to `maxMs`. */
 export const ACCOUNT_RETRY = { firstMs: 5_000, maxMs: 60_000 };
-
-const PATHS: Record<Page, string> = { home: '/', listen: '/listen', library: '/library', uploads: '/upload', billing: '/account/billing', settings: '/account' };
 
 export function CloudApp() {
   const { isLoading, user, getAccessToken, signIn, signUp, signOut: authSignOut } = useAuth();
@@ -162,7 +162,7 @@ export function CloudApp() {
     if (workspaceId) headers.set('X-Workspace-ID', workspaceId);
     if (init.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
     const response = await fetch(`${apiOrigin}/api${path}`, { ...init, headers });
-    const payload = response.status === 204 ? null : await response.json().catch(() => null);
+    const payload = response.status === 204 ? null : await response.json().catch(() => null); // a body that is not JSON reads as empty; the status below decides
     if (!response.ok) {
       const detail = payload && typeof payload === 'object' && 'detail' in payload ? (payload as { detail: unknown }).detail : undefined;
       const code = detail && typeof detail === 'object' && 'code' in detail ? String((detail as { code: unknown }).code) : undefined;
@@ -186,6 +186,9 @@ export function CloudApp() {
     });
   }, [rawApi]);
   const connectionNow = useConnection();
+  // admin.platform_settings: the support address staff set in the console, once per load
+  const settingsOn = flagOn('admin.platform_settings');
+  useEffect(() => { if (settingsOn) void loadSupportEmail(fetch, apiOrigin); }, [settingsOn]);
   // A broken page's reference reaches the server log while someone is signed in (observability).
   const signedWorkspace = account?.workspace.id;
   useEffect(() => {
@@ -570,13 +573,20 @@ export function CloudApp() {
   // The business workspace (`/b/{org}`) and its invitation page, only with the flag on; off, the
   // address is not found like any other and nothing business is fetched.
   const openPath = (next: string) => { window.history.pushState({}, '', next); setPath(next); };
-  if (account && account.features?.['business.signups'] === true && path.replace(/\/+$/, '') === '/business/pricing') {
+  if (account && account.features?.['business.signups'] === true && isBusinessPricingPath(path)) {
     return <Suspense fallback={<GateLoading label="Loading prices…" />}><BusinessPricing api={api} onLeave={() => openPath('/')} /></Suspense>;
   }
   // `/business/start` (ADR-0453 S1): the pilot contact form, or naming an organisation once
   // sign-up is on; only with `business.start` on.
   if (account && account.features['business.start'] === true && path.replace(/\/+$/, '') === '/business/start') {
     return <Suspense fallback={<GateLoading label="Opening business setup…" />}><StartPage api={api} signups={account.features['business.signups'] === true} onOpen={openPath} /></Suspense>;
+  }
+  // T-20261129-50ea: the address a kiosk player's QR opens (business.pair_page); off, SelectaDJ itself
+  if (account && path.replace(/\/+$/, '') === '/pair') {
+    if (businessShown(account) && account.features['business.pair_page'] === true) {
+      return <Suspense fallback={<GateLoading label="Finding your venues…" />}><PairStart api={api} onOpen={openPath} /></Suspense>;
+    }
+    window.history.replaceState({}, '', '/');
   }
   if (account && businessShown(account) && isBusinessPath(path)) {
     const leaveBusiness = () => openPath('/');
@@ -603,11 +613,6 @@ export function CloudApp() {
       />
     </Suspense>
   );
-}
-
-/** Who makes SelectaDJ, shown once at the foot of Cloud pages. */
-export function CloudCredit() {
-  return <span className="cloud-credit">SelectaDJ is a REX Technologies product. © {new Date().getFullYear()} REX Technologies</span>;
 }
 
 function normalizedJoin(path: string) {

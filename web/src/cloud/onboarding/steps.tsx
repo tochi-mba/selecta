@@ -5,6 +5,7 @@ import { NumberRoll } from '../../feel/numberRoll';
 import { feelCalm, feelOn, onFeelChange } from '../../feel/root';
 import type { ImportSource } from '../../media';
 import { Icon } from '../../ui/Icon';
+import { qrSvg } from '../../rooms/qr';
 import { Meter } from '../../ui/Meter';
 import { useFlag } from '../../flags';
 import type { ImportSnapshot } from '../importSession';
@@ -13,6 +14,7 @@ import { CancelImportButton, checkedOf, ImportProgressLine, ResumeOfferNotice } 
 import type { AudioSession, SpineDeps, WakeSentinel } from './deps';
 import { forkToController, ImportTally, OutputRoute, settle, skipPlayback, SpineState } from './state';
 import { reuseWords } from '../importAnnouncer';
+import { ArrivingCovers } from './ArrivingCovers';
 
 /** The steps of the onboarding spine (ADR-0463). Each one says plainly what is happening and
  * what is not, and records its own outcome through `onChange`. No step says install, upload or
@@ -122,6 +124,8 @@ export function VerifyStep({ state, onChange, live, earlyContinue, onStop, onCon
           valueText={known ? `${checked} of ${live.total} files` : undefined}
         />
         <ImportProgressLine live={live} className="cloud-actions" />
+        {/* cloud.connect_covers: the files' own covers pour in as they are checked */}
+        {!live.elsewhere && <ArrivingCovers />}
         {live.current && !live.elsewhere && <p className="cloud-hint" dir="auto">Now: {live.current}</p>}
         <div className="cloud-actions">
           {earlyContinue && <button type="button" className="primary" onClick={onContinueEarly}>Continue while it finishes</button>}
@@ -165,6 +169,7 @@ export function VerifyStep({ state, onChange, live, earlyContinue, onStop, onCon
               ? `${live.registered} of ${live.total} checked so far. You can keep going; checking continues in the background.`
               : `${live.registered} checked so far. SelectaDJ is still counting the files in that folder.`}
         </p>
+        <ArrivingCovers />
         {live.current && <p className="cloud-hint" dir="auto">Now: {live.current}</p>}
         <div className="cloud-actions">
           {earlyContinue && <button type="button" className="primary" onClick={onContinueEarly}>Continue while it finishes</button>}
@@ -425,6 +430,7 @@ export function KeepAwakeStep({ state, onChange, deps, session }: StepProps) {
   const [answer, setAnswer] = useState<'held' | 'unsupported' | 'refused' | undefined>();
   const [reason, setReason] = useState('');
   const [held, setHeld] = useState<WakeSentinel | null>(null);
+  // a lock that will not release has already been let go by the browser
   useEffect(() => () => { void held?.release().catch(() => undefined); }, [held]);
   const ask = async () => {
     const got = await deps.requestWakeLock();
@@ -462,6 +468,10 @@ export function KeepAwakeStep({ state, onChange, deps, session }: StepProps) {
 
 export function RemoteStep({ state, onChange }: StepProps) {
   const failed = state.capability?.ok === false;
+  // T-20261125-6b8d (devices.remote_qr): every signed-in device of the account is a remote, so the
+  // QR is this SelectaDJ's own Listen page; the phone signs in and steers what plays here
+  const qr = useFlag('devices.remote_qr');
+  const link = `${typeof location === 'undefined' ? '' : location.origin}/listen`;
   return (
     <>
       {failed && (
@@ -471,7 +481,12 @@ export function RemoteStep({ state, onChange }: StepProps) {
           <p>You can still use it to look through your library, make mixes and control a player on another device. A tablet or computer whose browser passes this check can be the player; opening SelectaDJ in the browser itself, rather than inside another app, often helps.</p>
         </section>
       )}
-      <p>Want to control the music from your phone? Open Devices from More, then pair your phone there. It’s optional, and you can do it any time.</p>
+      {qr ? (
+        <div className="onboarding-remote">
+          <span className="onboarding-remote-qr" data-testid="onboarding-remote-qr" data-link={link} data-qr-wave="" dangerouslySetInnerHTML={{ __html: qrSvg(link, 'QR code that opens SelectaDJ on your phone', true) }} />
+          <p>Want to control the music from your phone? Scan this with its camera and sign in with the same account. Your phone then shows what plays and can steer it. It’s optional, and you can do it any time.</p>
+        </div>
+      ) : <p>Want to control the music from your phone? Open SelectaDJ on it and sign in with the same account. It’s optional, and you can do it any time.</p>}
       <div className="cloud-actions">
         <button type="button" className="primary" onClick={() => onChange(settle(state, 'remote', 'skipped'))}>Finish</button>
       </div>

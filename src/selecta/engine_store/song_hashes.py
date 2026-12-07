@@ -9,8 +9,10 @@ for every song it analyses with `core.engine_store` on; this job fills them for 
 analysed before.
 
 It only ever reads music files and writes these two columns where one is empty. It never
-analyses, never touches another column, and stops cleanly between any two songs: each hash is
-its own small write, so stopping loses at most the song being read. A file that changed since the
+analyses and touches one other thing: when a file the scan saw change (`songs.audio_id_was`) turns
+out to hold other audio, the song's analysis row goes in the same write, so analysis runs again.
+It stops cleanly between any two songs: each hash is its own small write, so stopping loses at
+most the song being read. A file that changed since the
 last scan, can't be read, or isn't on this computer yet (a cloud placeholder that reading would
 download) is skipped and left empty; a later pass, scan or analysis sees to it. `audio_id` is ""
 for a file that was read and has no audio id, so it isn't read again every start.
@@ -28,7 +30,7 @@ import sqlalchemy as sa
 
 from selecta import longpaths
 from selecta.engine_store import EngineStore
-from selecta.engine_store.schema import songs
+from selecta.engine_store.schema import analysis, songs
 from selecta.storage.r2 import file_sha256
 
 log = logging.getLogger(__name__)
@@ -97,10 +99,13 @@ def audio_on(store: EngineStore) -> bool:
 
     if not flags.on("library.audio_identity"):
         return False
-    # a file stamped by a newer or older app may lack it; never guess at a column
+    return "audio_id" in _song_columns(store)
+
+
+def _song_columns(store: EngineStore) -> set[str]:
+    # a file stamped by a newer or older app may lack one; never guess at a column
     with store.read() as connection:
-        columns = sa.inspect(connection).get_columns("songs")
-    return any(column["name"] == "audio_id" for column in columns)
+        return {column["name"] for column in sa.inspect(connection).get_columns("songs")}
 
 
 def fill_missing(
@@ -117,9 +122,14 @@ def fill_missing(
     lacking = songs.c.content_hash.is_(None)
     if audio:
         lacking = sa.or_(lacking, songs.c.audio_id.is_(None))
+    # the audio id a changed file had (`lib0013audiowas`), to compare with the one read now
+    remembers = audio and "audio_id_was" in _song_columns(store)
+    picked = [songs.c.id, songs.c.path, songs.c.size, songs.c.mtime]
+    if remembers:
+        picked.append(songs.c.audio_id_was)
     with store.read() as connection:
         rows = connection.execute(
-            sa.select(songs.c.id, songs.c.path, songs.c.size, songs.c.mtime)
+            sa.select(*picked)
             .where(store.mine(songs), lacking, songs.c.is_music == 1, songs.c.id > after)
             .order_by(songs.c.id)
             .limit(limit)
@@ -139,6 +149,9 @@ def fill_missing(
         values = {"content_hash": digest}
         if audio and audio_id is not None:
             values["audio_id"] = audio_id
+        was = row.audio_id_was if remembers else None
+        if remembers and audio_id is not None:
+            values["audio_id_was"] = None
         with store.write() as connection:
             # only if the row still describes the file that was read, and still lacks a hash
             changed = connection.execute(
@@ -152,6 +165,13 @@ def fill_missing(
                 )
                 .values(**values)
             ).rowcount
+            if changed and was and audio_id and audio_id != was:
+                # other audio at the same path: what analysis measured describes audio that is
+                # gone, so its row goes, in this same write, and analysis runs again from the
+                # start. Corrections stay in `song_overrides` (T-20261125-7491).
+                connection.execute(
+                    sa.delete(analysis).where(store.mine(analysis), analysis.c.song_id == row.id)
+                )
         filled += changed
     return filled, last
 

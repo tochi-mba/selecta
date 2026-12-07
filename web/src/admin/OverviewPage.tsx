@@ -16,6 +16,7 @@ type Overview = {
   now: number; refreshed: Reading; metrics: Metric[]; emergency: { control: string; target: string }[];
   alerts: { id: string; kind: string; summary: string; created_at: number; acknowledged_at: number | null }[];
   business: Business; headline: { level: 'ok' | 'partial' | 'problem'; text: string; unknown: string[] };
+  price_note?: string | null;
 };
 type Check = { id: string; label: string; link: string; done: boolean; checked_by: string };
 
@@ -52,6 +53,7 @@ export function OverviewPage() {
         <p className={`admin-headline ${data.headline.level}`} data-tour="headline" role="status">
           {data.headline.text} <small className="admin-soft">Checked <Time at={data.now} />.</small>
         </p>
+        {data.price_note && <p className="admin-warning" role="note" data-testid="overview-price-note"><Badge tone="warn">Plan prices</Badge> {data.price_note}</p>}
         {data.emergency.length > 0 && <p className="admin-warning">Emergency controls on: {data.emergency.map((e) => `${e.control}${e.target === '*' ? '' : ` (${e.target})`}`).join(', ')}. <a href={adminPath('emergency')} onClick={(event) => { event.preventDefault(); go(adminPath('emergency')); }}>Open Emergency</a></p>}
         <div className="admin-kpis" data-tour="kpis">
           <Kpi label="Paying customers" value={<Count value={b.paying} />} help={b.source} link={adminPath('billing')} />

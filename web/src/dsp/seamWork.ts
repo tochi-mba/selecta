@@ -24,8 +24,6 @@ export function seamWorkStarted(): () => void {
   };
 }
 
-export const seamWorkBusy = (): boolean => preparing > 0;
-
 /** Resolves once no transition is being prepared, or after `withinMs` at the latest, so a
  * preparation that never finishes cannot hold background work for ever. */
 export function seamWorkIdle(withinMs = 60_000): Promise<void> {

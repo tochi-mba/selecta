@@ -17,10 +17,18 @@ dashboard must have its own "failed payment" email turned off so nobody gets two
 Each is looked for over the last `LOOKBACK_S` (shorter than the outbox's seven days, which is
 how `send_once` remembers a key). Only with `billing.standing` on. Dates are in the owner's own
 time zone. No amounts: those are Stripe's receipt, which carries VAT correctly.
+
+The plan ended and plan paused emails say nothing has been deleted, which is true on the day. One
+thing does go later: mix files the cloud studio made and kept (`artifacts` of kind `export`) are
+removed once Free's export retention has run from the day of the drop (`storage.export_expiry`,
+`shortened_at`). So an account that has any is told how many, the day they go and to download any
+it wants (`SavedExports`). Accounts whose music is on their devices have none and get no such
+line; with `cloud.export_expiry` off nothing is removed, so nothing is said (T-20261129-b076).
 """
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -38,6 +46,52 @@ LOOKBACK_S = 6 * 86_400.0
 ENDING_NOTICE_S = 3 * 86_400.0
 FLAG = "billing.standing"
 _CANCELLING = frozenset({"cancel_at_period_end", "cancel_at"})
+
+
+@dataclass(frozen=True)
+class SavedExports:
+    """The mix files an account keeps that Free's retention will remove: how many, when the
+    first and the last go, and how many days Free keeps them."""
+
+    count: int
+    first: float
+    last: float
+    days: int
+
+
+def _exports_words(saved: SavedExports, timezone: str | None) -> str:
+    many = saved.count != 1
+    files = f"{saved.count} mix file{'s' if many else ''} you made in the cloud studio"
+    first, last = day_in(saved.first, timezone), day_in(saved.last, timezone)
+    when = f"on {first}" if first == last else f"from {first} to {last}"
+    return (f"Free keeps mix files for {saved.days} days, so the {files} will be removed "
+            f"{when}. Download any you want to keep from your Library before then.")
+
+
+def saved_exports(conn: Connection, workspace_id: str) -> SavedExports | None:
+    """The account's kept exports and when the first will be removed, or None when it has none
+    or none will be removed (`cloud.export_expiry` off, or the plan is unknown)."""
+    from selecta import flags
+    from selecta.storage import export_expiry
+    from selecta.work.schema import artifacts
+
+    if not flags.on_if_known(export_expiry.FLAG):
+        return None
+    made = conn.execute(
+        sa.select(sa.func.count(), sa.func.min(artifacts.c.created_at),
+                  sa.func.max(artifacts.c.created_at)).where(
+            artifacts.c.workspace_id == workspace_id, artifacts.c.kind == export_expiry.EXPORT_KIND)
+    ).one()
+    if not made[0]:
+        return None
+    kept = export_expiry.retention_days(conn, workspace_id)
+    if kept is None:
+        return None
+    since = export_expiry.shortened_at(conn, workspace_id, kept[1]) or 0.0
+    def removed(made_at: float) -> float:
+        return max(float(made_at), float(since)) + kept[1] * export_expiry.DAY_S
+
+    return SavedExports(int(made[0]), removed(made[1]), removed(made[2]), kept[1])
 
 
 def day_in(epoch_s: float, timezone: str | None) -> str:
@@ -86,23 +140,26 @@ def plan_ending(*, to: str, key: str, plan: str, ends: float, timezone: str | No
 
 
 def plan_ended(*, to: str, key: str, plan: str, ended: float, timezone: str | None,
-               payment_failed: bool, site_url: str = "") -> Message:
+               payment_failed: bool, site_url: str = "",
+               exports: SavedExports | None = None) -> Message:
     day = day_in(ended, timezone)
     why = " because payment failed" if payment_failed else ""
+    apart = "Apart from the mix files below, anything" if exports else "Anything"
     return templates._message(
         to=to, kind="billing_plan_ended", key=key,
         subject=f"Your {SENDER_NAME} {plan} plan has ended",
         lines=[
             f"Your {plan} plan ended on {day}{why}. You're now on Free.",
-            "Your music and mixes are still here, and nothing has been deleted. Anything over "
+            f"Your music and mixes are still here, and nothing has been deleted. {apart} over "
             "Free's limits stays as it is; you can choose a plan again whenever you like.",
+            *([_exports_words(exports, timezone)] if exports else []),
         ],
         action=("See plans", _billing_link(site_url)),
     )
 
 
 def plan_paused(*, to: str, key: str, plan: str, paused: float, timezone: str | None,
-                site_url: str = "") -> Message:
+                site_url: str = "", exports: SavedExports | None = None) -> Message:
     """A pause is not an ending: the plan is kept and starts again, so it has its own words."""
     day = day_in(paused, timezone)
     return templates._message(
@@ -114,6 +171,7 @@ def plan_paused(*, to: str, key: str, plan: str, paused: float, timezone: str | 
             "Your music and mixes are still here, and nothing has been deleted. The plan starts "
             "again by itself after the time chosen for the pause. You can start it sooner, or "
             "cancel it, from Plan & billing.",
+            *([_exports_words(exports, timezone)] if exports else []),
         ],
         action=("Open Plan & billing", _billing_link(site_url)),
     )
@@ -197,23 +255,23 @@ def due(conn: Connection, now: float, site_url: str = "") -> list[Message]:
                 found.append(plan_paused(
                     to=to, key=f"billing_plan_paused:{workspace_id}:{latest.version}",
                     plan=_label(before.plan_id, before.plan_version), paused=min(ended, now),
-                    timezone=timezone, site_url=site_url))
+                    timezone=timezone, site_url=site_url,
+                    exports=saved_exports(conn, workspace_id)))
                 continue
             found.append(plan_ended(
                 to=to, key=f"billing_plan_ended:{workspace_id}:{latest.version}",
                 plan=_label(before.plan_id, before.plan_version), ended=min(ended, now),
-                timezone=timezone, payment_failed=failed, site_url=site_url))
+                timezone=timezone, payment_failed=failed, site_url=site_url,
+                exports=saved_exports(conn, workspace_id)))
     return found
 
 
 def on() -> bool:
     from selecta import flags
 
-    try:
-        return flags.on(FLAG)
-    except KeyError:
-        return False
+    return flags.on_if_known(FLAG)
 
 
-__all__ = ["ENDING_NOTICE_S", "LOOKBACK_S", "day_in", "due", "on", "payment_failed",
-           "plan_ended", "plan_ending", "plan_now", "plan_paused"]
+__all__ = ["ENDING_NOTICE_S", "LOOKBACK_S", "SavedExports", "day_in", "due", "on",
+           "payment_failed", "plan_ended", "plan_ending", "plan_now", "plan_paused",
+           "saved_exports"]

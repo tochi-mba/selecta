@@ -10,12 +10,13 @@ import {
   barPins,
   gate,
   HANDOVER_SECONDS,
+  isRefusal,
   KEY_NOT_CHECKED,
-  nativeGains,
   outsideWindows,
   placeOverlap,
   STEM_MOVES_IMPLEMENTATION,
   warpAt,
+  windowPlayback,
   withEdges,
   type MoveRule,
   type StemLayer,
@@ -57,7 +58,7 @@ export function scaleNominal(points: Nominal, start: number, duration: number): 
 
 export function stemIntertwine(pair: StemPair): StemRecipe {
   const checked = gate(pair, INTERTWINE_RULE);
-  if ('refused' in checked) return checked;
+  if (isRefusal(checked)) return checked;
   const place = placeOverlap(pair, INTERTWINE_BARS);
   if (!place) {
     return { refused: 'There isn\'t room for 16 bars of both songs inside the split stretches after the first 30 seconds.' };
@@ -94,11 +95,7 @@ export function stemIntertwine(pair: StemPair): StemRecipe {
     windowSeconds: duration + 2 * HANDOVER_SECONDS,
     bars: INTERTWINE_BARS,
     layers,
-    native: nativeGains(start, end),
-    bStartSourceAt: warpAt(bWarp, start),
-    bSourcePerSecond: pair.a.tempo.bpm / pair.b.tempo.bpm,
-    bWarp,
-    handoverToNative: { at: end + HANDOVER_SECONDS, startAt: end - HANDOVER_SECONDS, bSourceAt: warpAt(bWarp, end - HANDOVER_SECONDS), crossfadeSeconds: 2 * HANDOVER_SECONDS },
+    ...windowPlayback(pair, bWarp, start, end),
     keyChecked: checked.keyChecked,
     why: `${gapWords} and both beats are steady, so the songs trade stems over 16 bars: the next song's drums come in first, one bass hands to the other, the melodies cross, and the voices take turns.${checked.keyChecked ? '' : ` ${KEY_NOT_CHECKED}`}`,
   };

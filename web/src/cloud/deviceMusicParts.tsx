@@ -10,6 +10,7 @@ export function ThisDevice({ openStore, children }: { openStore: () => Promise<M
   const [degraded, setDegraded] = useState(false);
   useEffect(() => {
     let live = true;
+    // a store that will not open shows no degraded notice here; this only reads that flag
     void openStore().then((opened) => { if (live) setDegraded(opened.degraded); }).catch(() => undefined);
     return () => { live = false; };
   }, [openStore]);

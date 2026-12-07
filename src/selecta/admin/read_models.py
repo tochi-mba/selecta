@@ -16,7 +16,7 @@ and an Owner alerted: the console never works as a bulk export (§7.6, the compr
 from __future__ import annotations
 
 import json
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from typing import Any
 
 import sqlalchemy as sa
@@ -55,6 +55,20 @@ REPORTED = (
     ("incidents.open", ""),
     ("users.active_today", ""),
 )
+
+
+def section(conn: Connection, name: str, read: Callable[[], Any]) -> Any:
+    """One section of an admin page, read in a savepoint of its own: a section that fails says
+    so in its place and leaves the rest of the page as read."""
+    savepoint = conn.begin_nested()
+    try:
+        found = read()
+    except Exception as error:  # noqa: BLE001 - one section failing must not blank the page
+        savepoint.rollback()
+        return {"error": f"Couldn't read {name} ({type(error).__name__}). The rest of the page "
+                         "is current."}
+    savepoint.commit()
+    return found
 
 
 def _labels(labels: Mapping[str, str] | None) -> str:
@@ -331,12 +345,12 @@ def search_accounts(conn: Connection, actor: Actor, *, query: str = "",
     since = db_now(conn) - 86_400
     from selecta.admin.account_config import workspaces_with_hosted
     from selecta.authz.schema import role_assignments
+    from selecta.local_media.versions import listed_songs
     from selecta.persistence import metadata
 
     hosted = set(workspaces_with_hosted(conn))
     staff = set(conn.execute(sa.select(role_assignments.c.user_id).where(
         role_assignments.c.revoked_at.is_(None))).scalars())
-    songs_t = metadata.tables.get("local_songs")
     avail_t = metadata.tables.get("local_song_availability")
     out = []
     for row in rows:
@@ -346,10 +360,8 @@ def search_accounts(conn: Connection, actor: Actor, *, query: str = "",
             failures = conn.execute(sa.select(sa.func.count()).where(
                 jobs.c.workspace_id == workspace_id, jobs.c.state == "failed",
                 jobs.c.finished_at >= since)).scalar_one()
-            if songs_t is not None:
-                songs = conn.execute(sa.select(sa.func.count()).select_from(songs_t).where(
-                    songs_t.c.workspace_id == workspace_id, songs_t.c.deleted_at.is_(None))
-                ).scalar_one()
+            # songs, not files: a song kept in two folders is one song (ADR-0469 amendment 2)
+            songs = conn.execute(listed_songs(workspace_id, sa.func.count())).scalar_one()
             if avail_t is not None:
                 devices = conn.execute(sa.select(sa.func.count(sa.distinct(avail_t.c.device_id)))
                                        .where(avail_t.c.workspace_id == workspace_id,

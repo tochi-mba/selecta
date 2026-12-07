@@ -74,6 +74,13 @@ export function standingWords(standing: BillingStanding, timeZone?: string): { t
       return { tone: 'info', action: null, text: date
         ? `Your ${plan} plan ended on ${date} because payment failed. Your music and mixes are still here.`
         : `Your ${plan} plan ended because payment failed. Your music and mixes are still here.` };
+    case 'pausing': {
+      // chosen in the portal, not started: the plan runs as it is until then (T-20261129-3f80)
+      const back = standing.resumes_at ? dateWords(standing.resumes_at, { timeZone }) : null;
+      return { tone: 'info', action: 'Remove the pause', text: date && back
+        ? `Your ${plan} plan pauses on ${date} and starts again on ${back}.`
+        : date ? `Your ${plan} plan pauses on ${date}.` : `Your ${plan} plan is set to pause.` };
+    }
     case 'paused':
       // a paused plan does not renew; Stripe starts it again after the length chosen in the portal
       return { tone: 'info', action: 'Start it again', text: date
@@ -95,7 +102,9 @@ export function BillingStandingNotice({ account, onPortal, busy, place }: {
   const standing = account.billing?.standing ?? null;
   const [hidden, setHidden] = useState(() => dismissedPrints());
   if (!standing || !accountFlagOn(STANDING_FLAG, account.features) || hidden.includes(fingerprint(standing.key))) return null;
-  if (standing.state === 'paused' && !accountFlagOn(PAUSE_FLAG, account.features)) return null;
+  if ((standing.state === 'paused' || standing.state === 'pausing') && !accountFlagOn(PAUSE_FLAG, account.features)) return null;
+  // a pause still to come changes nothing yet, so only Plan & billing says it, not every page
+  if (standing.state === 'pausing' && place !== 'billing') return null;
   const words = standingWords(standing);
   if (!words) return null;
   const manager = standing.can_manage !== false;

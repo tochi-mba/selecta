@@ -84,10 +84,7 @@ RIGHTS_NEEDED = "rights_needed"
 
 
 def _on() -> bool:
-    try:
-        return flags.on(FLAG)
-    except KeyError:
-        return False
+    return flags.on_if_known(FLAG)
 
 
 def needed(conn: Connection, workspace_id: str) -> bool:

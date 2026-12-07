@@ -1,4 +1,5 @@
 import { APIRequestContext, expect, test } from '@playwright/test';
+import { rewriteJson } from '../e2e/helpers';
 import { listener } from './cloud';
 import { openLocalFirst, seeded } from './localFirst';
 
@@ -38,7 +39,8 @@ test('a local-first account sees the shared music destinations', async ({ page, 
 test('a local-first account finds its account places in the side bar account menu, and no dead button', async ({ page, request }) => {
   const user = listener('local-first-more');
   await seededWith(request, user, 1);
-  await openLocalFirst(page, user, '/listen');
+  // a new member, with no cloud storage: the footer follows the storage mode first (23b74eb4)
+  await openLocalFirst(page, user, '/listen', { noStorage: true });
   // Listen with nothing playable here: its empty state sends the member to connect music
   await expect(page.getByRole('heading', { name: 'Listen', level: 1 })).toBeVisible();
   await expect(page.getByRole('main').getByRole('link', { name: 'Connect music' })).toBeVisible();
@@ -72,6 +74,8 @@ test('a grandfathered local-first account sees how its hosted and device librari
   await seededWith(request, user, 1);
   await openLocalFirst(page, user, '/account', { hosted: true });
   await expect(page.getByRole('heading', { name: 'How your libraries line up' })).toBeVisible();
+  // the comparison runs when asked, not on opening the page (37d4c559)
+  await page.getByRole('button', { name: 'Compare my libraries' }).click();
   // it loads both libraries from the real server through the injected client (no '/api/api')
   await expect(page.getByText(/\d+ matched · \d+ only in your cloud library · \d+ only on your devices/)).toBeVisible();
   await expect(page.getByText('SelectaDJ couldn’t load both libraries just now. Nothing was changed.')).toHaveCount(0);
@@ -100,10 +104,16 @@ test('a flag switched off for a local-first account reflows its open shell over 
 });
 
 test('an account without music on its devices opens the same shell, cloud only', async ({ page, request }) => {
-  // the older hosted pages are retired: an account the server answers `cloud.local_first` off for
-  // (every test person, by the server's own flags) gets the shared shell with nothing of a device's
+  // the older hosted pages are retired (c1c56d7b): an account answered `cloud.local_first` off gets
+  // the shared shell with nothing of a device's. The test server gives the flag its default (on)
+  // since T-20261129-ff64, so this person's answer says off, as one-shell.cloud.ts does
   const user = listener('legacy');
   await seededWith(request, user, 0);
+  await page.route('**/api/account', (route) => rewriteJson(route, (account) => ({
+    ...account,
+    experience: { ...(account.experience ?? {}), local_first: false, hosted: true },
+    features: { ...account.features, 'cloud.local_first': false },
+  })));
   await page.addInitScript((name) => localStorage.setItem('selecta-e2e-user', name), user);
   await page.goto('/');
   const nav = page.getByRole('navigation', { name: 'Main' });

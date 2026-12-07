@@ -6,8 +6,6 @@ import { noteSeamScores } from '../views/firstListen';
 
 /** The planner's own least (`planner_core.vibes.MIN_SONGS`); fewer measured songs cannot run the server planner. */
 export const ORDER_NEEDS = 6;
-/** Legacy single-request array cap; the server handles larger libraries musically (`planning_routes._best_suited`). */
-export const ORDER_MOST = 60;
 /** Planning budget aligned with the UI build timeout so cold metadata reads don't abort planning. */
 export const ORDER_WITHIN_MS = 45_000;
 

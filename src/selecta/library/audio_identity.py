@@ -268,9 +268,23 @@ def _prefix(reader: _Reader, ranges: Ranges, count: int) -> bytes:
     return out
 
 
+def _ogg_flac_header(first: bytes, length: int) -> int | None:
+    """Packet 0 of FLAC in Ogg: its header-packet count, or None when it breaks the rules."""
+    if length < 51 or len(first) < 17 or first[5] != 1 or first[9:13] != b"fLaC":
+        return None
+    if first[13] & 0x7F != 0 or _be(first, 14, 3) != 34:
+        return None
+    count = _be(first, 7, 2)
+    return count or None
+
+
 def _ogg(reader: _Reader) -> Ranges | None:
     ranges: Ranges = []
     heads: tuple[Ranges, Ranges] = ([], [])
+    # FLAC in Ogg: its header-packet count, and where each metadata packet and the first audio
+    # packet start (only their first bytes are read)
+    flac: int | None = None
+    starts: dict[int, Ranges] = {}
     at, serial, ended, pending, packet = 0, None, False, False, 0
     while at < reader.size:
         head = reader.read(at, 27)
@@ -295,19 +309,40 @@ def _ogg(reader: _Reader) -> Ranges | None:
             return None
         cursor = body
         for value in lacing:
-            if packet != 1:
+            if (packet > flac) if flac is not None else (packet != 1):
                 _add(ranges, cursor, cursor + value)
             if packet < 2:
                 _add(heads[packet], cursor, cursor + value)
+            if flac is not None and 1 <= packet <= flac + 1:
+                _add(starts.setdefault(packet, []), cursor, cursor + value)
             cursor += value
             pending = value == 255
             if not pending:
                 packet += 1
+                if packet == 1 and _prefix(reader, heads[0], 5) == b"\x7fFLAC":
+                    length = sum(end - start for start, end in heads[0])
+                    flac = _ogg_flac_header(_prefix(reader, heads[0], 17), length)
+                    if flac is None:
+                        return None
+                    # packet 0 holds STREAMINFO and the header count, never hashed
+                    ranges.clear()
         if flags & 0x04:
             ended = True
         at = after
     if serial is None or pending:
         return None
+    if flac is not None:
+        # every metadata packet is a block of a known kind, and the audio starts on a frame
+        if packet < flac + 2:
+            return None
+        for number in range(1, flac + 1):
+            kind = _prefix(reader, starts.get(number, []), 1)
+            if len(kind) < 1 or kind[0] & 0x7F in (0, 127):
+                return None
+        sync = _prefix(reader, starts.get(flac + 1, []), 2)
+        if len(sync) < 2 or sync[0] != 0xFF or sync[1] not in (0xF8, 0xF9):
+            return None
+        return ranges
     first, second = _prefix(reader, heads[0], 8), _prefix(reader, heads[1], 8)
     if first[:7] == b"\x01vorbis" and second[:7] == b"\x03vorbis":
         return ranges

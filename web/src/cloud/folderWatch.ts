@@ -222,7 +222,7 @@ async function checkOne(id: string, signal: AbortSignal, turn: Turn): Promise<vo
     const marker = readImportMarker(own.workspaceId);
     const summary: ImportSummary | null = await startImport(own, { kind: 'walked', name: row.name, files: plan.fresh.map(({ handle, path }) => ({ handle, path })) }, {
       folder: row.name, kind: 'folder', folderId: id, resume: marker?.folderId === id ? marker : null,
-    }).catch(() => null);
+    }).catch(() => null); // the import session shows its own failure; null leaves this folder to be checked again
     if (gone()) return;
     const after = await store.all();
     added = after.filter((song) => !knownIds.has(song.songId) && song.sources?.some((one) => one.folderId === id)).length;
@@ -269,6 +269,7 @@ async function readWhole(own: Parts, row: FolderRow, signal: AbortSignal): Promi
   const store = await own.openStore();
   const knownIds = new Set((await store.all()).map((song) => song.songId));
   publish({ checking: { folderId: row.id, stage: 'adding', done: 0, total: null } });
+  // the import session shows its own failure; null leaves this folder to be checked again
   const summary = await startImport(own, row.handle!, { folder: row.name, kind: 'folder', folderId: row.id }).catch(() => null);
   if (signal.aborted || !state.rows?.some((one) => one.id === row.id)) return;
   const after = await store.all();
@@ -326,7 +327,7 @@ function runQueue(): Promise<void> {
       await drain();
     });
   };
-  loop = work().catch(() => undefined).finally(() => { loop = null; });
+  loop = work().catch(() => undefined).finally(() => { loop = null; }); // a check that throws ends this run only; the next folder check starts the queue again
   return loop;
 }
 
@@ -533,6 +534,7 @@ export function addVisitFolder(files: File[]): void {
   publish({ rows: [...(state.rows ?? []).filter((one) => !(one.state === 'visit' && one.name === name)), row] });
   void own.openStore().then(async (store) => {
     const before = new Set((await store.all()).map((song) => song.songId));
+    // the import session shows its own failure; no toast is said without a summary
     const summary = await startImport(own, files, { folder: name, kind: 'files', folderId: row.id }).catch(() => null);
     const after = await store.all();
     const added = after.filter((song) => !before.has(song.songId)).length;
@@ -646,9 +648,4 @@ export async function stopCounts(id: string): Promise<{ only: number; shared: nu
  * surface without it (a test, onboarding before the shell) adds music the way it always did. */
 export function watchingFor(workspaceId: string): boolean {
   return flagOn('cloud.music_folders') && parts?.workspaceId === workspaceId;
-}
-
-/** Whether a check or an import for this workspace is under way here. */
-export function folderBusy(): boolean {
-  return running !== null || queue.length > 0;
 }

@@ -297,9 +297,10 @@ def test_holdings_say_what_each_of_my_devices_can_open_by_id_only(party, local_m
     assert by_id[laptop]["songs"] == 3 and by_id[phone]["songs"] == 1
     assert by_id[laptop]["name"] == "Laptop" and by_id[laptop]["online"] is True
     assert "song_ids" not in answer.json()
-    # nothing but ids, counts, names and times: no path or file name exists to leak
+    # nothing but ids, counts, names, times and the device's kind (phone or computer, for
+    # devices.speaker_picker): no path or file name exists to leak
     assert set(by_id[laptop]) == {
-        "device_id", "name", "last_seen_at", "online", "songs", "reported_at",
+        "device_id", "name", "last_seen_at", "online", "songs", "reported_at", "kind",
     }
 
     one_device = party.client.get(

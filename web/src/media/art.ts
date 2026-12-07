@@ -41,6 +41,8 @@ export function captureArt(file: File, sha: string): void {
     // Covers wait for the import to go quiet. Reading pictures while hundreds of files are still
     // being hashed and registered competed with the import for the page, so the queue only starts
     // once no new file has arrived for a few seconds; a large import gets its covers at the end.
+    // cloud.connect_covers: someone is watching the import, so now and then one cover is made at once
+    if (arrivalListeners.size && !previewing && Date.now() - lastPreviewAt >= PREVIEW_GAP_MS) void preview({ file, sha });
     if (quietTimer !== undefined) clearTimeout(quietTimer);
     quietTimer = setTimeout(() => {
       quietTimer = undefined;
@@ -49,6 +51,60 @@ export function captureArt(file: File, sha: string): void {
   } catch {
     // a cover is never worth an import
   }
+}
+
+// ---------- covers arriving while someone watches (cloud.connect_covers, T-20261125-c52a) ----------
+// Onboarding's check step shows real covers pouring in as files are checked. The queue above still
+// waits for a quiet import, so this takes one file's picture at a time, at most one every
+// PREVIEW_GAP_MS and only while a page is watching: a light trickle beside the import, never a
+// second queue. A file with no picture simply shows nothing; nothing is drawn in its place.
+
+/** The least time between two covers made while the import runs. */
+export const PREVIEW_GAP_MS = 1_200;
+/** How many arrived covers are remembered for a page that starts watching. */
+export const ARRIVED_KEPT = 8;
+let previewing = false;
+let lastPreviewAt = 0;
+const arrived: string[] = [];
+const arrivalListeners = new Set<(shas: readonly string[]) => void>();
+
+/** Told the latest covers made while files are checked (content hashes, newest last). Returns a
+ * way to stop; while nobody listens no cover is made early. */
+export function watchArrivingCovers(listener: (shas: readonly string[]) => void): () => void {
+  arrivalListeners.add(listener);
+  listener(arrived.slice());
+  return () => { arrivalListeners.delete(listener); };
+}
+
+async function preview(job: Job): Promise<void> {
+  previewing = true;
+  lastPreviewAt = Date.now();
+  try {
+    if (!flagOn('cloud.connect_covers')) return;
+    if (!(await hasArt(job.sha))) {
+      const picture = await readFilePicture(job.file);
+      const art = picture ? await makeArtOffPage(picture) : null;
+      if (!art || !(await putArt(job.sha, art))) return;
+    }
+    if (arrived.includes(job.sha)) return;
+    arrived.push(job.sha);
+    if (arrived.length > ARRIVED_KEPT) arrived.splice(0, arrived.length - ARRIVED_KEPT);
+    for (const listener of arrivalListeners) {
+      try { listener(arrived.slice()); } catch { /* one watcher never stops the others */ }
+    }
+  } catch {
+    // no cover is fine: the import never waits on one
+  } finally {
+    previewing = false;
+  }
+}
+
+/** Tests only: forget what arrived. */
+export function resetArrivingCoversForTests(): void {
+  arrived.length = 0;
+  arrivalListeners.clear();
+  previewing = false;
+  lastPreviewAt = 0;
 }
 
 function idle(): Promise<void> {

@@ -14,6 +14,8 @@ from typing import Protocol
 import sqlalchemy as sa
 from sqlalchemy.engine import Connection
 
+from selecta.playback.zones import first_column, org_tables
+
 
 @dataclass(frozen=True)
 class VenueRef:
@@ -64,24 +66,9 @@ class StaticDirectory:
         return [z for z in self._zones.values() if z.venue_id == venue_id]
 
 
-def _bz1_tables():
-    try:
-        from selecta.business import schema as org_schema  # BZ-1
-    except ImportError:
-        return None, None
-    return getattr(org_schema, "venues", None), getattr(org_schema, "zones", None)
-
-
-def _col(table: sa.Table, *names: str):
-    for name in names:
-        if name in table.c:
-            return table.c[name]
-    return None
-
-
 def _venue_columns(venues: sa.Table) -> list:
-    org = _col(venues, "organisation_id", "org_id", "organization_id")
-    tz = _col(venues, "time_zone", "timezone", "tz")
+    org = first_column(venues, "organisation_id", "org_id", "organization_id")
+    tz = first_column(venues, "time_zone", "timezone", "tz")
     return [
         venues.c.id.label("venue_id"),
         (org if org is not None else venues.c.workspace_id).label("organisation_id"),
@@ -95,7 +82,7 @@ class SqlDirectory:
     """Reads BZ-1's `venues` and `zones` tables. Missing tables mean nothing is found."""
 
     def _venue_rows(self, conn: Connection, where) -> list[VenueRef]:
-        venues, _zones = _bz1_tables()
+        venues, _zones = org_tables()
         if venues is None:
             return []
         rows = conn.execute(sa.select(*_venue_columns(venues)).where(where(venues))).mappings()
@@ -109,7 +96,7 @@ class SqlDirectory:
         ]
 
     def _zone_rows(self, conn: Connection, where) -> list[ZoneRef]:
-        venues, zones = _bz1_tables()
+        venues, zones = org_tables()
         if venues is None or zones is None:
             return []
         query = (
@@ -137,7 +124,7 @@ class SqlDirectory:
 
     def venues_of(self, conn: Connection, organisation_id: str) -> list[VenueRef]:
         def where(t: sa.Table):
-            org = _col(t, "organisation_id", "org_id", "organization_id")
+            org = first_column(t, "organisation_id", "org_id", "organization_id")
             return (org if org is not None else t.c.workspace_id) == organisation_id
 
         return self._venue_rows(conn, where)

@@ -1,3 +1,4 @@
+import type { PreviewSource } from './rowPreview';
 import { ReactNode, Ref, useContext, useRef } from 'react';
 import type { PlaceCounts } from '../api';
 import { HolderContext } from '../devices/controller';
@@ -15,6 +16,8 @@ export type LibraryBrowserChrome = {
   action: ReactNode;
   /** cloud.one_shell: no music on this account's devices, so nothing names this device */
   cloudOnly?: boolean;
+  /** library.row_preview: where a song on this device plays its row preview from */
+  preview?: PreviewSource;
 };
 
 const figure = (value: number | undefined) => (Number.isFinite(value) ? (value as number).toLocaleString() : null);

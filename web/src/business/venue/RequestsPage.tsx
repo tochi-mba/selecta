@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Action } from '../../ui/controls';
 import { showToast } from '../../ui/toasts';
+import { LoadFailed } from '../components/LoadFailed';
 import { businessOn, useBusiness } from '../context';
 import { RoomSettings } from '../rooms/RoomSettings';
 import { roomsClient } from '../rooms/roomsClient';
@@ -38,7 +39,7 @@ export function RequestsPage({ venueId }: { venueId?: string }) {
   return <section className="biz biz-stack">
     <h1>Guest requests</h1>
     {requests.loading && !requests.data && <p role="status">Loading requests</p>}
-    {Boolean(requests.error) && <p role="alert">Couldn't load requests. <button type="button" onClick={() => { void requests.reload(); }}>Retry</button></p>}
+    {Boolean(requests.error) && <LoadFailed retry={requests.reload}>Couldn't load requests.</LoadFailed>}
     {!zones.length && <p>No zones yet.</p>}
     {zones.map((zone) => {
       const waiting = (requests.data?.[zone.id] ?? []) as Waiting[];

@@ -9,8 +9,9 @@ even at N = 4 they stay far below what hurts the service, and Cloudflare's WAF r
 the API (an owner setting) cap the total. A process restart forgets the counts, which only ever
 lets a caller through sooner.
 
-**Who is counted.** Every `/api/` request counts against its IP (the address in the header named
-by `SELECTA_CLIENT_IP_HEADER`, such as `cf-connecting-ip`, else the socket's). A request with a
+**Who is counted.** Every `/api/` request counts against its IP (`visitor_address.client_ip`: the
+address in the header named by `SELECTA_CLIENT_IP_HEADER`, such as `cf-connecting-ip`, believed
+only from Cloudflare under `cloud.cloudflare_visitor_address`, else the socket's). A request with a
 bearer token also counts against the account named in the token, but only once the request was
 not refused as unauthenticated: a forged token naming someone else is refused with 401 before it
 costs that person anything, so nobody can empty another account's bucket.
@@ -27,7 +28,6 @@ from __future__ import annotations
 import base64
 import json
 import math
-import os
 import re
 import threading
 import time
@@ -38,8 +38,9 @@ from dataclasses import dataclass
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
+from selecta.visitor_address import client_ip
+
 FLAG = "cloud.rate_limits"
-CLIENT_IP_HEADER = "SELECTA_CLIENT_IP_HEADER"
 MAX_KEYS = 100_000
 """Buckets kept per process; the least recently used go first, so memory stays bounded."""
 
@@ -78,6 +79,8 @@ STRICT: tuple[tuple[re.Pattern[str], str | None, Rule], ...] = (
     (re.compile(r"^/api/account/survey(/dismiss)?$"), "POST", Rule("survey", 6, 3)),
     # browsers' connection reports (cloud.connection_reports): a batch at most every 10 seconds
     (re.compile(r"^/api/account/connection-report$"), "POST", Rule("connection_report", 6, 6)),
+    # what the site's security policy would block (csp_reports): sent by browsers, signed out
+    (re.compile(r"^/api/csp-report$"), "POST", Rule("csp_report", 60, 30)),
     (re.compile(r"^/api/uploads/plan$"), "POST", Rule("upload_plan", 60, 20)),
     # the dry run reads as much as a plan (storage.upload_identity), so it is held the same
     (re.compile(r"^/api/uploads/preview$"), "POST", Rule("upload_preview", 60, 20)),
@@ -172,15 +175,6 @@ class Buckets:
                 self._kept.popitem(last=False)
 
 
-def client_ip(request: Request) -> str:
-    header = os.environ.get(CLIENT_IP_HEADER, "").strip().lower()
-    if header:
-        value = request.headers.get(header, "").split(",")[0].strip()
-        if value:
-            return value
-    return request.client.host if request.client else "unknown"
-
-
 def claimed_subject(request: Request) -> str | None:
     """The `sub` a bearer token names, read without checking it: used only to find a bucket,
     and charged only after the request passed sign-in (see the module notes)."""
@@ -225,10 +219,7 @@ def install(app: FastAPI, on: Callable[[], bool] | None = None,
             return on()
         from selecta import flags
 
-        try:
-            return flags.on(FLAG)
-        except KeyError:
-            return False
+        return flags.on_if_known(FLAG)
 
     @app.middleware("http")
     async def rate_limits(request: Request, call_next):

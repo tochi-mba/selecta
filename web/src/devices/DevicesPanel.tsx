@@ -114,6 +114,7 @@ export function DevicesPanel({ api, workspaceId, notice = '', titled = true }: {
       setDevices(listed.devices); setLimit(listed.limit); setError('');
       setDefaultId(listed.default_speaker_id ?? null);
       if (speakerChoice) {
+        // song counts are extra: the speakers still list without them
         const held = await api<{ devices: { device_id: string; songs: number }[] }>('/local-media/holdings', {}, workspaceId).catch(() => null);
         if (held) setSongs(new Map(held.devices.map((one) => [one.device_id, one.songs])));
       }

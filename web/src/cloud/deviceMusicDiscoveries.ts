@@ -1,4 +1,5 @@
 import { ApiError } from '../api';
+import { seededRandom } from '../random';
 import type { TonalProfile } from '../dsp/analysis/tonalProfile';
 import type { Verdict } from './tonalProfiles';
 import { harmonicMatchesOn, type AccountDiscoveries } from './accountDiscoveries';
@@ -25,8 +26,13 @@ export const AUDITION_S = 20;
 const LIMIT = 40;
 
 /** `playable`: its file is on this device, so it can be measured and heard here. `hearable`:
- * it plays from this browser at all, from this device or from the cloud library. */
-export type DiscoverySong = { id: number; title: string; artist: string; playable: boolean; hearable?: boolean };
+ * it plays from this browser at all, from this device or from the cloud library. `heldElsewhere`:
+ * it plays from neither, but another of the member's devices holds it (ADR-0475 holdings), named
+ * when the holdings say which. */
+export type DiscoverySong = {
+  id: number; title: string; artist: string; playable: boolean; hearable?: boolean;
+  heldElsewhere?: { device: string | null };
+};
 
 export type BrowserDiscovery = {
   id: number; song_a: number; song_b: number; title_a: string; title_b: string;
@@ -40,6 +46,9 @@ export type BrowserDiscovery = {
     bpm_a?: number; bpm_b?: number;
   };
   score: number;
+  /** An account pair with a song this browser can't play, held on another device
+   * (cloud.harmonic_elsewhere): it is listed to answer, never to hear here. */
+  elsewhere?: { song: number; title: string; device: string | null }[];
 };
 
 /** How far the account's own sweep has got (`cloud.harmonic_matches`, engine_store.harmonic):
@@ -48,6 +57,9 @@ export type BrowserDiscovery = {
 export type AccountProgress = {
   songs: number; swept: number; unreadable: number; measuring: number; unmeasured: number;
   found: number; waiting: number; busy?: boolean; swept_now?: number;
+  /** Cloud library songs the cloud studio gave up measuring (Uploads offers Try again), and ones
+   * too long for it; neither is counted in `measuring`. Absent from an older server. */
+  failed?: number; too_long?: number;
 };
 
 /** How far the browser has got measuring this device's songs (all zero with nothing measured
@@ -120,18 +132,6 @@ export function pairId(a: number, b: number): number {
 
 export const pairKey = (a: number, b: number) => `${a}>${b}`;
 
-/** A seeded generator, so the same library compares the same pairs on every poll. */
-function seeded(seed: number): () => number {
-  let state = seed >>> 0;
-  return () => {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let t = state;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
 function shuffled<T>(values: T[], random: () => number): T[] {
   const out = [...values];
   for (let index = out.length - 1; index > 0; index -= 1) {
@@ -195,7 +195,8 @@ function spreadOut(rows: BrowserDiscovery[], limit: number): BrowserDiscovery[] 
 /** `audio_search`'s cousin pass over the profiled songs this device can play. */
 export function findMatches(songs: readonly DiscoverySong[], profiles: ReadonlyMap<number, TonalProfile>, seed = 1): BrowserDiscovery[] {
   const usable = songs.filter((song) => song.playable && profiles.has(song.id)).sort((one, other) => one.id - other.id);
-  const random = seeded(seed);
+  // seeded, so the same library compares the same pairs on every poll
+  const random = seededRandom(seed);
   const order = shuffled(usable.map((_, index) => index), random);
   // up to COMPARED_PER_SONG others each, drawn at random without building every pair
   const draw = (index: number): number[] => {

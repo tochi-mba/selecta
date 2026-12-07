@@ -28,10 +28,7 @@ FLAG = "cloud.harmonic_answers_shape_mixes"
 
 def on() -> bool:
     """The flag for this request's account (the Cloud app binds its answers)."""
-    try:
-        return flags.on(FLAG)
-    except KeyError:
-        return False
+    return flags.on_if_known(FLAG)
 
 
 def taught(memory: SeamMemory, store: EngineStore) -> SeamMemory:

@@ -15,6 +15,7 @@ Installed by `api_cloud.py` next to `business_hours`. Programme routes sit behin
 
 from __future__ import annotations
 
+import functools
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -39,7 +40,7 @@ from selecta.routes.business_hours import (
     RoleFor,
     audit_change,
     business_role,
-    user_id_of,
+    scoped_workspace,
 )
 
 HorizonFor = Callable[[Engine, str, str], list[dict[str, Any]]]
@@ -151,11 +152,7 @@ def install_routes(
     state_for: StateFor = empty_state,
     role_for: RoleFor = business_role,
 ) -> None:
-    def scope(request: Request, claims: Claims) -> str:
-        principal = principal_for(engine, claims, request.headers.get("x-workspace-id"))
-        user = getattr(getattr(principal, "user", None), "id", None)
-        request.state.user_id = user or user_id_of(engine, claims)
-        return principal.workspace.id
+    scope = functools.partial(scoped_workspace, engine, principal_for)
 
     @app.get("/api/business/zones/{zone_id}/programme")
     def get_programme(

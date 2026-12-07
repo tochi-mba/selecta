@@ -15,6 +15,7 @@ where the free room stands (`first_free`), and each room says whether it is the 
 
 from __future__ import annotations
 
+import functools
 from collections.abc import Callable
 from typing import Any
 
@@ -168,12 +169,7 @@ def install_routes(
 ) -> None:
     limiter = limiter or limits.Limiter()
 
-    def workspace(request: Request, claims: Claims, gate: str | None = None) -> str:
-        found = principal_for(engine, claims, request.headers.get("x-workspace-id"))
-        if gate is not None:
-            with transaction(engine, found.workspace.id) as conn:
-                cloud_gate.require(conn, found, gate, rules)
-        return found.workspace.id
+    workspace = functools.partial(cloud_gate.gated_workspace, engine, principal_for, rules)
 
     def view(workspace_id: str, room_id: str) -> dict[str, Any]:
         try:

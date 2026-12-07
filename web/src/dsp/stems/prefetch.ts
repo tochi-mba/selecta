@@ -6,6 +6,13 @@
  * on low battery, on a thermal slowdown, or when told to; a running job is allowed to finish.
  *
  * The seam path only ever calls `readStems`, which reads the cache and never runs inference.
+ *
+ * Shared stems (cloud.shared_stems, ADR-0469): with `provenHash` and the scope shared, a window is
+ * read first under the song's content hash, so stems another account on this browser split for
+ * the same file are found, then under this workspace's own key. A window is written under the
+ * hash only when `getAudio` says the decoded bytes were proven here to be that file; stems split
+ * from a hosted copy this device has not hashed stay this workspace's own. Nothing leaves the
+ * device either way: the store is this browser's own.
  */
 
 import type { CacheScope } from '../../media/store';
@@ -44,11 +51,22 @@ export const HIDDEN_MESSAGE = 'Stems are prepared while this tab is open';
 /** A device that slowed down to stay cool gets this long before splitting resumes. */
 export const THERMAL_COOL_MS = 5 * 60 * 1000;
 
+/** Audio decoded from bytes this device proved are the file with content hash `sha` (its own
+ * file, checked against the hash it computed); `sha` null for a hosted copy or bytes not proven. */
+export interface HeldAudio {
+  audio: AudioLike;
+  sha: string | null;
+}
+
 export interface StemPrefetcherOptions {
   separate: StemSeparator;
-  /** Decoded audio for a song, or null when its file is not connected on this device this visit. */
-  getAudio: (songId: number, signal: AbortSignal) => Promise<AudioLike | null>;
+  /** Decoded audio for a song, or null when its file is not connected on this device this visit.
+   * As `HeldAudio` it also says which proven file the bytes were, so its stems can be shared. */
+  getAudio: (songId: number, signal: AbortSignal) => Promise<AudioLike | HeldAudio | null>;
   scope: CacheScope | (() => CacheScope);
+  /** The content hash this workspace has proven for the song's own file here (ADR-0469), or null.
+   * Asked once per song before its windows are read; absent, only this workspace's keys are used. */
+  provenHash?: (songId: number) => Promise<string | null>;
   /** Device gate (capability, crash guard, model present). Not ok skips the queue with the reason. */
   canRun?: () => { ok: true } | { ok: false; why: string };
   io?: StemCacheIo;
@@ -68,6 +86,16 @@ export function windowId(songId: number, window: Pick<StemWindow, 'startMs' | 'e
   return `${songId}:${window.startMs}-${window.endMs}`;
 }
 
+function held(found: AudioLike | HeldAudio | null): HeldAudio | null {
+  if (!found) return null;
+  return 'audio' in found ? found : { audio: found, sha: null };
+}
+
+/** The same song keyed by this workspace alone: what a window falls back to. */
+function ownRef(song: Pick<StemSongRef, 'songId'>): Pick<StemSongRef, 'songId' | 'contentSha256'> {
+  return { songId: song.songId, contentSha256: null };
+}
+
 function isAbort(error: unknown): boolean {
   return typeof error === 'object' && error !== null && (error as { name?: string }).name === 'AbortError';
 }
@@ -83,6 +111,8 @@ export class StemPrefetcher {
   private readonly clock: () => number;
   private planned: PlannedWindow[] = [];
   private readonly songs = new Map<number, StemSongRef>();
+  /** Hashes `provenHash` gave, kept across plans so the seam path reads what a job found. */
+  private readonly provenShas = new Map<number, string>();
   private running: { id: string; controller: AbortController } | null = null;
   private readonly pauses = new Map<PrefetchPauseReason, string>();
   private readonly onVisibility = () => this.syncVisibility();
@@ -118,7 +148,10 @@ export class StemPrefetcher {
    * Windows no longer needed are dropped (a running one is cancelled); failed ones retry. */
   plan(songs: readonly StemSongRef[], currentIndex: number): void {
     if (this.disposed) return;
-    for (const song of songs) this.songs.set(song.songId, song);
+    for (const song of songs) {
+      const sha = song.contentSha256 === undefined ? this.provenShas.get(song.songId) : undefined;
+      this.songs.set(song.songId, sha ? { ...song, contentSha256: sha } : song);
+    }
     // A song shorter than both windows needs one window for both of its seams.
     const seen = new Set<string>();
     this.planned = transitionWindows(songs, currentIndex, this.options.transitions ?? 2).filter(({ song, window }) => {
@@ -180,14 +213,32 @@ export class StemPrefetcher {
     this.doc?.removeEventListener('visibilitychange', this.onVisibility);
   }
 
-  /** Cache read only, for the seam provider: a miss is null and never starts a separation. */
+  /** Cache read only, for the seam provider: a miss is null and never starts a separation. A
+   * song planned with a proven hash is read under it first, then under this workspace's key. */
   async readStems(song: number | Pick<StemSongRef, 'songId' | 'contentSha256'>, window: Pick<StemWindow, 'startMs' | 'endMs'>): Promise<StemSet | null> {
-    const ref = typeof song === 'number' ? this.songs.get(song) ?? { songId: song, contentSha256: null } : song;
-    try {
-      return await readStemWindow(ref, window, this.scope(), this.io);
-    } catch {
-      return null;
+    const ref = typeof song === 'number' ? this.songs.get(song) ?? ownRef({ songId: song }) : song;
+    const scope = this.scope();
+    for (const one of ref.contentSha256 ? [ref, ownRef(ref)] : [ref]) {
+      try {
+        const found = await readStemWindow(one, window, scope, this.io);
+        if (found) return found;
+      } catch {
+        // an unreadable entry is a miss
+      }
     }
+    return null;
+  }
+
+  /** The song with the hash it may be shared under (`provenHash`). A hash is kept once given;
+   * a song not proven yet (a remembered fingerprint) is asked again next time. */
+  private async proven(song: StemSongRef): Promise<StemSongRef> {
+    if (song.contentSha256 !== undefined || !this.options.provenHash) return song;
+    const sha = await this.options.provenHash(song.songId).catch(() => null); // a song not proven now is asked again next time, as the comment above says
+    if (!sha) return { ...song, contentSha256: null };
+    this.provenShas.set(song.songId, sha);
+    const now = this.songs.get(song.songId);
+    if (now && now.contentSha256 === undefined) this.songs.set(song.songId, { ...now, contentSha256: sha });
+    return { ...song, contentSha256: sha };
   }
 
   private publish(change: Partial<PrefetchState>): void {
@@ -227,25 +278,31 @@ export class StemPrefetcher {
     void this.pump();
   }
 
-  private async runJob(id: string, song: StemSongRef, window: StemWindow, signal: AbortSignal): Promise<void> {
+  private async runJob(id: string, planned: StemSongRef, window: StemWindow, signal: AbortSignal): Promise<void> {
     const scope = this.scope();
-    try {
-      if (await this.io.read(stemCacheKey(song, window, scope))) {
-        this.setStatus(id, { state: 'ready' });
-        return;
+    const song = await this.proven(planned);
+    if (signal.aborted) return;
+    const keys = [...new Set([stemCacheKey(song, window, scope), stemCacheKey(ownRef(song), window, scope)])];
+    for (const key of keys) {
+      try {
+        if (await this.io.read(key)) {
+          this.setStatus(id, { state: 'ready' });
+          return;
+        }
+      } catch {
+        // A cache that cannot be read is a miss.
       }
-    } catch {
-      // A cache that cannot be read is a miss.
     }
     this.setStatus(id, { state: 'running', progress: 0 });
-    let audio: AudioLike | null = null;
+    let found: HeldAudio | null = null;
     try {
-      audio = await this.options.getAudio(song.songId, signal);
+      found = held(await this.options.getAudio(song.songId, signal));
     } catch (error) {
       if (isAbort(error) || signal.aborted) return;
-      audio = null;
+      found = null;
     }
     if (signal.aborted) return;
+    const audio = found?.audio ?? null;
     if (!audio) {
       this.setStatus(id, { state: 'failed', why: 'not_connected', detail: "the song isn't connected on this device this visit" });
       return;
@@ -274,7 +331,10 @@ export class StemPrefetcher {
       this.guard.disarm();
     }
     const tookSeconds = Math.max(0, this.clock() - started) / 1000;
-    const written = await writeStemWindow(song, window, scope, planes, this.io).catch(() => ({ ok: false as const, why: 'unavailable' as const }));
+    // shared only when the bytes split were proven here to be the file the song is read under
+    const sharedOk = !!song.contentSha256 && found?.sha === song.contentSha256;
+    const target = sharedOk ? song : ownRef(song);
+    const written = await writeStemWindow(target, window, scope, planes, this.io).catch(() => ({ ok: false as const, why: 'unavailable' as const }));
     if (!written.ok) {
       this.setStatus(id, written.why === 'storage_full'
         ? { state: 'failed', why: 'storage_full', detail: 'this browser has no room left for stems' }

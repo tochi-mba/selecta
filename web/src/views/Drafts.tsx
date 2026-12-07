@@ -243,7 +243,7 @@ export function Drafts({ notify, openDraft, playDraft, lead = true }: Props) {
     pendingWrites.current += 1;
     readVersion.current += 1;
     const request = writeQueue.current.then(send);
-    writeQueue.current = request.catch(() => undefined);
+    writeQueue.current = request.catch(() => undefined); // the queue only orders writes; the caller awaits request and sees its failure
     try {
       return await request;
     } finally {

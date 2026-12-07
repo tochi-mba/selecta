@@ -217,7 +217,7 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
   let holding: Promise<void> = Promise.resolve();
   const hold = (): Promise<void> => {
     const made = deps.hold();
-    holding = made.catch(() => undefined);
+    holding = made.catch(() => undefined); // holding only orders later work; the caller gets made and its failure
     return made;
   };
   let transition: Transition | null = null;

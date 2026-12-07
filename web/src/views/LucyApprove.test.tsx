@@ -81,4 +81,21 @@ describe('Lucy approval revision identity', () => {
     expect(screen.queryByText(/Saved as draft/)).toBeNull();
     expect(startPlaying).not.toHaveBeenCalled();
   });
+
+  // T-20261206-c991: a Save and play whose start fails never says the mix is playing
+  it('says the mix is current, not playing, when starting it fails', async () => {
+    vi.spyOn(lucy, 'approve').mockResolvedValue(approval('draft_and_play'));
+    vi.spyOn(lucy, 'commit').mockResolvedValue({
+      key: 'saved', status: 'committed', draft_id: 4, name: 'New mix', played: true, repeat: false,
+    } as Commit);
+    const startPlaying = vi.fn(async () => { throw new Error('offline'); });
+    render(<Approve {...props} startPlaying={startPlaying} revision={revision('rev')} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Save and play' }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('checkbox'));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save and play' }));
+    await waitFor(() => expect(startPlaying).toHaveBeenCalledTimes(1));
+    expect(await screen.findByText(/It’s your current mix now\./)).toBeInTheDocument();
+    expect(screen.queryByText(/It’s playing now\./)).toBeNull();
+  });
 });

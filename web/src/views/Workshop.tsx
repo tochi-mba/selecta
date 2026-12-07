@@ -1,5 +1,4 @@
 import { flagOn, useFlags } from '../flags';
-import { listed } from '../shell/manifest';
 import { memo, useEffect, useState } from 'react';
 import { Folders, Request } from '../api';
 import { useApi } from '../requestContext';

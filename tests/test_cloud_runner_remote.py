@@ -470,3 +470,68 @@ def test_unsafe_artifact_names_hashes_and_missing_files_are_refused(monkeypatch,
     with pytest.raises(TransientError, match="403"):
         client.publish_artifact(context, "playback", HASH, source, "out.flac",
                                 provenance=PLAYBACK)
+
+
+# --- Flag answers ride with the claim (T-20261125-4742) ------------------------------------------
+
+
+class _DecidedFlags:
+    """The gateway's flag port: every gate open, and the workspace's answers to send."""
+
+    def is_on(self, _workspace_id: str, _flag_id: str) -> bool:
+        return True
+
+    def answers(self, workspace_id: str) -> dict[str, bool]:
+        return {"analysis.vocal_sense": workspace_id != "w1"}
+
+
+def test_a_fleet_handler_sees_its_workspaces_flags_from_the_claim(cloud_engine, monkeypatch):
+    """A fleet worker has no database: the gateway decides the workspace's flags with the
+    claim and the runner binds them while the handler runs, not this process's flags."""
+    from selecta import flags
+
+    flags.use("core.engine_store,analysis.vocal_sense")
+    store = make_store(cloud_engine, flags=_DecidedFlags())
+    app = FastAPI()
+    install_routes(app, store=store, token_secret=TOKEN_SECRET, bootstrap_token=BOOTSTRAP,
+                   allowed_pools=frozenset({"cpu-heavy"}))
+    store.enqueue(JobSpec("w1", "analyse.song", input_ref={"song": "s1"}))
+    client = enroll(SimpleNamespace(transport=bridge(app)))
+    seen: list[bool] = []
+
+    def analyse(_job, _ctx):
+        seen.append(flags.on("analysis.vocal_sense"))
+        return {}
+
+    result = WorkerRunner(client, client.caps, {"analyse.song": analyse},
+                          heartbeat_s=0.01).run_once()
+
+    assert result.outcome == "succeeded"
+    assert seen == [False]  # the workspace's answer, though the process has it on
+    assert flags.on("analysis.vocal_sense")  # and nothing outlives the job
+    client.close()
+
+
+def test_without_the_engine_store_a_claim_carries_no_flag_answers(cloud_engine):
+    from selecta import flags
+
+    flags.use("-core.engine_store")
+    store = make_store(cloud_engine, flags=_DecidedFlags())
+    app = FastAPI()
+    install_routes(app, store=store, token_secret=TOKEN_SECRET, bootstrap_token=BOOTSTRAP,
+                   allowed_pools=frozenset({"cpu-heavy"}))
+    store.enqueue(JobSpec("w1", "analyse.song"))
+    client = enroll(SimpleNamespace(transport=bridge(app)))
+
+    claim = client.claim("cpu-heavy", client.caps)
+
+    assert claim is not None and claim.flag_answers is None
+    client.close()
+
+
+def test_flag_answers_are_a_map_of_flag_ids_to_booleans_or_the_claim_is_refused():
+    assert remote._flag_answers(None) is None
+    assert remote._flag_answers({"rooms": True}) == {"rooms": True}
+    for sent in ({"rooms": "yes"}, {1: True}, ["rooms"]):
+        with pytest.raises(TypeError):
+            remote._flag_answers(sent)

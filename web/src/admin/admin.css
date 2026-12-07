@@ -351,3 +351,9 @@
 .admin-cover-none { display: grid; place-items: center; font-size: var(--text-xs); text-align: center; overflow: hidden; }
 .admin-covers-what { display: grid; gap: var(--space-hair); }
 .admin-covers-done { margin: 0; padding: var(--space-2) 0; border-block: var(--separator) solid var(--edge-decorative); }
+
+/* The read-only To-do page (admin.todo_page): one item per row, its words as written. */
+.admin-todo { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.admin-todo summary { cursor: pointer; display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: baseline; }
+.admin-todo details[open] { padding-bottom: var(--space-2); }
+.admin-todo-body { white-space: pre-wrap; overflow-wrap: anywhere; margin: var(--space-2) 0 0; }

@@ -34,9 +34,6 @@ export type SceneOptions = {
 /** The longest the swap waits for a page's code, so a slow network never holds a click. */
 export const READY_WAIT_MS = 150;
 
-/** The names a destination may give an element with `data-vt` (feel-scene.css maps each one). */
-export const SHARED_NAMES = ['mix-art', 'song-art', 'page-title', 'player-art', 'brand-mark', 'palette', 'seam-diagram', 'song-title'] as const;
-
 type TransitionLike = {
   finished?: Promise<unknown>;
   skipTransition?: () => void;
@@ -170,7 +167,7 @@ export function changeScene(update: () => void, doc: Document = document, win: W
   // never collides with the destination's CSS view-transition-name in the new snapshot.
   const swap = ready
     ? async () => {
-      await Promise.race([ready!.catch(() => undefined), wait(READY_WAIT_MS)]);
+      await Promise.race([ready!.catch(() => undefined), wait(READY_WAIT_MS)]); // a transition that fails to start still swaps below
       unname();
       flushSync(update);
     }

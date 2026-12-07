@@ -6,7 +6,7 @@ import type { SeamSchedule, TrackTiming } from '../dsp/seams';
 import type { Request } from './accountFacts';
 import type { AccountSeamAsk } from './accountSeams';
 import {
-  ALLOWANCE_USED_LINE, askPair, clipFrom, CLOUD_TRANSITION_WHY, CloudSeams, cloudWaitMs, ERRORS_TRIED, gainOf, POLL_FOR_MS,
+  ALLOWANCE_USED_LINE, askPair, clipFrom, CLOUD_TRANSITION_WHY, CloudSeams, cloudWaitMs, ERRORS_TRIED, gainOf, LOSSLESS_WAIT_MS, POLL_FOR_MS,
   withCloudSeams, type CloudPair, type SeamAnswer,
 } from './cloudSeams';
 import { playedWords } from './playedSeams';
@@ -345,5 +345,30 @@ describe('the seam provider with a clip from the cloud', () => {
     const other = await provider({ fromIndex: 0, from: from as never, toIndex: 1, to: to as never, ...levels, toLevel: 0.5 });
     expect(other.rendered).toBeUndefined();
     expect(other.chosenBy).toEqual({ by: 'device', note: expect.stringMatching(/another level/) });
+  });
+});
+
+// T-20261125-b2cd: what a first Play waited for. Before the seams are followed, a song's resolve
+// waits up to LOSSLESS_WAIT_MS for them; the player now follows them in the press itself.
+describe('a first press does not wait for the seams to be followed', () => {
+  it('waits the whole LOSSLESS_WAIT_MS before a follow, and nothing after one', async () => {
+    vi.useFakeTimers();
+    try {
+      const { cloud } = studio(() => queued());
+      const usual = async () => null;
+      let waited = -1;
+      const began = Date.now();
+      const before = cloud.songAt(0, 1, usual).then(() => { waited = Date.now() - began; });
+      await vi.advanceTimersByTimeAsync(LOSSLESS_WAIT_MS);
+      await before;
+      expect(waited).toBe(LOSSLESS_WAIT_MS);
+      // a device song next to no cloud seam: answered at once once followed
+      cloud.follow([null], 0);
+      const at = Date.now();
+      let after = -1;
+      await cloud.songAt(0, 1, usual).then(() => { after = Date.now() - at; });
+      expect(after).toBe(0);
+      cloud.dispose();
+    } finally { vi.useRealTimers(); }
   });
 });

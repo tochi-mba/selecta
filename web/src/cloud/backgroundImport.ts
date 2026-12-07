@@ -82,8 +82,8 @@ function setBadge(on: boolean): void {
   if (typeof navigator === 'undefined' || !isStandalone()) return;
   const nav = navigator as BadgeNavigator;
   try {
-    if (on) void nav.setAppBadge?.()?.catch(() => undefined);
-    else void nav.clearAppBadge?.()?.catch(() => undefined);
+    if (on) void nav.setAppBadge?.()?.catch(() => undefined); // a badge the system refuses is only a missing badge
+    else void nav.clearAppBadge?.()?.catch(() => undefined); // a badge the system refuses is only a missing badge
   } catch { /* no badge here */ }
 }
 
@@ -99,7 +99,7 @@ export function notify(body: string, tag = 'selecta-import'): void {
     // phones only show notifications through the service worker, where there is one
     void navigator.serviceWorker?.getRegistration?.()
       .then((registration) => registration?.showNotification('SelectaDJ', options))
-      .catch(() => undefined);
+      .catch(() => undefined); // a notification the system refuses is only a missing notification; the page says the same
   }
 }
 

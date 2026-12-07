@@ -78,7 +78,7 @@ export function usePlayOn({ cloud, deviceId, enabled, serverNow, onAsk }: {
     await cloud(`/playback/start-asks/${encodeURIComponent(ask.ask_id)}/answer`, {
       method: 'POST', headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ device_id: deviceId, asker_device_id: ask.asker_device_id, result }),
-    }).catch(() => undefined);
+    }).catch(() => undefined); // an answer that does not arrive runs out, and the asker is told nobody answered
   }, [cloud, deviceId]);
 
   /** Ask `target` to start. `mixId`: the saved mix to play, or null for the one it already has. */
@@ -110,7 +110,7 @@ export function usePlayOn({ cloud, deviceId, enabled, serverNow, onAsk }: {
       if (!one || one.target_device_id !== deviceId || !house.holds()) return;
       // an ask that has run out is not acted on: the asker has already been told nobody answered
       if (clock.current() > one.expires_at) return;
-      void handler.current(one).then((result) => answer(one, result)).catch(() => undefined);
+      void handler.current(one).then((result) => answer(one, result)).catch(() => undefined); // the asker is told when the ask runs out, as for an unanswered ask
     };
     const answered = (event: Event) => {
       const one = (event as CustomEvent<StartAnswer>).detail;

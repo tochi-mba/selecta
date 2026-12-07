@@ -32,6 +32,7 @@ import hashlib
 import logging
 import os
 import threading
+import time
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from pathlib import Path
@@ -332,7 +333,14 @@ def _kept(root: Path, text: str) -> Cover | None:
     if len(sha) != 64 or extension is None:
         return None
     picture = root / "pictures" / f"{sha}.{extension}"
-    return Cover(sha, mime, picture) if picture.is_file() else None
+    try:
+        # shown now: the cache's least-recently-used trim (stems._prune) keeps it longer. Only
+        # the access time moves, as stems.mark_used does.
+        stat = picture.stat()
+        os.utime(picture, ns=(time.time_ns(), stat.st_mtime_ns))
+    except OSError:
+        return None
+    return Cover(sha, mime, picture)
 
 
 def _capture(root: Path, path: str, marker: Path) -> Cover | None:

@@ -33,7 +33,7 @@ from pydantic import BaseModel
 from sqlalchemy.engine import Engine
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from selecta import cloud_brain, flags, ratelimit
+from selecta import cloud_brain, csp_reports, database_busy, flags, ratelimit
 from selecta.admin import guard as admin_guard
 from selecta.admin import wiring as admin_wiring
 from selecta.admin.state import EmergencyCache
@@ -60,7 +60,7 @@ from selecta.flags import rules as flag_rules
 from selecta.flags.matching import Context
 from selecta.flags.rules import RulesCache
 from selecta.identity import accounts as identity_accounts
-from selecta.identity import music_storage, music_storage_routes
+from selecta.identity import music_storage, music_storage_routes, request_scope
 from selecta.identity import routes as identity_routes
 from selecta.identity.tokens import (
     Claims,
@@ -210,21 +210,7 @@ class LabPreference(BaseModel):
     enabled: bool
 
 
-class RequestMethodMiddleware:
-    """Record the request's HTTP method for the account check (see `identity.routes`)."""
-
-    def __init__(self, app) -> None:
-        self.app = app
-
-    async def __call__(self, scope, receive, send) -> None:
-        if scope["type"] != "http":
-            await self.app(scope, receive, send)
-            return
-        token = identity_routes.REQUEST_METHOD.set(scope["method"])
-        try:
-            await self.app(scope, receive, send)
-        finally:
-            identity_routes.REQUEST_METHOD.reset(token)
+RequestMethodMiddleware = request_scope.RequestMethodMiddleware
 
 
 def _csv(name: str) -> tuple[str, ...]:
@@ -340,6 +326,8 @@ def create_cloud_app(
     app.state.database_engine = engine
     app.state.token_verifier = verifier
     app.state.workos = workos
+    # the staff console reads the WorkOS staff organization's members (admin.workos_staff)
+    app.state.staff_organization_id = settings.staff_organization_id
     rule_cache = RulesCache(engine, max_age=5.0)
     app.state.flag_rules = rule_cache
     app.state.event_fanout = fanout
@@ -384,16 +372,18 @@ def create_cloud_app(
                 request.state.local_first_cohort = remembered
                 return await call_next(request)
         answers: dict[str, bool] | None = None
+        kept: dict = {}  # the principal and reading, for the route to reuse (request_scope)
 
         def check() -> tuple[str, HTTPException | None]:
             nonlocal answers
             claims = _bearer(request, verifier)
             request.state.verified_claims = claims
-            principal = _principal(
-                engine, claims, request.headers.get("x-workspace-id"), allow_suspended=True,
-            )
+            workspace_id = request.headers.get("x-workspace-id")
+            principal = _principal(engine, claims, workspace_id, allow_suspended=True)
+            kept.update(claims=claims, workspace_id=workspace_id, principal=principal)
             with transaction(engine, principal.workspace.id) as conn:
                 account = cloud_gate.Reading(conn, principal, rule_cache)
+                kept["account_read"] = account.kept
                 if binding:
                     answers = account.answers()
                 local_first = account.decide("cloud.local_first").on
@@ -428,7 +418,7 @@ def create_cloud_app(
             if refused.status_code == 404 and detail.get("code") == "workspace_not_found":
                 if (request.method, request.url.path) not in _SELF_ONLY_ROUTES:
                     return JSONResponse({"detail": detail}, status_code=404)
-        with flags.bound(answers):
+        with flags.bound(answers), request_scope.kept(**kept):
             return await call_next(request)
 
     @app.middleware("http")
@@ -464,6 +454,7 @@ def create_cloud_app(
         emergency_cache.listen(listener)
     admin_guard.install(app, emergency_cache)
     ratelimit.install_guards(app)  # rate limits (§12.1), then replayed keyed writes
+    database_busy.install(app)  # SQLite's whole-database lock answers 503, not a crash
     app.add_middleware(RequestMethodMiddleware)
     # One server span per request; job spans link to it (ADR-0410).
     tracing.install(app, "api")
@@ -510,16 +501,22 @@ def create_cloud_app(
     @app.get("/api/status")
     async def status() -> dict[str, object]:
         # `flags` holds only what a visitor meets before signing in (flags/signed_out.py): the
-        # landing page has no account to ask about, so it reads the build's answer from here.
+        # landing page has no account to ask about, so it reads the build's answer from here,
+        # less any feature a kill switch or an unconditional schedule switched off.
         # Async, so it answers on the event loop: every browser tab asks it to tell a slow
         # request from a service that is down, and as a plain route it queued behind busy request
-        # threads under upload load and said "down" when the service was only busy.
+        # threads under upload load and said "down" when the service was only busy. So it never
+        # reads the database: it uses the rules snapshot this process holds, which the LISTEN
+        # connection loads on connect and reloads on every rule change (Postgres), and signed-in
+        # requests refresh every few seconds (SQLite).
         return {
             "service": "selecta",
             "mode": "cloud",
             "status": "ok",
-            "flags": signed_out.answers(),
+            "flags": signed_out.answers(rule_cache.held()),
         }
+
+    csp_reports.install(app, allowed_origins=settings.allowed_origins)  # signed out (7d84)
 
     @app.get("/api/ready")
     async def ready():

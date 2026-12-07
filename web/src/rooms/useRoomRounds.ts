@@ -66,12 +66,12 @@ export function useRoomRounds({ api, workspaceId, roomId, enabled, isSpeaker, pl
 
     const watch = async () => {
       if (!speaker.current()) return;
-      const pulse = await api<Pulse>(`${base}/pulse`, {}, workspaceId).catch(() => null);
+      const pulse = await api<Pulse>(`${base}/pulse`, {}, workspaceId).catch(() => null); // no pulse: nothing to close, and the next watch reads it again
       const round = pulse?.round;
       window.clearTimeout(closing);
       if (!live || !pulse || !round || round.state !== 'open') return;
       closing = window.setTimeout(() => {
-        void api(`${base}/rounds/${encodeURIComponent(round.round_id)}/close`, { method: 'POST' }, workspaceId).catch(() => undefined);
+        void api(`${base}/rounds/${encodeURIComponent(round.round_id)}/close`, { method: 'POST' }, workspaceId).catch(() => undefined); // a round past its time is closed on the next look at the room (rooms/rounds.py settle_due)
       }, Math.max(0, (round.closes_at - pulse.now) * 1000) + 400);
     };
 

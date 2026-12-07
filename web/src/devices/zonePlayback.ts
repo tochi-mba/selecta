@@ -125,7 +125,7 @@ export function fetchApi(fetchImpl: typeof fetch, base = '/api', headers: Record
     if (workspaceId) sent.set('X-Workspace-ID', workspaceId);
     if (init.body && !sent.has('Content-Type')) sent.set('Content-Type', 'application/json');
     const response = await fetchImpl(`${base}${path}`, { ...init, headers: sent });
-    const payload = response.status === 204 ? null : await response.json().catch(() => null);
+    const payload = response.status === 204 ? null : await response.json().catch(() => null); // a body that is not JSON reads as empty; the status below decides
     if (!response.ok) {
       const detail = detailOf(payload);
       const code = typeof detail.code === 'string' ? detail.code : undefined;
@@ -135,8 +135,6 @@ export function fetchApi(fetchImpl: typeof fetch, base = '/api', headers: Record
     return payload as T;
   };
 }
-
-export type ZonePlayback = ReturnType<typeof zonePlayback>;
 
 /** The zone playback calls for one organisation workspace. Every refusal is a ZonePlaybackError. */
 export function zonePlayback(api: Api, workspaceId: string) {

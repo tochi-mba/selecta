@@ -245,7 +245,7 @@ describe('the seam studio', () => {
 
   it('switches between guided Shape and Detailed without changing the grid', async () => {
     open();
-    const detailedCell = await square('Song 1 voice, square 1');
+    await square('Song 1 voice, square 1');
     const before = deck.made[0].setShape.mock.calls.length;
     fireEvent.click(screen.getByRole('button', { name: 'Shape' }));
     expect(screen.getByRole('region', { name: 'Guided shape controls' })).toBeInTheDocument();

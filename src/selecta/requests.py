@@ -84,16 +84,9 @@ def _raw(conn: Any) -> sqlite3.Connection:
 
 
 def _store_of(conn: sqlite3.Connection):
-    if not flags.on("core.engine_store") or conn.in_transaction:
-        return None
     from selecta.engine_store import library
 
-    try:
-        if not _made_by_the_migration(conn):
-            return None
-        return library.store_of(conn)
-    except (library.LibraryNotReady, sqlite3.Error):
-        return None
+    return library.store_past(conn, "lib0008requests")
 
 
 @contextlib.contextmanager

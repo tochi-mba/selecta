@@ -45,7 +45,8 @@ export async function write<T>(api: AdminFetch, { path, method = 'POST', body }:
 /**
  * A button for one console action. Disabled with the reason when the role lacks it ("Needs the
  * Billing role") or the console is in view mode; ignores clicks for 500 ms after it becomes
- * enabled, so a button appearing under the pointer is never pressed by accident.
+ * enabled, so a button appearing under the pointer is never pressed by accident. An ignored press
+ * is said beside the button ("Just switched on: press again in a moment"), and the words go once it is armed.
  */
 export function ActionButton({ permission, onPress, children, danger, label, disabled: extraDisabled }: { permission: string; onPress: () => void; children: ReactNode; danger?: boolean; label?: string; disabled?: boolean }) {
   const ctx = useConsole();
@@ -55,20 +56,33 @@ export function ActionButton({ permission, onPress, children, danger, label, dis
   const timer = useRef<number | undefined>(undefined);
   const disabled = !allowed || viewing || Boolean(extraDisabled);
   const [pending, setPending] = useState(false);
+  const [arming, setArming] = useState(false);
+  const armTimer = useRef<number | undefined>(undefined);
   useEffect(() => { if (!disabled) enabledAt.current = Date.now(); }, [disabled]);
-  useEffect(() => () => { if (timer.current !== undefined) window.clearTimeout(timer.current); }, []);
+  useEffect(() => () => {
+    if (timer.current !== undefined) window.clearTimeout(timer.current);
+    if (armTimer.current !== undefined) window.clearTimeout(armTimer.current);
+  }, []);
   const why = !allowed ? ctx.needs(permission) : viewing ? 'Press Make changes first' : undefined;
   return (
     <span className="admin-action">
       <button type="button" className={danger ? 'admin-danger' : undefined} aria-label={label} disabled={disabled || pending} aria-describedby={undefined} title={why}
         onClick={() => {
-          if (Date.now() - enabledAt.current < 500) return;
+          const early = 500 - (Date.now() - enabledAt.current);
+          if (early > 0) {
+            setArming(true);
+            if (armTimer.current !== undefined) window.clearTimeout(armTimer.current);
+            armTimer.current = window.setTimeout(() => { armTimer.current = undefined; setArming(false); }, early);
+            return;
+          }
+          setArming(false);
           setPending(true);
           onPress();
           if (timer.current !== undefined) window.clearTimeout(timer.current);
           timer.current = window.setTimeout(() => { timer.current = undefined; setPending(false); }, 800);
         }}>{children}</button>
       {why && <small className="admin-soft">{why}</small>}
+      {arming && !why && <small className="admin-soft" role="status">Just switched on: press again in a moment</small>}
     </span>
   );
 }

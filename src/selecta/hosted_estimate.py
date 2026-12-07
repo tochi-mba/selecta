@@ -11,8 +11,11 @@ ignored how long the running ones had already taken. This rule (`mix_estimate`):
 - **Counted against the workers.** Every live job of this workspace on the pool (queued, waiting
   on a retry's backoff, or running) is laid onto the pool's slots seen within `WORKER_SEEN_S`, in
   the order they were made; a running job holds its slot for what it has left. Hand-offs still
-  waiting for their songs' analysis count as transitions queued after everything else. The
-  answer is when the last one ends.
+  waiting for their songs' analysis count as transitions queued after everything else.
+  Hand-offs waiting their turn (`planner.mix_variety`, `hosted_mix_seams`) are asked for only
+  once the one before them has its answer, so they run one after another, each on one slot,
+  after everything else (`in_turn`): a mix of N songs takes about N - 1 transitions back to back.
+  The answer is when the last one ends.
 - **Shared with the other accounts on the pool** (T-20261125-7aac). The workspace's own
   transaction cannot see other accounts' jobs, so the caller counts them in a system read
   (`others_on_pool`: each other account's live jobs on the pool, no more than a number each).
@@ -131,17 +134,21 @@ def share_of(slots: int, others: Sequence[int]) -> float:
 
 def mix_estimate(conn: Connection, workspace_id: str, durations: Durations, *, slots: int,
                  now: float, later_seams: Iterable[str | None] = (),
-                 others: Sequence[int] = ()) -> dict[str, Any]:
+                 others: Sequence[int] = (),
+                 in_turn: Iterable[str | None] = ()) -> dict[str, Any]:
     """`{"estimate_s": int | None, "estimate_why": None | "no_worker" | "overrunning" | "busy",
     "work": {"queued", "running", "slots"}}` for this workspace's cpu-heavy work (module notes).
     `later_seams` are the planned moves of hand-offs with no job yet (waiting for analysis);
+    `in_turn`, those of hand-offs waiting their turn, in mix order, which run one after another;
     `others`, each other account's live jobs on the pool (`others_on_pool`)."""
     found = live_jobs(conn, workspace_id, (ANALYSE, SEAM))
     running = [job for job in found if job.state in RUNNING]
     queued = [job for job in found if job.state not in RUNNING]
     later = list(later_seams)
-    work = {"queued": len(queued) + len(later), "running": len(running), "slots": slots}
-    if not found and not later:
+    chain = list(in_turn)
+    work = {"queued": len(queued) + len(later) + len(chain), "running": len(running),
+            "slots": slots}
+    if not found and not later and not chain:
         return {"estimate_s": 0, "estimate_why": None, "work": work}
     if slots <= 0:
         return {"estimate_s": None, "estimate_why": "no_worker", "work": work}
@@ -160,7 +167,7 @@ def mix_estimate(conn: Connection, workspace_id: str, durations: Durations, *, s
     lanes = max(1, math.ceil(part))
     stretch = lanes / part
     longest = max([expected(job) for job in found]
-                  + [durations.expected(SEAM, style) for style in later]) * stretch
+                  + [durations.expected(SEAM, style) for style in [*later, *chain]]) * stretch
     if not running and queued and now - float(queued[0].created_at) > STALLED_FACTOR * longest:
         return {"estimate_s": None, "estimate_why": "busy", "work": work}
     # its slots, each free when its running job ends (or now)
@@ -172,7 +179,11 @@ def mix_estimate(conn: Connection, workspace_id: str, durations: Durations, *, s
         start = heapq.heappop(heap)
         heapq.heappush(heap, start + seconds * stretch)
         ends.append(start + seconds * stretch)
-    return {"estimate_s": round(max(ends)), "estimate_why": None, "work": work}
+    # each waits for the answer before it, which comes once everything above has ended
+    last = max(ends)
+    for style in chain:
+        last += durations.expected(SEAM, style) * stretch
+    return {"estimate_s": round(last), "estimate_why": None, "work": work}
 
 
 __all__ = ["Durations", "SEAM_FIRST_GUESS_S", "mix_estimate", "others_on_pool", "share_of"]

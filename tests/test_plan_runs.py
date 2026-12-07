@@ -59,14 +59,33 @@ def test_a_new_plan_for_the_account_stops_the_one_it_had_running():
     assert not plan_runs.running("acct-a")
 
 
-def test_another_accounts_plan_is_left_running():
+def test_another_accounts_plan_is_left_running_and_the_next_waits_its_turn():
+    """One plan runs at a time in the process (T-20261201-beac): another account's plan is not
+    stopped, and the new one starts once it ends."""
     first, outcome, _ = _start("acct-b")
     with plan_runs.one_at_a_time("acct-c"):
-        first.join(0.3)
-    assert first.is_alive() and outcome == []
-    with plan_runs.one_at_a_time("acct-b"):
+        assert not first.is_alive() and outcome == ["finished"]
+    assert not plan_runs.running("acct-c")
+
+
+def test_a_plan_waiting_its_turn_still_stops_when_replaced_or_out_of_time():
+    first, outcome, _ = _start("acct-e")
+    waiting: list = []
+    started = threading.Event()
+    thread = threading.Thread(target=_planning_until_stopped,
+                              args=("acct-f", waiting, started), daemon=True)
+    thread.start()
+    time.sleep(0.3)
+    assert not started.is_set()  # still waiting for acct-e's plan
+    with pytest.raises(HTTPException) as late:
+        with plan_runs.one_at_a_time("acct-g", most_s=0.2):
+            pass
+    assert late.value.detail["code"] == "planning_too_long"
+    with plan_runs.one_at_a_time("acct-e"):  # replaces acct-e's plan, then takes its turn
         first.join(5)
+    thread.join(10)  # acct-f's plan had waited, and runs once the turn is free
     assert outcome[0].detail["code"] == "plan_replaced"
+    assert waiting == ["finished"]
 
 
 def test_a_plan_stops_once_its_browser_has_given_up():

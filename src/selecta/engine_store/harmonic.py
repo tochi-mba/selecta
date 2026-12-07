@@ -538,12 +538,77 @@ def catch_up(
         lock.release()
 
 
+STUDIO_GAVE_UP = ("failed", "quarantined", "cancelled")
+"""Job states after which the cloud studio measures a song only when asked to try again
+(`hosted_status.customer_status` says failed)."""
+
+
+def _not_measured(connection: Any, workspace_id: str, asset_ids: list[str]) -> tuple[int, int]:
+    """Of these cloud library uploads, how many the cloud studio could not measure: its analysis
+    ended without a result, or the song is too long for it. One read per thousand uploads."""
+    if not asset_ids:
+        return 0, 0
+    from selecta import hosted_limits
+    from selecta.hosted_render import ANALYSE, analysis_hash
+    from selecta.storage.schema import assets
+    from selecta.work.schema import artifacts, jobs
+
+    digests: dict[str, str] = {}
+    long: set[str] = set()
+    for start in range(0, len(asset_ids), 1000):
+        for row in connection.execute(
+            sa.select(assets.c.id, assets.c.sha256, assets.c.duration_s).where(
+                assets.c.workspace_id == workspace_id,
+                assets.c.id.in_(asset_ids[start : start + 1000]),
+            )
+        ):
+            digests[str(row.id)] = analysis_hash(row.sha256)
+            if hosted_limits.too_long(row.duration_s):
+                long.add(str(row.id))
+    hashes = sorted(set(digests.values()))
+    made: set[str] = set()
+    latest: dict[str, str] = {}
+    for start in range(0, len(hashes), 1000):
+        part = hashes[start : start + 1000]
+        made.update(
+            connection.execute(
+                sa.select(artifacts.c.input_hash).where(
+                    artifacts.c.workspace_id == workspace_id,
+                    artifacts.c.kind == "analysis",
+                    artifacts.c.input_hash.in_(part),
+                )
+            ).scalars()
+        )
+        for row in connection.execute(
+            sa.select(jobs.c.idempotency_key, jobs.c.state)
+            .where(
+                jobs.c.workspace_id == workspace_id,
+                jobs.c.type == ANALYSE,
+                jobs.c.idempotency_key.in_(part),
+            )
+            .order_by(jobs.c.created_at.desc(), jobs.c.id.desc())
+        ):
+            latest.setdefault(str(row.idempotency_key), str(row.state))
+    # a result already made is on its way into the song's facts: still measuring, as before
+    waiting = {asset: digest for asset, digest in digests.items() if digest not in made}
+    too_long = sum(1 for asset in waiting if asset in long)
+    failed = sum(
+        1
+        for asset, digest in waiting.items()
+        if asset not in long and latest.get(digest) in STUDIO_GAVE_UP
+    )
+    return failed, too_long
+
+
 def progress(store: EngineStore) -> dict[str, Any]:
     """How far the account's sweep has got, and what is still on its way:
 
     - `songs`: songs that can be compared; `swept`: compared with every other so far;
       `unreadable`: measured, but their arrays can't be read;
     - `measuring`: songs in the cloud library the cloud studio hasn't measured yet;
+    - `failed`: of those, songs whose measuring ended without a result (failed, quarantined or
+      cancelled, which Uploads offers to try again), so they no longer count as `measuring`;
+    - `too_long`: of those, songs longer than the cloud studio measures (`hosted_limits`);
     - `unmeasured`: other songs with no facts yet (kept only on devices);
     - `found`: harmonic matches found so far, `waiting` of them not answered yet."""
     from selecta.local_media.store import cloud_copies
@@ -572,7 +637,10 @@ def progress(store: EngineStore) -> dict[str, Any]:
                 )
             ).scalars()
         ]
-        in_cloud = len(cloud_copies(connection, store.workspace_id, without)) if without else 0
+        copies = cloud_copies(connection, store.workspace_id, without) if without else {}
+        failed, too_long = _not_measured(
+            connection, store.workspace_id, [entry["asset_id"] for entry in copies.values()]
+        )
         counts = connection.execute(
             sa.select(seam_book.c.status, sa.func.count())
             .where(store.mine(seam_book), seam_book.c.kind == "harmonic_sequence_candidate")
@@ -583,8 +651,10 @@ def progress(store: EngineStore) -> dict[str, Any]:
         "songs": len(stamps),
         "swept": swept_count,
         "unreadable": unreadable,
-        "measuring": in_cloud,
-        "unmeasured": len(without) - in_cloud,
+        "measuring": len(copies) - failed - too_long,
+        "failed": failed,
+        "too_long": too_long,
+        "unmeasured": len(without) - len(copies),
         "found": sum(found.values()),
         "waiting": found.get("new", 0),
     }

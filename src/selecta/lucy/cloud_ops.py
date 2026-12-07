@@ -250,7 +250,7 @@ def _rated_sets(data: cloud_port.CloudData) -> tuple[set[tuple[int, int]], set[t
 
     try:
         taste = data.taste()
-    except Exception:  # noqa: BLE001
+    except Exception:  # noqa: BLE001 - no taste to read means no rated pairs, not a failed turn
         return set(), set()
     return (
         {pair_key(*one) for one in getattr(taste, "harmonic_no", ())},
@@ -667,41 +667,9 @@ def _visual(operation: str, step_input: Any, result: dict) -> dict[str, Any]:
     return {}
 
 
-def _build() -> Bundle:
-    b = Builder("cloud", visual=_visual)
-    b.define(
-        "tracks.search",
-        "Songs in the person's library. Start here. `text` keeps the songs that have all of "
-        "its words in their title, artist, album or genre tag. `queries` runs up to 8 such "
-        "searches at once, one name each, and joins them. Give neither for the whole library. "
-        "Fields: title, artist, album, minutes, never_play, where (device or cloud; not "
-        "recorded means no open device has it now), bpm, key, energy, blendable (a beat "
-        "steady enough to beatmatch), intro_bars and outro_bars only where they were "
-        "measured, and genre, family (afro, hiphop, latin, rnb, dance, rock or pop) and year "
-        "only where the file's own tags say. For a style, filter family, or genre with op "
-        "contains. An empty result for a name means it is not in the library: say so, never "
-        "invent a song. An empty result for a style only means no song's tags say it.",
-        object_schema({"text": string_schema().optional(),
-                       "queries": array_schema(string_schema()).optional()}),
-        Tracks, _search, title="Searching your library", family="search",
-        examples=[{"input": {"queries": ["Burna Boy", "Wizkid"]}}],
-    )
-    standard = b.add_standard(Tracks, only={"filter", "count", "countBy", "first", "pick",
-                                           "details"}, family="search", subject="songs")
-    b.define(
-        "mix.current",
-        "The current mix in play order (fields: position, title, artist, minutes). It is "
-        "already stored as $mix, so $mix or $mix[2] works with no step. Empty when there is "
-        "no mix yet.",
-        object_schema({}), MixSongs, _current, title="Reading your current mix",
-        family="revision",
-    )
-    standard += b.add_standard(MixSongs, only={"pick", "count", "details"}, family="revision",
-                               subject="songs in your mix")
-    b.define(
-        "mixes.list", "The person's saved mixes, newest first, and which one is current.",
-        object_schema({}), Mixes, _mixes, title="Looking at your mixes", family="history",
-    )
+def _define_planning(b: Builder) -> None:
+    """The operations that find matches, order and preview a mix and propose one (a step of
+    `_build`; the order they are defined in is the order Lucy reads them)."""
     b.define(
         "tracks.mixableWith",
         "Library songs that transition cleanly with one song (tempo lock, half or double time, "
@@ -791,6 +759,44 @@ def _build() -> Bundle:
                              "summary": "Swaps the second song."}},
                   {"input": {"move": {"from": "$mix[5]", "to": 1}}}],
     )
+
+
+def _build() -> Bundle:
+    b = Builder("cloud", visual=_visual)
+    b.define(
+        "tracks.search",
+        "Songs in the person's library. Start here. `text` keeps the songs that have all of "
+        "its words in their title, artist, album or genre tag. `queries` runs up to 8 such "
+        "searches at once, one name each, and joins them. Give neither for the whole library. "
+        "Fields: title, artist, album, minutes, never_play, where (device or cloud; not "
+        "recorded means no open device has it now), bpm, key, energy, blendable (a beat "
+        "steady enough to beatmatch), intro_bars and outro_bars only where they were "
+        "measured, and genre, family (afro, hiphop, latin, rnb, dance, rock or pop) and year "
+        "only where the file's own tags say. For a style, filter family, or genre with op "
+        "contains. An empty result for a name means it is not in the library: say so, never "
+        "invent a song. An empty result for a style only means no song's tags say it.",
+        object_schema({"text": string_schema().optional(),
+                       "queries": array_schema(string_schema()).optional()}),
+        Tracks, _search, title="Searching your library", family="search",
+        examples=[{"input": {"queries": ["Burna Boy", "Wizkid"]}}],
+    )
+    standard = b.add_standard(Tracks, only={"filter", "count", "countBy", "first", "pick",
+                                           "details"}, family="search", subject="songs")
+    b.define(
+        "mix.current",
+        "The current mix in play order (fields: position, title, artist, minutes). It is "
+        "already stored as $mix, so $mix or $mix[2] works with no step. Empty when there is "
+        "no mix yet.",
+        object_schema({}), MixSongs, _current, title="Reading your current mix",
+        family="revision",
+    )
+    standard += b.add_standard(MixSongs, only={"pick", "count", "details"}, family="revision",
+                               subject="songs in your mix")
+    b.define(
+        "mixes.list", "The person's saved mixes, newest first, and which one is current.",
+        object_schema({}), Mixes, _mixes, title="Looking at your mixes", family="history",
+    )
+    _define_planning(b)
     cloud_facts_ops.register(b, _guarded)  # plans.list and account.me, from `cloud_facts`
     # the Rooms page's slice (LR-0490-11): a room's requests, read as data through operations
     b.define(

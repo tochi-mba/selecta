@@ -25,9 +25,14 @@ describe('one player and one edit model', () => {
   it('previews share one audio element, and only the player and the Studio open an audio context', () => {
     // devices/backgroundPlay.ts loops a silent track beside the browser mix (devices.background_play)
     // so a phone keeps the sound going and shows its media controls; it never plays music itself.
-    expect(makers(/new Audio\(/)).toEqual(['audio/focus.ts', 'devices/backgroundPlay.ts', 'devices/useZoneSpeaker.ts', 'kiosk/player.ts']);
+    // views/rowPreview.tsx (library.row_preview) keeps its own element because its bar meter routes
+    // the element through a Web Audio analyser, and that routing can never be undone: on the shared
+    // element it would send every other preview through the meter's context too. It still takes the
+    // sound with takeAudio like every preview (docs/adr/selecta-3-audio.md).
+    expect(makers(/new Audio\(/)).toEqual(['audio/focus.ts', 'devices/backgroundPlay.ts', 'devices/useZoneSpeaker.ts', 'kiosk/player.ts', 'views/rowPreview.tsx']);
     // engine/context.ts is the browser-first Cloud player (ADR-0457); local mode never loads it.
-    expect(makers(/new AudioContext\(/)).toEqual(['engine/context.ts', 'player.ts', 'studio.ts']);
+    // views/rowPreview.tsx's context only carries the row preview element through its meter.
+    expect(makers(/new AudioContext\(/)).toEqual(['engine/context.ts', 'player.ts', 'studio.ts', 'views/rowPreview.tsx']);
   });
 
   it('no page keeps a second writable copy of the mix: changes are sent to the server through api.ts', () => {

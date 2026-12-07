@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BANNED_CLAIMS, PLAYBACK_STATUS, playbackStatusLabel, playbackStatusText } from './copy';
+import { BANNED_CLAIMS, PLAYBACK_STATUS, playbackStatusText } from './copy';
 
 /**
  * BF-0463-03 and BF-0460-08: the copy audit. Every string literal and every piece of JSX text in
@@ -100,7 +100,7 @@ describe('playback status vocabulary (BF-0463-03)', () => {
     for (const state of ['output_unverified', 'interrupted', 'uncertain'] as const) {
       const text = playbackStatusText({ state });
       expect(text).not.toMatch(/^Playing/);
-      expect(playbackStatusLabel({ state })).toBe(PLAYBACK_STATUS[state].label);
+      expect(text.startsWith(PLAYBACK_STATUS[state].label)).toBe(true);
     }
   });
 });

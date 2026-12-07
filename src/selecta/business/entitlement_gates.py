@@ -34,10 +34,7 @@ FLAG = "business.entitlements"
 
 
 def enabled() -> bool:
-    try:
-        return flags.on(FLAG)
-    except KeyError:
-        return False
+    return flags.on_if_known(FLAG)
 
 
 def org_for(conn: Connection, workspace_id: str) -> OrgFacts | None:

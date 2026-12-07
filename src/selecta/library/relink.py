@@ -39,7 +39,7 @@ def _references(conn: sqlite3.Connection, ids: set[int]) -> dict[str, int]:
     working, and the preview says so in numbers rather than asking someone to take it on trust."""
     if not ids:
         return {"current_mix": 0, "drafts": 0, "ratings": 0, "corrections": 0, "discoveries": 0}
-    marks = ",".join("?" * len(ids))
+    marks = ",".join("?" * len(ids))  # the S608 queries below put only these `?` into their text
     values = sorted(ids)
     in_drafts = 0
     for (items,) in conn.execute("SELECT items FROM drafts"):

@@ -64,10 +64,10 @@ export function waveformBook(rest: () => Promise<void> = breathe): WaveformBook 
     return made;
   };
   return {
-    of: (songId, deps) => kept.get(songId) ?? keep(songId, waveformFor(songId, deps).catch(() => null)),
+    of: (songId, deps) => kept.get(songId) ?? keep(songId, waveformFor(songId, deps).catch(() => null)), // no peaks: keep drops the entry so the song is read again next time
     fromDecoded(songId, audio) {
       if (kept.has(songId) || !(audio.length > 0)) return;
-      keep(songId, peaksInSlices(audio, rest).catch(() => null));
+      keep(songId, peaksInSlices(audio, rest).catch(() => null)); // no peaks: keep drops the entry so the song is read again next time
     },
   };
 }

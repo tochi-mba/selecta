@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setFlags } from '../flags';
 import { reloadPrefs } from '../state/prefs';
 import { CoverArt } from '../views/CoverArt';
-import { artHue, endTravel, mixHue, publishAmbientHue, resetAmbient, travelAmbient, TRAVEL_STEP_MS } from './hue';
+import { artHue, endTravel, publishAmbientHue, resetAmbient, travelAmbient, TRAVEL_STEP_MS } from './hue';
 
 /** FL-0477-04: the ambient hue is the cover tile's own hue, published as one bare number on the
  * page root once per song, and travelled during a hand-over on the ambient layer alone. */
@@ -41,13 +41,6 @@ describe('FL-0477-04 artHue', () => {
       expect(tile.style.getPropertyValue('--art-hue')).toBe(String(artHue(seed)));
       unmount();
     }
-  });
-
-  it('mixes the short way round the wheel', () => {
-    expect(mixHue(350, 10, 0.5)).toBe(0);
-    expect(mixHue(10, 350, 0.5)).toBe(0);
-    expect(mixHue(100, 200, 0)).toBe(100);
-    expect(mixHue(100, 200, 1)).toBe(200);
   });
 });
 

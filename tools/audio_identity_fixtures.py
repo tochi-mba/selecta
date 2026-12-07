@@ -373,6 +373,71 @@ def ogg_files() -> list[tuple[str, str | None, bytes, str | None]]:
     ]
 
 
+FLAC_FRAMES = [
+    b"\xff\xf8" + noise(f"ogg-flac-frame-{n}", size) for n, size in enumerate((70, 400, 253, 9))
+]
+
+
+def ogg_flac_files() -> list[tuple[str, str | None, bytes, str | None]]:
+    """FLAC in Ogg (T-20261125-36b5): packet 0 is the mapping header with STREAMINFO, the next
+    `count` packets are metadata blocks, and the frames after them are what is hashed."""
+
+    def first(count: int, version: int = 1, streaminfo: int = 0) -> bytes:
+        info = bytes([streaminfo]) + (34).to_bytes(3, "big") + noise("ogg-flac-streaminfo", 34)
+        return b"\x7fFLAC" + bytes([version, 0]) + count.to_bytes(2, "big") + b"fLaC" + info
+
+    comment = b"\x04" + (9).to_bytes(3, "big") + b"title=one"
+    retitled = b"\x84" + (300).to_bytes(3, "big") + noise("ogg-flac-comment", 300)
+    picture = b"\x86" + (500).to_bytes(3, "big") + noise("ogg-flac-picture", 500)
+    payload = expected(b"".join(FLAC_FRAMES))
+
+    def ogg(packets: list[bytes], serial: int = 4, per_page: int = 4) -> bytes:
+        return b"".join(pages(packets, serial, per_page))
+
+    last_comment = b"\x84" + comment[1:]
+    return [
+        (
+            "ogg-flac-a-tagged.oga",
+            "ogg-flac-a",
+            ogg([first(1), last_comment, *FLAC_FRAMES]),
+            payload,
+        ),
+        (
+            "ogg-flac-a-artwork.oga",
+            "ogg-flac-a",
+            ogg([first(2), comment, picture, *FLAC_FRAMES], 5, 3),
+            payload,
+        ),
+        (
+            "ogg-flac-a-retitled.oga",
+            "ogg-flac-a",
+            ogg([first(1), retitled, *FLAC_FRAMES], 6, 5),
+            payload,
+        ),
+        ("ogg-flac-bad-unknown-count.oga", None, ogg([first(0), comment, *FLAC_FRAMES]), None),
+        ("ogg-flac-bad-version.oga", None, ogg([first(1, version=2), comment, *FLAC_FRAMES]), None),
+        (
+            "ogg-flac-bad-streaminfo.oga",
+            None,
+            ogg([first(1, streaminfo=4), comment, *FLAC_FRAMES]),
+            None,
+        ),
+        (
+            "ogg-flac-bad-block-127.oga",
+            None,
+            ogg([first(1), b"\xff" + comment[1:], *FLAC_FRAMES]),
+            None,
+        ),
+        (
+            "ogg-flac-bad-no-sync.oga",
+            None,
+            ogg([first(1), comment, noise("not a frame", 50), *FLAC_FRAMES]),
+            None,
+        ),
+        ("ogg-flac-bad-no-audio.oga", None, ogg([first(2), comment, picture]), None),
+    ]
+
+
 def other_files() -> list[tuple[str, str | None, bytes, str | None]]:
     return [
         ("other-bad-empty.mp3", None, b"", None),
@@ -384,6 +449,7 @@ def other_files() -> list[tuple[str, str | None, bytes, str | None]]:
 def main() -> int:
     OUT.mkdir(parents=True, exist_ok=True)
     built = mp3_files() + flac_files() + mp4_files() + wav_files() + aiff_files() + ogg_files()
+    built += ogg_flac_files()
     built += other_files()
     entries = []
     wrong = []

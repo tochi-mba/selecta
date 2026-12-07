@@ -129,7 +129,7 @@ def test_stripe_business_catalog_matches_the_accepted_adr_prices():
         "month": 500,
         "year": 5000,
     }
-    assert len(setup_cloud.STRIPE_REQUIRED_WEBHOOK_EVENTS) == 12
+    assert len(setup_cloud.STRIPE_REQUIRED_WEBHOOK_EVENTS) == 15
 
 
 def test_checklist_hides_configured_names_by_default(capsys):

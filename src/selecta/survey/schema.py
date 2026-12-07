@@ -20,16 +20,12 @@ from __future__ import annotations
 
 import sqlalchemy as sa
 
-from selecta.persistence import Epoch, Id, metadata
+from selecta.persistence import Epoch, Id, metadata, one_of
 
 FEELINGS = ("very_disappointed", "somewhat_disappointed", "not_disappointed", "no_longer_use")
 STATUSES = ("dismissed", "answered", "expired")
 # The most a member may write for one question, in characters.
 MAX_TEXT = 1000
-
-
-def _one_of(column: str, values: tuple[str, ...]) -> str:
-    return f"{column} IN ({', '.join(repr(value) for value in values)})"
 
 
 must_have_survey = sa.Table(
@@ -49,8 +45,8 @@ must_have_survey = sa.Table(
     sa.Column("answered_at", Epoch, nullable=True),
     sa.Column("created_at", Epoch, nullable=False),
     sa.Column("updated_at", Epoch, nullable=False),
-    sa.CheckConstraint(_one_of("status", STATUSES), name="status"),
-    sa.CheckConstraint("feeling IS NULL OR " + _one_of("feeling", FEELINGS), name="feeling"),
+    sa.CheckConstraint(one_of("status", STATUSES), name="status"),
+    sa.CheckConstraint("feeling IS NULL OR " + one_of("feeling", FEELINGS), name="feeling"),
     sa.CheckConstraint(
         "status <> 'answered' OR (feeling IS NOT NULL AND answered_at IS NOT NULL)",
         name="answered_has_answer",

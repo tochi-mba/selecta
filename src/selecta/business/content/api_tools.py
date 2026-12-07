@@ -17,6 +17,7 @@ hint list come from LRCLIB through `lyrics_source` (only while `lyrics.lookup` i
 
 from __future__ import annotations
 
+import functools
 from collections import OrderedDict
 from collections.abc import Callable
 from datetime import UTC, datetime
@@ -30,6 +31,7 @@ from sqlalchemy.engine import Connection, Engine
 from selecta.business.access import BusinessActor, BusinessError, BusinessNotFound
 from selecta.business.access.directory import Directory
 from selecta.business.content import bulk, editing, gate, lyrics_hint, service, snapshot_io, store
+from selecta.business.content.api import request_actor, request_workspace, zone_in_org
 from selecta.business.content.engine import EXPLICIT_VALUES, SongFacts
 from selecta.business.content.library import SqlSongFacts
 from selecta.business.content.names import artist_variants
@@ -68,10 +70,7 @@ def lrclib_lyrics(song: SongFacts) -> tuple[str | None, str | None]:
     """LRCLIB's lyrics for the song, while `lyrics.lookup` is on; (None, None) otherwise."""
     from selecta import flags
 
-    try:
-        if not flags.on("lyrics.lookup"):
-            return None, None
-    except KeyError:
+    if not flags.on_if_known("lyrics.lookup"):
         return None, None
     import httpx
 
@@ -107,27 +106,11 @@ def install_routes(
 ) -> None:
     library = songs or SqlSongFacts()
 
-    def workspace_of(request: Request) -> str:
-        chosen = request.headers.get("x-workspace-id")
-        if principal_for is None or actor_resolver is not None:
-            if not chosen:
-                raise HTTPException(status_code=404, detail={"code": "not_found"})
-            return chosen
-        found = principal_for(engine, current_claims(request), chosen)
-        if found.workspace.kind != "business":
-            raise HTTPException(status_code=404, detail={"code": "not_found"})
-        return found.workspace.id
-
-    def resolve(request: Request, conn: Connection, workspace_id: str) -> BusinessActor:
-        if actor_resolver is not None:
-            return actor_resolver(request, conn, organisation_id=workspace_id,
-                                  workspace_id=workspace_id)
-        from selecta.business.access import guard
-        from selecta.business.content.claims import user_id_for
-
-        claims = current_claims(request)
-        return guard.actor_for(conn, user_id=user_id_for(conn, claims),
-                               organisation_id=workspace_id, workspace_id=workspace_id)
+    workspace_of = functools.partial(
+        request_workspace, engine=engine, current_claims=current_claims,
+        principal_for=principal_for, actor_resolver=actor_resolver)
+    resolve = functools.partial(request_actor, current_claims=current_claims,
+                                actor_resolver=actor_resolver)
 
     def check(conn, actor, permissions: tuple[str, ...], zone_id: str | None,
               venue_id: str | None = None) -> None:
@@ -173,11 +156,7 @@ def install_routes(
         except BusinessError as error:
             raise _error(error) from error
 
-    def zone_in_org(conn: Connection, actor: BusinessActor, zone_id: str):
-        zone = directory.zone(conn, zone_id)
-        if zone is None or zone.organisation_id != actor.organisation_id:
-            raise BusinessNotFound()
-        return zone
+    in_org_zone = functools.partial(zone_in_org, directory)
 
     def all_songs(conn: Connection, actor: BusinessActor) -> list[SongFacts]:
         return library.all(conn, actor.workspace_id)
@@ -190,7 +169,7 @@ def install_routes(
     @app.get("/api/business/zones/{zone_id}/content/pool")
     def zone_pool(zone_id: str, request: Request) -> dict[str, Any]:
         def work(conn, actor):
-            zone = zone_in_org(conn, actor, zone_id)
+            zone = in_org_zone(conn, actor, zone_id)
             now = datetime.now(UTC)
             snapshot = service.zone_snapshot(conn, zone.id, directory=directory, at=now)
             songs = all_songs(conn, actor)
@@ -215,7 +194,7 @@ def install_routes(
     def zone_snapshot(zone_id: str, request: Request) -> dict[str, Any]:
         """The zone's compiled rules for a kiosk to hold, so it refuses songs even offline."""
         def work(conn, actor):
-            zone = zone_in_org(conn, actor, zone_id)
+            zone = in_org_zone(conn, actor, zone_id)
             return snapshot_io.to_json(service.zone_snapshot(conn, zone.id, directory=directory))
         return run(request, engine_flag, ("business.kiosk.snapshot", "business.rules.read"),
                    work, zone_id=zone_id, device_ok=True)

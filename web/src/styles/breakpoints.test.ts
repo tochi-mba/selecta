@@ -10,9 +10,10 @@ import { above, below, BREAKPOINT_WIDTHS, BREAKPOINTS, LEGACY_WIDTHS } from './b
  */
 const LEGACY = Object.keys(LEGACY_WIDTHS).map(Number);
 
-/** Whether a width in a query is allowed: `max` takes N, `min` takes N+1 (the other side of N). */
+/** Whether a width in a query is allowed: `max` takes N, `min` takes N+1 (the other side of N), for a
+ * canonical width and a named legacy one alike. */
 function allowed(side: 'min' | 'max', width: number) {
-  if (LEGACY.includes(width)) return true;
+  if (LEGACY.includes(width) || (side === 'min' && LEGACY.includes(width - 1))) return true;
   return side === 'max' ? BREAKPOINT_WIDTHS.includes(width) : BREAKPOINT_WIDTHS.includes(width - 1);
 }
 

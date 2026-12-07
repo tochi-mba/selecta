@@ -27,14 +27,12 @@ from fastapi import FastAPI, Request
 from sqlalchemy import select
 from sqlalchemy.engine import Engine
 
+from selecta.billing import offers, stripe_sync
 from selecta.billing import plans as plan_catalogue
-from selecta.billing import stripe_sync
-from selecta.billing.plans import plan_for
 from selecta.billing.schema import stripe_customers
 from selecta.devstack.pages import page
 from selecta.devstack.redirects import LocalPathRedirectResponse, safe_path
 from selecta.persistence import db_now, transaction
-from selecta.usage import quota
 
 PREFIX = "/dev-stripe"
 CONSENT = "terms-local-dev"
@@ -150,7 +148,7 @@ card is asked for: this page stands in for Stripe Checkout on this computer.</p>
                 valid_until=now + (31 if price["interval"] == "month" else 366) * 86_400,
             )
             stripe_sync.write_snapshot(conn, workspace_id, decision, now)
-            quota.set_limit(conn, workspace_id, plan_for(price["plan"]))
+            offers.apply_storage_limit(conn, workspace_id)
         target = same_site(
             fields["success_url"].replace("\\", "").replace("{CHECKOUT_SESSION_ID}", session_id)
         ).replace("\\", "")
@@ -206,7 +204,7 @@ card is asked for: this page stands in for Stripe Checkout on this computer.</p>
                     "free", None, stripe_sync.SnapshotSource.DEFAULT, "canceled", None
                 )
                 stripe_sync.write_snapshot(conn, workspace_id, free, db_now(conn))
-                quota.set_limit(conn, workspace_id, plan_for("free"))
+                offers.apply_storage_limit(conn, workspace_id)
         target = same_site(str(fields.get("back", "/account/billing")).replace("\\", "")).replace(
             "\\", ""
         )

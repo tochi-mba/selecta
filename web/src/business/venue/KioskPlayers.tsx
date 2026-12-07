@@ -26,6 +26,13 @@ export function KioskPlayers({ venue, disabled }: { venue: Venue; disabled: bool
   const [kiosks, setKiosks] = useState<Device[]>([]);
   const [error, setError] = useState('');
   const [replacing, setReplacing] = useState<Device | null>(null);
+  // T-20261129-50ea: a player's QR opened /pair?code=, which led here with the code; it is taken
+  // out of the address at once, so a reload or a shared screen does not offer it again
+  const [fromLink] = useState(() => {
+    const code = typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('code');
+    if (code) window.history.replaceState(window.history.state, '', window.location.pathname);
+    return code;
+  });
   const load = useCallback(async () => {
     try {
       setKiosks(await ctx.client.kiosks(venue.id));
@@ -56,7 +63,7 @@ export function KioskPlayers({ venue, disabled }: { venue: Venue; disabled: bool
       <h3>{replacing ? `Replace ${replacing.name}` : 'Pair a player'}</h3>
       {replacing && <p className="biz-quiet">The new player becomes this zone's home player and {replacing.name} stops at once.
         <button type="button" onClick={() => setReplacing(null)}>Cancel</button></p>}
-      <PairingCodeEntry key={replacing?.id ?? 'new'} zones={zones} onPair={async (code, zone_id, name) => {
+      <PairingCodeEntry key={replacing?.id ?? 'new'} zones={zones} initialCode={replacing ? null : fromLink} onPair={async (code, zone_id, name) => {
         const device = await ctx.client.pair({ code, zone_id, name, ...(replacing ? { replace_device_id: replacing.id } : {}) });
         setReplacing(null);
         await load();

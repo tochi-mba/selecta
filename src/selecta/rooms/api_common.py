@@ -6,7 +6,6 @@ receives names the host: a room is its name, its status and its songs.
 
 from __future__ import annotations
 
-import os
 from collections.abc import Iterable
 from typing import Any
 
@@ -15,9 +14,10 @@ from fastapi import HTTPException, Request
 from selecta.billing import plans
 from selecta.rooms.errors import Refusal, RoomError
 from selecta.rooms.limits import Limited
-from selecta.rooms.ports import SongSummary
+from selecta.rooms.ports import song_json
 from selecta.rooms.views import MyRequest, UpcomingItem
 from selecta.roomsocial import dedications as dedication_lines
+from selecta.visitor_address import CLIENT_IP_HEADER, client_ip
 
 STATUS = {
     Refusal.NOT_PREMIUM: 403,
@@ -58,11 +58,6 @@ STATUS = {
     Refusal.MONTHLY_ROOMS_USED: 403,
 }
 
-# A deployment behind a proxy names the header carrying the visitor's address, for example
-# `cf-connecting-ip` behind Cloudflare. Without it, the socket's address is used.
-CLIENT_IP_HEADER = "SELECTA_CLIENT_IP_HEADER"
-
-
 def refusal(error: RoomError) -> HTTPException:
     detail: dict[str, Any] = {"code": error.code, "message": error.message}
     headers = None
@@ -96,15 +91,6 @@ def too_many(error: Limited) -> HTTPException:
     )
 
 
-def client_ip(request: Request) -> str:
-    header = os.environ.get(CLIENT_IP_HEADER, "").strip().lower()
-    if header:
-        value = request.headers.get(header, "").split(",")[0].strip()
-        if value:
-            return value
-    return request.client.host if request.client else "unknown"
-
-
 def check_origin(request: Request, allowed: Iterable[str]) -> None:
     """Cookie-authenticated writes come only from the site itself (a cross-site form can't
     request songs on a guest's behalf). SameSite=Strict cookies already stop most of this."""
@@ -114,17 +100,6 @@ def check_origin(request: Request, allowed: Iterable[str]) -> None:
             status_code=403,
             detail={"code": "origin_not_allowed", "message": "That request came from elsewhere."},
         )
-
-
-def song_json(song: SongSummary | None) -> dict[str, Any] | None:
-    if song is None:
-        return None
-    return {
-        "song_id": song.song_id,
-        "title": song.title,
-        "artist": song.artist,
-        "length_s": song.length_s,
-    }
 
 
 def item_json(item: UpcomingItem) -> dict[str, Any]:
@@ -161,6 +136,7 @@ def join_path(code: str | None) -> str | None:
 
 
 __all__ = [
+    "CLIENT_IP_HEADER",
     "check_origin",
     "client_ip",
     "item_json",

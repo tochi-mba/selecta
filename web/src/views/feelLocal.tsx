@@ -44,7 +44,7 @@ export function FoundCovers({ found }: { found: number }) {
       .then((list) => {
         if (live && Array.isArray(list)) setSongs(list.filter((song) => Number.isSafeInteger(song?.id)).slice(0, COVERS_SHOWN));
       })
-      .catch(() => undefined);
+      .catch(() => undefined); // covers are decoration: none show when the list will not load
     return () => { live = false; };
   }, [feel, found]);
   if (!feel || !songs.length) return null;

@@ -165,6 +165,49 @@
 .song-details-art { display: inline-flex; flex: none; }
 /* a browser row's cover takes the motif's place and size (libraryWorkspace.css sizes the motif) */
 .shell .library-browser .library-rows .lw-open > .cover-art[data-size] { inline-size: var(--space-6); }
+
+/* library.row_preview: Play over a row's cover (views/rowPreview.tsx). The control sits outside the
+   row's open button, laid over the cover where that button draws it; bars over the cover move with
+   the preview's own level while it plays. Shown on hover or focus, always on touch screens, and
+   always while it plays. */
+.library-rows :is(.lw-row, .song-name):has(> .lw-preview-at) { position: relative; }
+.library-rows .lw-preview-at {
+  position: absolute;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  inline-size: var(--space-6);
+  aspect-ratio: 1;
+  opacity: 0;
+  transition: opacity var(--motion-fast) var(--motion-ease);
+}
+.library-rows .lw-preview-at > * { grid-area: 1 / 1; }
+.library-browser .library-rows .lw-row > .lw-preview-at { inset-block: 0; margin-block: auto; inset-inline-start: calc(var(--space-2) + var(--lw-check)); }
+.library-rows .song-name > .lw-preview-at { inset-block-start: 0; inset-inline-start: 0; }
+.library-rows .song-name:has(.library-batch-check) > .lw-preview-at { inset-inline-start: calc(44px + var(--space-2)); }
+:root[data-density='compact'] .library-rows:not(.library-cards) .song-name > .lw-preview-at { inline-size: var(--space-5); }
+.library-rows.library-cards .lw-preview-at { display: none; }
+.library-rows .lw-row:focus-within .lw-preview-at,
+.library-rows .song-row:focus-within .lw-preview-at,
+.library-rows .lw-preview-at[data-previewing] { opacity: 1; }
+@media (hover: hover) and (pointer: fine) { .library-rows .lw-row:hover .lw-preview-at, .library-rows .song-row:hover .lw-preview-at { opacity: 1; } }
+@media (hover: none) { .library-rows .lw-preview-at { opacity: 1; } }
+.library-rows .lw-preview {
+  display: grid;
+  place-items: center;
+  inline-size: 100%;
+  block-size: 100%;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  background: color-mix(in srgb, var(--surface) 55%, transparent);
+}
+.library-rows .lw-preview-bars { display: flex; align-items: flex-end; gap: var(--space-hair); block-size: 60%; pointer-events: none; }
+.library-rows .lw-preview-bars > i { inline-size: 3px; block-size: 100%; background: var(--motif, currentColor); transform-origin: bottom; transform: scaleY(0.2); }
+.library-rows .lw-preview-at[data-previewing] .lw-preview { background: color-mix(in srgb, var(--surface) 25%, transparent); }
 @media (forced-colors: active) {
   :is(.song-details-art, .library-rows .song-open:not(.lw-open)) > .cover-art { background: Canvas; color: CanvasText; border: 1px solid CanvasText; }
 }
@@ -381,4 +424,14 @@
   :root[data-feel] .library-rows > .song-row[data-swipe] { outline: 2px solid Highlight; outline-offset: -2px; }
   mark.feel-match { background: Mark; color: MarkText; box-shadow: none; }
   .feel-row-bars { display: none; }
+}
+/* the editor's own name field (T-20261125-1935): its frame fades in around the name, as a row's does */
+:where(:root[data-feel~='motion']) .editor-rename .rename-draft input {
+  transition: border-color var(--motion-reveal) var(--motion-ease), background-color var(--motion-reveal) var(--motion-ease);
+}
+@starting-style {
+  :where(:root[data-feel~='motion']) .editor-rename .rename-draft input {
+    border-color: transparent;
+    background-color: transparent;
+  }
 }

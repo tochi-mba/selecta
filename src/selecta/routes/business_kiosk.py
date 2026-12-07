@@ -41,6 +41,7 @@ from selecta.playback.store import session_payload
 from selecta.playback.zones import SQL_ZONES, ZoneDirectory
 from selecta.rooms import codes
 from selecta.rooms.limits import Limited, Limiter, Window
+from selecta.visitor_address import client_ip
 
 PAIRING_PER_IP = Window(10, 60.0)
 PIN_PER_DEVICE = Window(5, 300.0)
@@ -161,8 +162,7 @@ def install_routes(
             raise HTTPException(status_code=503, detail={"code": "kiosk_pairing_unavailable"})
         return pepper
 
-    def address(request: Request) -> str:
-        return request.client.host if request.client else "unknown"
+    address = client_ip  # the visitor's address, believed from Cloudflare only (18b2)
 
     def kiosk_auth(request: Request) -> kiosk.KioskAuth:
         try:

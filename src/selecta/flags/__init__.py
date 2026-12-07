@@ -467,9 +467,15 @@ def bound_answers() -> Mapping[str, bool] | None:
 
 
 def carry[T](function: Callable[..., T]) -> Callable[..., T]:
-    """`function`, run with the flags bound where `carry` was called, for a thread to run."""
+    """`function`, run with the flags bound where `carry` was called, for a thread to run. It
+    keeps the function's own name, so a thread and its logs still say what it runs."""
     context = contextvars.copy_context()
-    return functools.partial(context.run, function)
+
+    @functools.wraps(function)
+    def carried(*args: object, **kwargs: object) -> T:
+        return context.run(function, *args, **kwargs)
+
+    return carried
 
 
 def on(flag_id: str) -> bool:
@@ -480,6 +486,23 @@ def on(flag_id: str) -> bool:
     if answers is not None and flag_id in answers:
         return answers[flag_id]
     return states[flag_id].on
+
+
+def on_if_known(flag_id: str, *, build_only: bool = False) -> bool:
+    """Whether a flag is on, where a flag this build doesn't list counts as off instead of
+    raising the KeyError `on` raises. The one home of "unknown means off", for code that can run
+    in a build or a test registry without that flag; a module calls this rather than writing its
+    own `try: flags.on(...) except KeyError` (tests/test_smell_guards.py fails on a copy).
+
+    `build_only` asks this process's own flags (`SELECTA_FLAGS`) and ignores the answers `bound`
+    for one account's request or job: for a setting that is one for every account."""
+    if build_only:
+        state = effective().get(flag_id)
+        return state is not None and bool(state.on)
+    try:
+        return on(flag_id)
+    except KeyError:
+        return False
 
 
 def require(flag_id: str) -> None:

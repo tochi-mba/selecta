@@ -4,6 +4,8 @@ import type { FlagId } from '../flags';
 import type { HoldingsView } from '../devices/useHoldings';
 import type { usePlayOn } from '../devices/playOn';
 import type { Remote } from '../devices/useRemote';
+import { createElement } from 'react';
+import { SleepTimerChoice, useSleepTimer } from '../devices/SleepTimer';
 import { useSpeakerSwitch } from '../devices/useSpeakerSwitch';
 import { cloudHeld, type CloudHeld, type Situation } from '../devices/whereToPlay';
 import type { LocalFirstPlayer, useLocalFirstPlayer } from './deviceMusicPlayer';
@@ -52,6 +54,13 @@ export function useShellSpeaker({ on, playback, player, shellPlayer, hereOnPurpo
     ...(cloudSongs ? { cloud: cloudSongs } : {}),
   } : null;
   const inCloud = situation ? cloudHeld(situation) > 0 : false;
+  // devices.sleep_timer (ADR-0475 G2 64): the speaker pauses at the deadline; Play on offers the choice
+  const sleepOn = on('devices.sleep_timer') && on('devices.remote_control');
+  const session = playback.view?.session;
+  useSleepTimer({ enabled: sleepOn, session, speakingHere: playback.isSpeaker(), serverNow: playback.serverNow, send: playback.send });
+  const sleep = sleepOn && session?.state === 'playing' && session.active_device_id
+    ? createElement(SleepTimerChoice, { sleepAt: session.sleep_at, serverNow: playback.serverNow(), send: playback.send })
+    : null;
   return useSpeakerSwitch({
     enabled: on('devices.speaker_picker') && on('devices.remote_control'),
     facts: { view: playback.view, speakingHere: playback.isSpeaker(), starting: playback.starting, otherTab: playback.otherTab, carryOn: playback.carryOn, carryOnStopped: playback.carryOnStopped },
@@ -60,7 +69,7 @@ export function useShellSpeaker({ on, playback, player, shellPlayer, hereOnPurpo
     hereSongs: remote ? hereSongs : 0,
     musicHere: remote ? remoteMix.length > 0 : data.mix.length > 0,
     mixAnywhere: remoteMix.length > 0 || data.mix.length > 0 || !!newest,
-    asking: playOn.state, serverNow: playback.serverNow, devicesPath, refresh: holdings.refresh, onChose,
+    asking: playOn.state, serverNow: playback.serverNow, devicesPath, refresh: holdings.refresh, onChose, extra: sleep,
     act: {
       // the other tab stops first, then this one carries on from where the music is (audioTab.ts)
       thisTab: () => { void shellPlayer.togglePause(); },

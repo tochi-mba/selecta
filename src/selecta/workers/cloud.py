@@ -27,11 +27,15 @@ from pathlib import Path
 
 from selecta.observability import errors, metrics, tracing
 from selecta.scheduling.policy import WorkerCaps
-from selecta.work.catalogue import lookup
+from selecta.work.catalogue import SERVER_JOBS, lookup
 from selecta.workers.audio_handlers import handlers
 from selecta.workers.remote import RemoteWorkerClient
 from selecta.workers.runner import WorkerRunner
 
+IDLE_POLL_S = 2.0
+"""How long an idle Cloud worker waits between claims. Every poll is a request to the gateway
+(the runner's own 0.5 s suits a worker beside its database); a job waits at most this long
+more to start (T-20261129-6848)."""
 LIFE_MARGIN_S = 120.0
 """Kept free at the end of the worker's life for the last job's uploads and its release."""
 MIN_CLAIM_S = 60.0
@@ -46,12 +50,14 @@ imports it. `tests/test_cloud_worker_import_weight.py` holds this list to the mo
 
 
 def handlers_for(pool: str, ffmpeg: str) -> dict:
+    """The handlers a Cloud worker of `pool` registers; never a server job (`SERVER_JOBS`)."""
     every = dict(handlers(ffmpeg=ffmpeg))
     if any(lookup(name).pool == pool for name in ENGINE_JOBS):
         from selecta.workers import engine_handlers
 
         every.update(engine_handlers.handlers(ffmpeg=ffmpeg))
-    return {name: handler for name, handler in every.items() if lookup(name).pool == pool}
+    return {name: handler for name, handler in every.items()
+            if lookup(name).pool == pool and name not in SERVER_JOBS}
 
 
 def _seconds(name: str) -> float | None:
@@ -116,7 +122,8 @@ def main() -> None:
     try:
         scratch = os.environ.get("SELECTA_WORKER_SCRATCH_ROOT")
         WorkerRunner(
-            client, client.caps, registry, scratch_root=Path(scratch) if scratch else None
+            client, client.caps, registry, scratch_root=Path(scratch) if scratch else None,
+            idle_s=IDLE_POLL_S,
         ).serve(
             stop,
             idle_exit_s=_seconds("SELECTA_WORKER_IDLE_EXIT_S"),

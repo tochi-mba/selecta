@@ -159,7 +159,7 @@ const opfsStore: CopyStore = {
     if (!dir) return found;
     for await (const entry of dir.values()) {
       if (entry.kind !== 'file') continue;
-      found.set(entry.name, await entry.getFile().catch(() => null));
+      found.set(entry.name, await entry.getFile().catch(() => null)); // an unreadable copy is null, and readCopies removes it
     }
     return found;
   },
@@ -179,21 +179,21 @@ const opfsStore: CopyStore = {
       // the copy is there only once this closes: a reload before it leaves no half copy behind
       await writable.close();
     } catch (problem) {
-      await writable.abort?.().catch(() => undefined);
+      await writable.abort?.().catch(() => undefined); // nothing written is kept: a writable stream changes the file only when it is closed
       throw problem;
     }
   },
   remove: async (folder, name) => {
     const dir = await folderHandle(folder, false);
-    await dir?.removeEntry(name).catch(() => undefined);
+    await dir?.removeEntry(name).catch(() => undefined); // a copy left behind is never read without its list, and readCopies removes it when that list comes back
   },
   removeFolder: async (folder) => {
     const copies = await folderHandle(null, false);
-    await copies?.removeEntry(folder, { recursive: true }).catch(() => undefined);
+    await copies?.removeEntry(folder, { recursive: true }).catch(() => undefined); // a copy left behind is never read without its list, and readCopies removes it when that list comes back
   },
   removeAll: async () => {
     const root = await opfsRoot();
-    await root?.removeEntry(COPIES, { recursive: true }).catch(() => undefined);
+    await root?.removeEntry(COPIES, { recursive: true }).catch(() => undefined); // a copy left behind is never read without its list, and readCopies removes it when that list comes back
   },
 };
 
@@ -306,6 +306,7 @@ async function roomLeft(): Promise<number> {
   let held = 0;
   for (const keys of made.values()) for (const size of keys.values()) held += size;
   const cap = (browserPacing.phone() ? COPY_TUNING.phoneCap : COPY_TUNING.cap) - held;
+  // no estimate: the blind cap just below is used
   if (!roomSeen || Date.now() - roomSeen.at > ROOM_FRESH_MS) roomSeen = { at: Date.now(), free: await COPY_TUNING.store.room().catch(() => null) };
   const share = roomSeen.free === null ? COPY_TUNING.blindCap - held : roomSeen.free * COPY_TUNING.share;
   return Math.max(0, Math.min(cap, share));
@@ -360,7 +361,7 @@ async function copyOne(song: Song): Promise<void> {
   try {
     await COPY_TUNING.store.write(folder, name, file, stop.signal);
   } catch (problem) {
-    await COPY_TUNING.store.remove(folder, name).catch(() => undefined);
+    await COPY_TUNING.store.remove(folder, name).catch(() => undefined); // a copy left behind is never read without its list, and readCopies removes it when that list comes back
     // stopped because the song finished or left the list meanwhile: nothing to remember
     if (stop.signal.aborted) return;
     if (isQuota(problem)) fullAt = Date.now();
@@ -372,7 +373,7 @@ async function copyOne(song: Song): Promise<void> {
   const item = run.items.get(id);
   // finished meanwhile, taken out, or the list moved to another tab: the copy is not needed here
   if (existingRun(scope) !== run || !holds(scope) || !run.entries.has(id) || !item || !stillNeeded(item)) {
-    await COPY_TUNING.store.remove(folder, name).catch(() => undefined);
+    await COPY_TUNING.store.remove(folder, name).catch(() => undefined); // a copy left behind is never read without its list, and readCopies removes it when that list comes back
     return;
   }
   madeFor(scope).set(key, file.size);
@@ -395,7 +396,7 @@ async function letGoFinished(): Promise<void> {
       keys.delete(key);
       fullAt = 0;
       roomSeen = null;
-      await COPY_TUNING.store.remove(copyFolder(scope), copyName(key)).catch(() => undefined);
+      await COPY_TUNING.store.remove(copyFolder(scope), copyName(key)).catch(() => undefined); // a copy left behind is never read without its list, and readCopies removes it when that list comes back
       if (id !== undefined && item?.keep === 'copy') patch(run, id, { keep: undefined });
     }
   }
@@ -459,6 +460,7 @@ export async function readCopies(scope: string, rows: readonly CopyRow[]): Promi
   const keys = madeFor(scope);
   for (const [name, copy] of kept) {
     const row = wanted.get(name);
+    // a copy that will not go now is tried again the next time the list comes back
     if (!row || !copy || copy.size !== row.size) { await COPY_TUNING.store.remove(folder, name).catch(() => undefined); continue; }
     found.set(row.key, new File([copy], row.name, { type: row.type ?? '', lastModified: row.lastModified }));
     keys.set(row.key, row.size);
@@ -473,7 +475,7 @@ export async function dropCopies(scope: string): Promise<void> {
   refused.delete(scope);
   fullAt = 0;
   roomSeen = null;
-  await COPY_TUNING.store.removeFolder(copyFolder(scope)).catch(() => undefined);
+  await COPY_TUNING.store.removeFolder(copyFolder(scope)).catch(() => undefined); // a copy left behind is never read without its list, and readCopies removes it when that list comes back
 }
 
 /** Sign-out, or the account changed: every copy on this device goes. */
@@ -483,7 +485,7 @@ export async function dropEveryCopy(): Promise<void> {
   refused.clear();
   fullAt = 0;
   roomSeen = null;
-  await COPY_TUNING.store.removeAll().catch(() => undefined);
+  await COPY_TUNING.store.removeAll().catch(() => undefined); // a copy left behind is never read without its list, and readCopies removes it when that list comes back
 }
 
 /** A store in memory, for tests and the harness: `room` bytes free, each write a moment long. */

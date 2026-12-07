@@ -5,7 +5,7 @@ import { browserPacing, guardUnload, holdScreen } from '../cloudUploadPacing';
 import { endAway, watchAway } from './uploadAway';
 import { resumes } from './uploadCopies';
 import { fileKey, folderOf, isAudioFile, LIST_LIMIT, pickAudio } from './uploadFiles';
-import { askAgain, inTurns, readAgain, type Chosen } from './uploadHandles';
+import { askAgain, inTurns, readAgain, takeReadBack, waitingToRead, type Chosen } from './uploadHandles';
 import { dropEveryKept, dropKept, holdsList, keepHooks, keepList, keepsGoing, restoreKept, takeList } from './uploadKeep';
 import { MOVED } from './uploadPageWords';
 import { takesEverything } from './uploadStages';
@@ -292,7 +292,7 @@ export function startUploads(scope: string, revive = true): void {
   guard();
   let ended: () => void = () => undefined;
   driving.set(scope, new Promise<void>((resolve) => { ended = resolve; }));
-  void drive(run).catch(() => undefined).finally(() => {
+  void drive(run).catch(() => undefined).finally(() => { // each song's failure is settled where it happens; the end below is said either way
     driving.delete(scope);
     ended();
     run.stopAll = null;
@@ -330,21 +330,13 @@ export async function carryOn(scope: string, press = true): Promise<void> {
   const resume = resumes();
   if (!run || run.snapshot.asking || (run.snapshot.running && !resume)) return;
   if (keepsGoing() && !holdsList(scope) && !(await keepList(scope))) return;
-  const away = [...run.entries].filter(([id, entry]) => !entry.file && entry.handle && run.items.get(id)?.away === 'ask');
+  const away = waitingToRead(run);
   if (away.length && resume) {
     publish(run, { asking: true, notAllowed: false });
     let waiting = false;
     try {
-      const back = await readAgain(away.map(([, entry]) => entry), press);
       // one redraw for the whole list, not one a song
-      for (const [id, entry] of away) {
-        const answer = back.get(entry);
-        const item = run.items.get(id);
-        if (!answer || !item || run.entries.get(id) !== entry) continue;
-        if (answer.file) attachFile(run, id, answer.file, { keep: 'handle' });
-        else if (answer.why === 'gone') run.items.set(id, { ...item, away: 'choose', detail: MOVED } satisfies UploadItem);
-        else waiting = true;
-      }
+      waiting = takeReadBack(run, away, await readAgain(away.map(([, entry]) => entry), press));
     } finally {
       // said only after a press: a list that came back by itself has not asked anyone anything
       publish(run, { asking: false, notAllowed: waiting && press });
@@ -484,9 +476,4 @@ export function endUploadRuns(): void {
   // nothing chosen here stays on this device for whoever signs in next
   if (keeping || keepsGoing()) { dropEveryKept(); endAway(); }
   tellEveryone();
-}
-
-/** Whether any upload run is moving in this tab. */
-export function uploadsMoving(): boolean {
-  return anyRunning();
 }

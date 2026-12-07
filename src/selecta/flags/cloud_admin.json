@@ -155,6 +155,86 @@
       "default": true,
       "kind": "ops",
       "owner": "platform"
+    },
+    "admin.account_switches": {
+      "label": "Staff console: features for one account",
+      "about": "The customer record's Configuration tab lists every feature that can be switched for one account, grouped by area and searchable, each on, off or as everyone else with why (the build, a console switch for the account, or the flag's own rules and plan) and when the flag last changed. A switch needs a reason and Make changes, runs at once with Undo, and is in the audit log as account.flag. Off: the list is not shown; the routes stay for the storage-mode switch.",
+      "requires": ["admin.console"],
+      "modes": ["cloud"],
+      "default": true,
+      "kind": "ops",
+      "owner": "platform"
+    },
+    "admin.account_limits": {
+      "label": "Staff console: one account's own limits",
+      "about": "Staff can give one account its own cloud library storage, song analyses a day, transition rendering a day, work done ahead a day or mix files a month, with a reason, on the customer record's Configuration tab; clearing it puts the plan's number back. Every allowance check and meter counts against the account's own number (usage.allowances), and a storage limit applies at once (billing.offers.apply_storage_limit); lowering storage below what is stored makes uploads read-only, nothing is deleted. Each change is Careful and in the audit log as account.limit, and every row is kept as history. Lucy's allowance is set per account by its own factor on the same tab. Off: every account has its plan's numbers, the list is not shown and the rows stay.",
+      "requires": ["admin.console"],
+      "routes": [
+        "GET /api/admin/customers/{user_id}/limits",
+        "PUT /api/admin/customers/{user_id}/limits/{kind}"
+      ],
+      "modes": ["cloud"],
+      "default": true,
+      "kind": "ops",
+      "owner": "billing"
+    },
+    "admin.platform_settings": {
+      "label": "Staff console: settings held in the database",
+      "about": "The System page lists console-wide settings: the support address members see, and each plan's song analyses a day, transition rendering a day, work done ahead a day and mix files a month. Each shows its value, its default, which applies now and why (set here, its environment variable, or the code's default; a value set here wins), and its last changes, with roll back to any earlier value. Every value is a new row, so the history stays; each change is Careful and audited (setting.support needs platform.incidents.manage, setting.plan_limit billing.overrides.approve). The web app reads the support address from GET /api/support-contact; allowance checks read a plan's number after an account's own (usage.allowances), within 30 seconds of a change. Off: the code's defaults and the environment variables apply, the page section is gone, and the rows stay.",
+      "requires": ["admin.console"],
+      "routes": [
+        "GET /api/admin/settings",
+        "PUT /api/admin/settings/{key}",
+        "POST /api/admin/settings/{key}/roll-back",
+        "GET /api/support-contact"
+      ],
+      "modes": ["cloud"],
+      "default": true,
+      "kind": "ops",
+      "owner": "platform"
+    },
+    "admin.segments": {
+      "label": "Staff console: segments and bulk configuration",
+      "about": "The Customers page saves segments: a list of accounts (emails or workspace ids, kept as workspace ids) or a filter (plan, joined between two dates, has a cloud library), resolved each time it is used. For a segment, staff switch one feature on, off or back to everyone's for every account in it: always a dry run first (the count, a sample with each account's value now, a digest), then a delayed action quoting the digest with the count typed, which waits 15 minutes, alerts every Owner and can be cancelled, and writes one flag rules version the Flags page can roll back. At most 500 accounts a run; saving, archiving and every run are in the audit log. Off: the section and its routes are gone; saved segments stay.",
+      "requires": ["admin.console"],
+      "routes": [
+        "GET /api/admin/segments",
+        "POST /api/admin/segments",
+        "POST /api/admin/segments/{segment_id}/archive",
+        "POST /api/admin/segments/{segment_id}/configure/dry-run",
+        "POST /api/admin/segments/{segment_id}/configure"
+      ],
+      "modes": ["cloud"],
+      "default": true,
+      "kind": "ops",
+      "owner": "platform"
+    },
+    "admin.workos_staff": {
+      "label": "Staff console: the WorkOS staff organization",
+      "about": "Staff and security, Staff reads the WorkOS staff organization live: each membership with its SelectaDJ account and roles, each member's MFA factors (type and date only, never a secret), open invitations (never their token or accept link), and who is out of step (a role but no membership, so they can't enter the console; a membership but no role). Giving a role adds the person to the organization (a new membership or the old one reactivated); revoking their last role deactivates it; neither ever fails the role change. Staff add a staff member, remove a member who holds no role, and send, resend or revoke an invitation; each is Careful (security.roles.assign) and audited. System says how many staff have a second factor. The organization's MFA policy is set in the WorkOS dashboard; WorkOS's API has no call for it. Needs SELECTA_WORKOS_API_KEY and SELECTA_STAFF_ORGANIZATION_ID. Off: the routes are gone, the Staff page gives the manual WorkOS dashboard steps, and giving or revoking a role touches only SelectaDJ.",
+      "requires": ["admin.console"],
+      "routes": [
+        "GET /api/admin/staff/workos",
+        "POST /api/admin/staff/workos/members",
+        "POST /api/admin/staff/workos/members/{membership_id}/remove",
+        "POST /api/admin/staff/workos/invitations",
+        "POST /api/admin/staff/workos/invitations/{invitation_id}/resend",
+        "POST /api/admin/staff/workos/invitations/{invitation_id}/revoke"
+      ],
+      "modes": ["cloud"],
+      "default": true,
+      "kind": "ops",
+      "owner": "platform"
+    },
+    "admin.todo_page": {
+      "label": "Staff console: the To-do page",
+      "about": "A To-do page in the console lists the repo's to-do items (docs/todo/items, one Markdown file each), read only: filtered by status (every item not done or dropped by default), area and who, with a search over the id, title and text, each item's fields and its words. Adding, closing and editing items stays in the repo (scripts/todo.py). The service image copies the items in, so the page shows the list as it was when the running build was made; the files are read at most once a minute. Needs platform.dashboard.read. Off: the page and its route are gone.",
+      "requires": ["admin.console"],
+      "routes": ["GET /api/admin/todo"],
+      "modes": ["cloud"],
+      "default": true,
+      "kind": "ops",
+      "owner": "platform"
     }
   }
 }

@@ -145,6 +145,12 @@ export const HELP: Record<AdminPage, PageHelp> = {
     tasks: [['Extend a pilot', 'Open it, Extend, with a reason.']],
     runbook: RUNBOOK,
   },
+  todo: {
+    purpose: 'The repo’s to-do list (docs/todo), read only, as it was when this build was made: what is left, who it is for and why.',
+    numbers: [['Priority', 'Now, high, normal or later. Items are listed by priority, then by the day they were filed.'], ['Who', 'Claude, the owner, or either.'], ['Not done yet', 'Open, doing and blocked items together; done and dropped ones are a status away.']],
+    tasks: [['Add or close an item', 'In the repo, with scripts/todo.py (add, done, set); the page shows it after the next deploy.'], ['Find one item', 'Search by its id, a word of its title or of its text.']],
+    runbook: `${CONSOLE_DOC}#7b4-pages`,
+  },
 };
 
 export const TOURS: Record<AdminPage, TourStep[]> = {
@@ -235,6 +241,11 @@ export const TOURS: Record<AdminPage, TourStep[]> = {
     { target: 'pilots', title: 'Pilots', text: 'Every free pilot with its use and end date.' },
     { target: 'pilot-actions', title: 'Change a pilot', text: 'Extend, change the allowance, convert or end, each with a reason.' },
     { target: 'pilot-new', title: 'New pilot', text: 'Create a pilot organisation with its venues.' },
+  ],
+  todo: [
+    { target: 'todo-filters', title: 'What is left', text: 'Every item not done or dropped, with the counts by status. Filter by status, area and who; the filters stay in the address.' },
+    { target: 'todo-filters', title: 'Search', text: 'By an item’s id, or a word of its title or its text.' },
+    { target: 'todo-list', title: 'Each item', text: 'Open one for its id, area, who, where it came from, its commit when done, and its words. Changes happen in the repo, not here.' },
   ],
 };
 

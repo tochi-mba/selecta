@@ -191,8 +191,9 @@ def test_any_doubt_about_a_price_shows_the_built_in_ones(live, stripe, break_it,
     # what anyone may read says where the prices came from, and which catalogue (v2 or v3,
     # billing.plans_v3) they belong to, and nothing about why
     assert set(found.public()) == {
-        "source", "currency", "prices_include_vat", "catalogue_version", "plans"
+        "source", "currency", "prices_include_vat", "catalogue_version", "plans", "extras"
     }
+    assert found.public()["extras"] == {}
 
 
 @pytest.mark.parametrize(
@@ -480,6 +481,7 @@ def test_anyone_may_read_the_prices_and_they_carry_no_account_data(client, strip
             {"id": "standard", "name": "Standard", "month": 799, "year": 5900},
             {"id": "premium", "name": "Premium", "month": 1299, "year": 10900},
         ],
+        "extras": {},
     }
     assert not re.search(r"w1|u1|owner@|price_|cus_|sub_", answer.text)
 

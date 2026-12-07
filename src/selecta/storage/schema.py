@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import sqlalchemy as sa
 
-from selecta.persistence import Epoch, Id, metadata
+from selecta.persistence import Epoch, Id, metadata, one_of
 
 UPLOAD_STATUSES = (
     "planned",
@@ -31,10 +31,6 @@ UPLOAD_STATUSES = (
     "expired",
 )
 DELETION_KINDS = ("song", "account", "export")
-
-
-def _one_of(column: str, values: tuple[str, ...]) -> str:
-    return f"{column} IN ({', '.join(repr(value) for value in values)})"
 
 
 upload_sessions = sa.Table(
@@ -67,7 +63,7 @@ upload_sessions = sa.Table(
     sa.Column("created_at", Epoch, nullable=False),
     sa.Column("updated_at", Epoch, nullable=False),
     sa.Column("expires_at", Epoch, nullable=False),
-    sa.CheckConstraint(_one_of("status", UPLOAD_STATUSES), name="status"),
+    sa.CheckConstraint(one_of("status", UPLOAD_STATUSES), name="status"),
     sa.CheckConstraint("declared_size > 0", name="declared_size"),
     sa.CheckConstraint("part_size > 0", name="part_size"),
     sa.Index(None, "status", "expires_at"),
@@ -117,7 +113,7 @@ deletions = sa.Table(
     sa.Column("physical_after", Epoch, nullable=False),
     sa.Column("physical_done_at", Epoch),
     sa.Column("backup_done_at", Epoch),
-    sa.CheckConstraint(_one_of("kind", DELETION_KINDS), name="kind"),
+    sa.CheckConstraint(one_of("kind", DELETION_KINDS), name="kind"),
     sa.UniqueConstraint("workspace_id", "kind", "ref"),
     sa.Index(None, "physical_done_at", "physical_after"),
 )
@@ -158,5 +154,5 @@ shared_derivations = sa.Table(
     sa.Column("source", sa.String(16), nullable=False),
     sa.Column("created_at", Epoch, nullable=False),
     sa.CheckConstraint("length(content_sha256) = 64", name="content_sha256"),
-    sa.CheckConstraint(_one_of("source", ("server", "verified")), name="source"),
+    sa.CheckConstraint(one_of("source", ("server", "verified")), name="source"),
 )

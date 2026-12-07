@@ -46,7 +46,7 @@ looks in the workspace's default environment, which finds nothing when the app i
 MODAL_FUNCTIONS: Mapping[str, tuple[str, str | None]] = {
     "cpu-light": ("cpu_light", None),
     "cpu-heavy": ("cpu_heavy", None),
-    "gpu": ("gpu_stems", "gpu_stems_fallback"),
+    "gpu": ("gpu_stems", None),  # Spleeter on CPU; no T4 function (T-20261201-de83)
     "export": ("export", None),
 }
 """Pool -> (its Modal function, the function for its fallback launch). The one place the

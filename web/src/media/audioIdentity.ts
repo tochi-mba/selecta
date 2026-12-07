@@ -268,9 +268,20 @@ async function prefix(source: Source, ranges: Range[], count: number): Promise<U
   return Uint8Array.from(out);
 }
 
+/** Packet 0 of FLAC in Ogg: its header-packet count, or null when it breaks the rules. */
+function oggFlacHeader(first: Uint8Array, length: number): number | null {
+  if (length < 51 || first.length < 17 || first[5] !== 1 || !is(first, 'fLaC', 9)) return null;
+  if ((first[13] & 0x7f) !== 0 || be(first, 14, 3) !== 34) return null;
+  return be(first, 7, 2) || null;
+}
+
 async function ogg(source: Source): Promise<Range[] | null> {
-  const ranges: Range[] = [];
+  let ranges: Range[] = [];
   const heads: [Range[], Range[]] = [[], []];
+  // FLAC in Ogg: its header-packet count, and where each metadata packet and the first audio
+  // packet start (only their first bytes are read)
+  let flac: number | null = null;
+  const starts = new Map<number, Range[]>();
   let at = 0;
   let serial: number | null = null;
   let ended = false;
@@ -298,16 +309,43 @@ async function ogg(source: Source): Promise<Range[] | null> {
     if (ended || Boolean(flags & 0x01) !== pending) return null;
     let cursor = body;
     for (const value of lacing) {
-      if (packet !== 1) add(ranges, cursor, cursor + value);
+      if (flac !== null ? packet > flac : packet !== 1) add(ranges, cursor, cursor + value);
       if (packet < 2) add(heads[packet], cursor, cursor + value);
+      if (flac !== null && packet >= 1 && packet <= flac + 1) {
+        if (!starts.has(packet)) starts.set(packet, []);
+        add(starts.get(packet)!, cursor, cursor + value);
+      }
       cursor += value;
       pending = value === 255;
-      if (!pending) packet += 1;
+      if (!pending) {
+        packet += 1;
+        if (packet === 1) {
+          const lead = await prefix(source, heads[0], 17);
+          if (lead.length >= 5 && lead[0] === 0x7f && is(lead, 'FLAC', 1)) {
+            const length = heads[0].reduce((sum, [start, end]) => sum + end - start, 0);
+            flac = oggFlacHeader(lead, length);
+            if (flac === null) return null;
+            // packet 0 holds STREAMINFO and the header count, never hashed
+            ranges = [];
+          }
+        }
+      }
     }
     if (flags & 0x04) ended = true;
     at = after;
   }
   if (serial === null || pending) return null;
+  if (flac !== null) {
+    // every metadata packet is a block of a known kind, and the audio starts on a frame
+    if (packet < flac + 2) return null;
+    for (let number = 1; number <= flac; number += 1) {
+      const kind = await prefix(source, starts.get(number) ?? [], 1);
+      if (kind.length < 1 || (kind[0] & 0x7f) === 0 || (kind[0] & 0x7f) === 127) return null;
+    }
+    const sync = await prefix(source, starts.get(flac + 1) ?? [], 2);
+    if (sync.length < 2 || sync[0] !== 0xff || (sync[1] !== 0xf8 && sync[1] !== 0xf9)) return null;
+    return ranges;
+  }
   const first = await prefix(source, heads[0], 8);
   const second = await prefix(source, heads[1], 8);
   if (first.length >= 7 && first[0] === 1 && is(first, 'vorbis', 1) && second[0] === 3 && is(second, 'vorbis', 1)) return ranges;

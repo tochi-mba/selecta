@@ -1,5 +1,6 @@
 import { encodeWav } from '../engine/wav';
 import { STRETCH_MAX_TEMPO_RATIO, STRETCH_MIN_TEMPO_RATIO } from '../dsp/stretchLimits';
+import { flagListed } from '../flags';
 import type { MediaResolver } from '../media';
 import type { ChordAudition } from './deviceMusicDiscoveries';
 
@@ -13,8 +14,11 @@ import type { ChordAudition } from './deviceMusicDiscoveries';
  * 3. the second song's matching bars, as recorded, with the same chords underneath in its own key
  *    (the computer moves the song to the first one's key instead; a browser keeps the recording
  *    as it is and moves the guide, which tests the same thing: do the chords sit inside it);
- * 4. both at once, when they already share a key and their stretches are within the browser
- *    stretch's 8 percent (dsp/stretch.ts), the second fitted to the first's length.
+ * 4. both at once, when their stretches are within the browser stretch's 8 percent
+ *    (dsp/stretch.ts), the second fitted to the first's length; in another key, the second is
+ *    then moved to the first one's key by the browser's pitch shifter (dsp/render/pitchShift.ts,
+ *    the render's own key move, every onset kept where it was), as the computer moves it
+ *    (`cloud.harmonic_both_keys`). Where the shifter can't load here, the step is left out.
  *
  * Each step is made once into a short WAV and played by the page's one audio element. */
 
@@ -39,9 +43,12 @@ export function chordSteps(plan: ChordAudition | null, titles: { a: string; b: s
   return steps;
 }
 
+/** Whether both at once is made for a match in two keys, the second moved to the first's key. */
+export const bothKeysOn = (): boolean => flagListed('cloud.harmonic_both_keys');
+
 /** How much the second stretch is sped up to fit the first, when both at once can be made. */
 export function bothTempo(plan: ChordAudition): number | null {
-  if (plan.semitones !== 0 || !(plan.seconds > 0)) return null;
+  if ((plan.semitones !== 0 && !bothKeysOn()) || !(plan.seconds > 0)) return null;
   const tempo = plan.b_seconds / plan.seconds;
   return tempo >= STRETCH_MIN_TEMPO_RATIO && tempo <= STRETCH_MAX_TEMPO_RATIO ? tempo : null;
 }
@@ -128,6 +135,7 @@ export async function makeChordAudition(
   resolve: MediaResolver,
   rate = AUDITION_RATE,
   stretch: (channels: Float32Array[], rate: number, tempo: number) => Promise<Float32Array[] | null> = stretchWithWsola,
+  shift: (channels: Float32Array[], semitones: number) => Promise<Float32Array[] | null> = shiftWithSignalsmith,
 ): Promise<string[]> {
   const [a, b] = await Promise.all([decoded(resolve, plan.a.song, rate), decoded(resolve, plan.b.song, rate)]);
   const length = Math.floor(plan.seconds * rate);
@@ -143,9 +151,18 @@ export async function makeChordAudition(
   const tempo = bothTempo(plan);
   if (tempo !== null) {
     const fitted = await stretch(second, rate, tempo);
-    if (fitted) urls.push(wavUrl(mix(length, [{ audio: first, level: 0.7 }, { audio: fitted, level: 0.7 }]), rate));
+    // in the first one's key, as `hearing._in_step` moves it: `semitones` is the second's move
+    const moved = fitted && plan.semitones !== 0 ? await shift(fitted, plan.semitones).catch(() => null) : fitted;
+    if (moved) urls.push(wavUrl(mix(length, [{ audio: first, level: 0.7 }, { audio: moved, level: 0.7 }]), rate));
   }
   return urls;
+}
+
+/** The render's key move (Signalsmith Stretch, loaded once), or null where it can't load here. */
+async function shiftWithSignalsmith(channels: Float32Array[], semitones: number): Promise<Float32Array[] | null> {
+  const { loadPitchShifter } = await import('../dsp/render/pitchShift');
+  const shifter = await loadPitchShifter();
+  return shifter ? shifter.shift(channels, semitones) : null;
 }
 
 async function stretchWithWsola(channels: Float32Array[], rate: number, tempo: number): Promise<Float32Array[] | null> {

@@ -9,10 +9,11 @@
  * as often as it would against them in local mode.
  */
 
+import { seededRandom } from '../../random';
 import { stemArrange } from './arrange';
 import { stemIntertwine } from './intertwine';
 import { vocalRide } from './ride';
-import { STEM_MOVE_NAMES, type StemMoveName, type StemPair, type StemRecipe, type StemSeamPlan, type StemsSetting } from './types';
+import { isRefusal, STEM_MOVE_NAMES, type StemMoveName, type StemPair, type StemRecipe, type StemSeamPlan, type StemsSetting } from './types';
 import type { Span } from './voice';
 
 export const RIDE_WEIGHT = { balanced: 3.0, seamless: 3.0, wordplay: 1.5, punchy: 1.5 } as const;
@@ -78,18 +79,6 @@ export interface StemChoice {
   refusals: Array<{ move: StemMoveName; reason: string }>;
 }
 
-/** mulberry32: a small seeded generator, uniform in [0, 1). */
-export function seededRandom(seed: number): () => number {
-  let state = seed >>> 0;
-  return () => {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let mixed = state;
-    mixed = Math.imul(mixed ^ (mixed >>> 15), mixed | 1);
-    mixed ^= mixed + Math.imul(mixed ^ (mixed >>> 7), mixed | 61);
-    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
 /** Local weights for each stem move under this steering, before the mix's history. */
 export function stemWeight(move: StemMoveName, stems: StemsSetting, vibe: Vibe = 'balanced'): number {
   if (stems === 'never') return 0;
@@ -148,7 +137,7 @@ export function chooseStemMove(request: StemChoiceRequest): StemChoice {
       continue;
     }
     const recipe = RECIPES[move](request, request.sensed);
-    if ('refused' in recipe) {
+    if (isRefusal(recipe)) {
       refusals.push({ move, reason: recipe.refused });
       continue;
     }

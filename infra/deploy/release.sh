@@ -33,7 +33,7 @@ for service in ${RENDER_SERVICE_IDS}; do
 done
 
 echo "3. Modal workers from the same commit"
-uv tool run --from 'modal==0.73.133' modal deploy infra/modal/selecta_workers.py --env "${SELECTA_ENVIRONMENT}"
+uv tool run --from 'modal==1.6.4' modal deploy infra/modal/selecta_workers.py --env "${SELECTA_ENVIRONMENT}"
 
 echo "4. Cloudflare (OpenTofu)"
 export TF_VAR_cloudflare_api_token="${CLOUDFLARE_API_TOKEN}"

@@ -3,6 +3,7 @@ import type { NowState, SetPlayer } from '../player';
 import { audioOwner } from './focus';
 import { flagOn } from '../flags';
 import { peekArtUrl } from '../media/artStore';
+import { ANSWER_TTL_MS, onCatalogCoverChange, peekCatalogCover } from '../media/catalogArt';
 import { coverForSong, type LadderCover } from '../media/coverLadder';
 import { heardClock, seekSecond } from '../engine/playMap';
 
@@ -12,8 +13,35 @@ import { heardClock, seekSecond } from '../engine/playMap';
  * catalogue. Only ever a local `blob:` URL or our own origin's, never a third party's. The metadata
  * is set at once without it; when the cover is found, the metadata is set again, only if the same
  * song is still the one described. */
-let artFor: { songId: number; cover: LadderCover | null } | null = null;
+let artFor: { songId: number; cover: LadderCover | null; at?: number } | null = null;
 let artLooking: number | null = null;
+/** What the lock screen describes now, so a catalogue cover hidden mid-song can be taken off it. */
+let described: { session: MediaSession; songId: number; init: MediaMetadataInit } | null = null;
+let unwatch: (() => void) | null = null;
+
+/** T-20261125-cb9d: when the catalogue's answer for the playing song changes (a cover staff hid,
+ * an image that no longer loads, a cover chosen), a catalogue cover, or no cover, is replaced at
+ * once rather than at the next song. A picture from the file itself always wins and stays. */
+function watchCatalog(): void {
+  if (unwatch) return;
+  unwatch = onCatalogCoverChange((songId) => {
+    if (!described || described.songId !== songId || artFor?.songId !== songId) return;
+    const was = artFor.cover;
+    if (was && !was.catalog) return;
+    const now = peekCatalogCover(songId);
+    if (now === undefined || (now?.url ?? null) === (was?.src ?? null)) return;
+    artFor = { songId, cover: now ? { src: now.url, hue: now.hue, catalog: true } : null, at: Date.now() };
+    const { session, init } = described;
+    if (typeof MediaMetadata === 'undefined') return;
+    const current = session.metadata;
+    if (!current || current.title !== init.title || current.artist !== init.artist) return;
+    try {
+      session.metadata = new MediaMetadata({ ...init, ...(artFor.cover ? { artwork: imagesOf(artFor.cover) } : {}) });
+    } catch {
+      // artwork is optional and never stops playback
+    }
+  });
+}
 
 function imagesOf(cover: LadderCover): MediaImage[] {
   // a picture kept on this device is made at 512 pixels; any other is the size its source chose
@@ -22,21 +50,27 @@ function imagesOf(cover: LadderCover): MediaImage[] {
 
 function artworkFor(session: MediaSession, songId: number, init: MediaMetadataInit): MediaImage[] | undefined {
   if (!flagOn('library.art_embedded') && !flagOn('library.art_lookup')) return undefined;
+  described = { session, songId, init };
+  if (flagOn('library.art_lookup')) watchCatalog();
+  let shown: MediaImage[] | undefined;
   if (artFor?.songId === songId) {
     const { cover } = artFor;
-    if (!cover) return undefined;
+    // a catalogue answer is read again once it is old, as the covers on the page are, so a long
+    // song (or one left paused) never keeps a cover staff hid since; it shows until the answer
+    const old = (!cover || cover.catalog) && Date.now() - (artFor.at ?? 0) >= ANSWER_TTL_MS;
     // a device URL the page's small cache has since revoked is looked up again, never handed out stale
-    if (!cover.sha || peekArtUrl(cover.sha, 'large') === cover.src) return imagesOf(cover);
-    artFor = null;
+    if (cover && cover.sha && peekArtUrl(cover.sha, 'large') !== cover.src) artFor = null;
+    else if (!old) return cover ? imagesOf(cover) : undefined;
+    else shown = cover ? imagesOf(cover) : undefined;
   }
   if (artLooking !== songId) {
     artLooking = songId;
     void coverForSong(songId)
-      .catch(() => null)
+      .catch(() => null) // no cover: the lock screen shows the song without art
       .then((cover) => {
         if (artLooking !== songId) return;
         artLooking = null;
-        artFor = { songId, cover };
+        artFor = { songId, cover, at: Date.now() };
         const described = session.metadata;
         if (!cover || !described || typeof MediaMetadata === 'undefined') return;
         if (described.title !== init.title || described.artist !== init.artist) return;
@@ -47,7 +81,7 @@ function artworkFor(session: MediaSession, songId: number, init: MediaMetadataIn
         }
       });
   }
-  return undefined;
+  return shown;
 }
 
 type Transport = Pick<SetPlayer, 'state' | 'togglePause' | 'next' | 'previous' | 'seek'>;

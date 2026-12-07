@@ -71,7 +71,7 @@ def _arrays(seed: int) -> dict[str, np.ndarray]:
 
 def _library(settings: Settings) -> None:
     """Today's library, made with the flag off: three analysed songs, lyrics and corrections."""
-    flags.use("")
+    flags.use("-core.engine_store")
     settings.features_dir.mkdir(parents=True, exist_ok=True)
     music = settings.home / "music"
     music.mkdir()
@@ -185,7 +185,7 @@ def _same(a: SongInfo, b: SongInfo) -> None:
 def test_flag_off_loading_a_song_leaves_the_library_as_it_was(home):
     _library(home)
     before = _schema(home.db_path)
-    flags.use("")
+    flags.use("-core.engine_store")
     song = _loaded(home)[1]
     assert song.lines and song.camelot == "8A"
     assert "peaks" in load_features(home, 1, ("peaks",))
@@ -257,8 +257,9 @@ def test_the_migration_meets_an_existing_column_and_runs_once(home):
     assert {row["workspace_id"] for table in FACTS for row in after[table]} == {"local"}
     assert _hashes(home.db_path) == {1: "kept", 2: None, 3: None}
     # every column the library migrations add is new and empty (lib0005 adds provenance,
-    # lib0012 the set-aside mark)
-    added = ("workspace_id", "content_hash", "audio_id", "implementation", "source")
+    # lib0012 the set-aside mark, lib0013 the earlier audio id)
+    added = ("workspace_id", "content_hash", "audio_id", "audio_id_was", "implementation", "source")
+    assert {row["audio_id_was"] for row in after["songs"]} == {None}
     assert {row.get("source") for row in after["analysis"]} == {None}
     assert {row.get("implementation") for row in after["analysis"]} == {None}
     now = _rows(home.db_path, added)

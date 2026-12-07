@@ -70,10 +70,7 @@ class IsrcBody(BaseModel):
 def _flag_on(flag: str) -> bool:
     from selecta import flags
 
-    try:
-        return flags.on(flag)
-    except KeyError:
-        return False
+    return flags.on_if_known(flag)
 
 
 def _role(found: Any) -> str:

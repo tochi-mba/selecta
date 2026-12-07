@@ -1,4 +1,4 @@
-import { KeyboardEvent, PointerEvent, ReactElement, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { ReactElement, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ApiError, MixData, SongDetail, SongGrid } from '../api';
 import { useApi } from '../requestContext';
 import { useFlags } from '../flags';
@@ -7,9 +7,8 @@ import { cleanMoveName, clock } from '../lib';
 import { VolumeControl } from '../shell/Shell';
 import { playLabel, SEAM_LABEL, songArtist, songTitle, transportClock } from '../audio/transportWords';
 import { orderOf } from '../state/readiness';
-import { Action, announce, Problem, Skeleton, Status, Tooltip } from '../ui/controls';
+import { Action, Problem, Skeleton, Status, Tooltip } from '../ui/controls';
 import { useShownTheme } from '../state/prefs';
-import { useRevealed } from '../ui/Skeleton';
 import { TermHint } from '../ui/Glossary';
 import { Icon } from '../ui/Icon';
 import { useReducedMotion } from '../ui/useReducedMotion';
@@ -91,7 +90,7 @@ function TrackTitle({ title, songId, stage }: { title: string; songId?: number; 
     observer?.observe(container);
     if (!observer) window.addEventListener('resize', fit);
     let live = true;
-    document.fonts?.ready.then(() => { if (live) fit(); }).catch(() => {});
+    document.fonts?.ready.then(() => { if (live) fit(); }).catch(() => { /* fonts that never load leave the first fit in place */ });
     return () => { live = false; observer?.disconnect(); window.removeEventListener('resize', fit); };
   }, [title, stage]);
   return <h1 ref={heading} className="display track-title" dir="auto">
@@ -571,8 +570,8 @@ export function Now(props: ViewProps) {
           ...(grid ? { bar_times: grid.bar_times, beat_times: grid.beat_times, beats_per_bar: grid.beats_per_bar } : {}),
         });
       };
-      void waveformOf(item.song_id).then((found) => { peaks = found; show(); }).catch(() => undefined);
-      void cloudGridOf?.(item.song_id).then((found) => { grid = found; show(); }).catch(() => undefined);
+      void waveformOf(item.song_id).then((found) => { peaks = found; show(); }).catch(() => undefined); // no peaks: the song shows without a waveform
+      void cloudGridOf?.(item.song_id).then((found) => { grid = found; show(); }).catch(() => undefined); // no grid: the waveform shows without beat marks
       return () => { live = false; };
     }
     let live = true;

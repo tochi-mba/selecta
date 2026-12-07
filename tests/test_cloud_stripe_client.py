@@ -188,7 +188,7 @@ def test_get_subscription_expands_the_latest_invoice_and_maps_404_to_none() -> N
     assert client.get_subscription("sub_1")["status"] == "active"
     assert client.get_subscription("sub_gone") is None
     assert seen[0].method == "GET" and seen[0].url.path == "/v1/subscriptions/sub_1"
-    assert seen[0].url.params.get_list("expand[]") == ["latest_invoice"]
+    assert seen[0].url.params.get_list("expand[]") == ["latest_invoice", "schedule"]
     assert seen[0].headers["Authorization"] == f"Bearer {API_KEY}"
 
 
@@ -219,7 +219,7 @@ def test_list_subscriptions_reads_every_page_in_any_status() -> None:
     assert [sub["id"] for sub in found] == ["sub_1", "sub_2", "sub_3"]
     assert all(url.params["status"] == "all" and url.params["customer"] == "cus_1"
                for url in seen)
-    assert seen[0].params.get_list("expand[]") == ["data.latest_invoice"]
+    assert seen[0].params.get_list("expand[]") == ["data.latest_invoice", "data.schedule"]
     assert len(seen) == 3
 
 

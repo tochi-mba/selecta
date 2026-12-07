@@ -7,11 +7,6 @@ import { joinUrl, type PrintSheet } from './roomsClient';
 
 const escape = (text: string) => text.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] as string);
 
-/** The links each card's QR code holds, zone by zone. */
-export function cardLinks(sheet: PrintSheet, origin: string): { zone: string; url: string }[] {
-  return sheet.zones.map((zone) => ({ zone: zone.zone_name, url: joinUrl(zone.join_url, origin) }));
-}
-
 /** The whole printable page as HTML: cards first, then one poster per zone. */
 export function printSheetHtml(sheet: PrintSheet, origin: string): string {
   const venue = escape(sheet.venue_name);

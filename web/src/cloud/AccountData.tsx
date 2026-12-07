@@ -9,7 +9,7 @@ import { showToast } from '../ui/toasts';
 import { Notice, SettingsCard, SettingsRow } from './AccountLayout';
 import { apiOrigin, bytes, CloudError, messageOf, statusWords } from './api';
 import { useNeedsConnection } from './connection';
-import { SUPPORT_EMAIL } from '../support';
+import { supportEmail } from '../support';
 
 // Download my data (docs/saas/11-ui-ux.md §11.1, ADR-0412): one ZIP with the original files,
 // settings.json and mixes.json. It is a download, so it keeps working while the account is over
@@ -59,7 +59,7 @@ export async function downloadExport(token: string, workspaceId: string, fetchIm
     throw new CloudError('Your export couldn’t be reached just now. Check your connection and try again.', 0);
   }
   if (!response.ok) {
-    const payload = await response.json().catch(() => null);
+    const payload = await response.json().catch(() => null); // a body that is not JSON reads as empty; the status words below are used
     // a bare code is never shown (9c3fd508): the two the export can answer get plain words, any other refusal its status words
     const code = (payload as { detail?: { code?: unknown } } | null)?.detail?.code;
     const fallback = typeof code === 'string' && Object.hasOwn(EXPORT_REFUSALS, code) ? EXPORT_REFUSALS[code] : statusWords(response.status);
@@ -195,7 +195,7 @@ export function AccountDanger({ busy, onSignOutEverywhere, onDelete }: {
         >
           <div id={deleteBody} className="confirm-dialog-body">
             <p>You are signed out on every device straight away, and your account, mixes and settings are hidden.</p>
-            <p>After 30 days they are erased for good. Until then, SelectaDJ support at <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a> can bring your account back.</p>
+            <p>After 30 days they are erased for good. Until then, SelectaDJ support at <a href={`mailto:${supportEmail()}`}>{supportEmail()}</a> can bring your account back.</p>
             <p>A paid plan is cancelled straight away, with no refund for the rest of the period, and does not come back if the account is restored.</p>
             <p className="hint">Want a copy first? Keep your account, then use Download my data.</p>
           </div>

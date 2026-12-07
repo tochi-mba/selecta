@@ -395,6 +395,8 @@ class VotesMixin:
             requests_t.c.room_id == rid, votes_t.c.created_at > since)).scalar_one()
         return recap_rules.build(
             name=zone.name if zone else "Tonight",
+            # T-20261125-6260: a daytime stretch is "The party in numbers", in the venue's zone
+            timezone=self._venue_timezone(conn, room),
             started_at=first or since, ended_at=now,
             guests=count(guests_t, guests_t.c.last_seen > since, guests_t.c.id != room_guest),
             songs_played=count(plays, plays.c.started_at > since),
@@ -526,6 +528,7 @@ class VotesMixin:
                     logo_url=room["logo_url"], welcome=room["welcome"], accent=room["accent"],
                     branding_on=self.flag_on("business.rooms.branding")),
             }
+            view.update(self._screen_care(conn, room, song))
             if state.state == "closed" and pulse["shows"].get("recap") is not False \
                     and self.flag_on("business.rooms.recap") \
                     and self.social_of(conn, room)["screen_recap"]:
@@ -534,6 +537,30 @@ class VotesMixin:
                     view["state"] = "ended"
                     view["recap_lines"] = recap_rules.lines(built)
             return view
+
+    def _venue_timezone(self, conn: Connection, room) -> str | None:
+        venue = self.directory.venue(conn, room["venue_id"])
+        return getattr(venue, "time_zone", None) if venue is not None else None
+
+    def _screen_care(self, conn: Connection, room, song) -> dict[str, Any]:
+        """T-20261125-1b96: the patron screen's safe margin and idle dim (`rooms.screen_care`),
+        and the playing song's catalogue cover once the venue has turned covers on."""
+        from selecta.rooms import screen_care
+
+        added: dict[str, Any] = {}
+        if self.flag_on(screen_care.CARE):
+            added["screen"] = screen_care.care_json()
+        if song is None or not self.flag_on(screen_care.COVERS):
+            return added
+        if not self.social_of(conn, room)["screen_covers"]:
+            return added
+        playing = self.playback.state(conn, room["zone_id"]).now_playing or {}
+        song_id, owner = playing.get("song_id"), playing.get("workspace_id")
+        if song_id and owner:
+            url = screen_care.cover_urls(conn, owner, [song_id]).get(int(song_id))
+            if url:
+                added["cover_url"] = url
+        return added
 
     def unpair_self(self, display_token: str) -> bool:
         with transaction(self.engine) as conn:

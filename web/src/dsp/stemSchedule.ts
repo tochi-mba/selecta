@@ -130,11 +130,6 @@ export function stemSchedule(plan: StemSeamPlan, buffers?: StemBuffers): SeamSch
   };
 }
 
-/** The earliest A-timeline second any part of a stem schedule sounds. */
-export function stemsFirstAt(plan: StemSeamPlan): number {
-  return Math.min(plan.startSeconds, ...plan.layers.map((layer) => layer.from), ...plan.native.a.map(([at]) => at));
-}
-
 /** B's stems from its first layer to its last, as one straight stretch onto A's bars. */
 function bSpan(plan: StemSeamPlan): { outFrom: number; outTo: number; ratio: number } {
   const layers = plan.layers.filter((layer) => layer.side === 'b');

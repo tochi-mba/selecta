@@ -540,7 +540,8 @@ export function summarize(events: LucyEvent[], view?: LucyView): string[] {
     if (event.type === 'proposal.revision' && event.payload?.current) said.push(`New proposal: revision ${num(event.payload?.number)}`);
     if (event.type === 'permission.requested') said.push('Lucy is asking before it does something');
     if (event.type === 'action.proposed') {
-      const title = text((event.payload?.action ?? event.payload)?.title);
+      const holder = (event.payload?.action ?? event.payload) as { title?: unknown } | null | undefined;
+      const title = text(holder?.title);
       said.push(title ? `Lucy asks: ${title}` : 'Lucy is asking you to choose');
     }
     if (event.type === 'message.completed' && event.payload?.status === 'complete') {

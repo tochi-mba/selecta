@@ -31,11 +31,10 @@ from selecta.admin.schema import worker_controls
 from selecta.authz import audit, delayed
 from selecta.authz.check import Actor, authorize, ensure_not_own_workspace
 from selecta.authz.scopes import ResourceRef
-from selecta.billing import plans, stripe_sync
+from selecta.billing import offers, stripe_sync
 from selecta.identity import accounts
 from selecta.identity.schema import workspaces
 from selecta.persistence import db_now
-from selecta.usage import quota
 from selecta.work import heads, holds, lifecycle, retrying
 from selecta.work.errors import UnknownJob
 from selecta.work.model import ACTIVE, Job
@@ -252,9 +251,8 @@ def _apply_override(conn: Connection, workspace_id: str, plan_id: str, reason: s
         conn, workspace_id=workspace_id, plan_id=plan_id, reason=reason, actor=actor_id,
         expires_at=expires_at,
     )
-    entitlement = stripe_sync.effective_entitlement(conn, workspace_id)
-    quota.set_limit(conn, workspace_id, plans.plan_for(entitlement.plan_id,
-                                                       entitlement.plan_version))
+    # through billing.offers, so a v3 storage add-on and an account's own limit still count
+    offers.apply_storage_limit(conn, workspace_id)
     return override_id
 
 
@@ -360,9 +358,7 @@ def revoke_override(conn: Connection, actor: Actor, override_id: str, *, reason:
     ensure_not_own_workspace(conn, actor, "billing.overrides.create", [workspace_id])
     safety.guard(conn, actor, "override.revoke", intent)
     changed = stripe_sync.revoke_override(conn, override_id, actor.user_id)
-    entitlement = stripe_sync.effective_entitlement(conn, workspace_id)
-    quota.set_limit(conn, workspace_id, plans.plan_for(entitlement.plan_id,
-                                                       entitlement.plan_version))
+    offers.apply_storage_limit(conn, workspace_id)
     _audit(conn, actor, "admin.override.revoke", resource, reason, override_id=override_id,
            changed=changed)
     return {"override_id": override_id, "revoked": changed}

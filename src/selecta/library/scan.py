@@ -21,6 +21,7 @@ import mutagen
 
 from selecta import db, longpaths
 from selecta.engine_store import library_rows, library_writes
+from selecta.library import moved
 from selecta.planner_core.names import ARTIST_SPLIT
 
 AUDIO_EXTENSIONS = {".mp3", ".flac", ".m4a", ".aac", ".ogg", ".opus", ".wav", ".aiff", ".aif"}
@@ -75,6 +76,8 @@ class ScanReport:
     set_aside: dict[str, int] = field(default_factory=lambda: defaultdict(int))
     unreadable: list[str] = field(default_factory=list)
     held_back: int = 0
+    # songs whose file moved, kept as the same song by their audio id (library.moved_files)
+    moved: int = 0
     # the files read this time (new or changed), so their covers can be read once the scan is done
     # (library/art.py, ADR-0478) without slowing the scan itself
     fresh: list[str] = field(default_factory=list)
@@ -492,11 +495,20 @@ def _scan(
         report.fresh.append(key)
 
     _tell(progress, report.found, report.found)
+    missing = _missing(report, known, seen, files, careful)
+    moves = _moves(conn, songs, known, missing, should_stop)
     if store is not None:
         return _finish_through_store(
-            store, report, root, songs, subtitled, known, seen, files, careful, unreadable
+            store, report, root, songs, subtitled, missing, moves, unreadable
         )
     classify(songs, subtitled, root)
+    moved_from: set[str] = set()
+    for song in songs:
+        move = moves.get(song["path"])
+        if move is not None:
+            moved.carry(song, move)
+            if moved.repoint(conn, song["path"], move):
+                moved_from.add(move.old)
     # a re-tagged or replaced file keeps the person's choice too (T-20261126-05d1)
     chosen = _music_choices(conn, [song["path"] for song in songs if "id" not in song])
 
@@ -516,15 +528,10 @@ def _scan(
         else:
             report.set_aside[song["set_aside_reason"] or "set aside"] += 1
 
-    root_text = str(root)
-    missing = [gone for gone in set(known) - seen if _inside(gone, root_text)]
-    # a whole folder vanishing is an unplugged drive, not someone deleting their music, and losing
-    # every analysis to that would be far worse than keeping a few songs that are really gone
-    within = sum(_inside(path, root_text) for path in known)
-    if missing and (not files or (careful and len(missing) > within * MOST_THAT_CAN_GO)):
-        report.held_back = len(missing)
-        missing = []
+    report.moved = len(moved_from)
     for gone in missing:
+        if gone in moved_from:
+            continue
         _forget_song(conn, gone)
         report.removed += 1
 
@@ -532,6 +539,39 @@ def _scan(
     db.set_preference(conn, "unreadable_files", unreadable)
     conn.commit()
     return report
+
+
+def _missing(
+    report: ScanReport, known: dict, seen: set[str], files: list, careful: bool
+) -> list[str]:
+    """The songs of this folder whose files weren't listed, which the scan forgets at its end."""
+    root_text = str(report.root)
+    missing = [gone for gone in set(known) - seen if _inside(gone, root_text)]
+    # a whole folder vanishing is an unplugged drive, not someone deleting their music, and losing
+    # every analysis to that would be far worse than keeping a few songs that are really gone
+    within = sum(_inside(path, root_text) for path in known)
+    if missing and (not files or (careful and len(missing) > within * MOST_THAT_CAN_GO)):
+        report.held_back = len(missing)
+        return []
+    return missing
+
+
+def _moves(
+    conn: sqlite3.Connection,
+    songs: list[dict],
+    known: dict,
+    missing: list[str],
+    should_stop: Callable[[], bool],
+) -> dict[str, moved.Move]:
+    """New files that are songs the scan was about to forget, moved (`library.moved_files`).
+    Their reading comes before any writing, so a stop still leaves the library as it was."""
+
+    def check() -> None:
+        if should_stop():
+            raise ScanStopped
+
+    fresh = [song for song in songs if not song.get(UNCHANGED) and song["path"] not in known]
+    return moved.find_moves(conn, fresh, missing, check)
 
 
 def set_aside_summary(conn: sqlite3.Connection) -> list[sqlite3.Row]:
@@ -552,6 +592,7 @@ def _music_choices(conn: sqlite3.Connection, paths: list[str]) -> dict[str, int]
     for start in range(0, len(paths), 500):
         part = paths[start : start + 500]
         marks = ",".join("?" for _ in part)
+        # S608: only `?` placeholders go into the text; the paths are bound
         rows = conn.execute(
             f"SELECT path, music_override FROM songs WHERE path IN ({marks}) "  # noqa: S608
             "AND music_override IS NOT NULL",
@@ -567,10 +608,8 @@ def _finish_through_store(
     root: Path,
     songs: list[dict],
     subtitled: set[str],
-    known: dict,
-    seen: set[str],
-    files: list,
-    careful: bool,
+    missing: list[str],
+    moves: dict[str, moved.Move],
     unreadable: dict,
 ) -> ScanReport:
     """The scan's writing through the engine store (core.engine_store): the same rows as the old
@@ -619,20 +658,22 @@ def _finish_through_store(
             settle(record, stored[record["path"]].get("music_override"))
         else:
             writing.append(record)
+    shifted = [record for record in writing if record["path"] in moves]
+    for record in shifted:
+        moved.carry(record, moves[record["path"]])
+    # moves first, each in the write that saves its file's record, so a row never has two paths
+    moved_from = library_writes.save_moved(store, shifted, moves, settle)
+    writing = [record for record in writing if record["path"] not in moves]
     library_writes.save_scanned(store, writing, unchanged, settle)
     for record in records:
         if record["is_music"]:
             report.music += 1
         else:
             report.set_aside[record["set_aside_reason"] or "set aside"] += 1
-    root_text = str(root)
-    missing = [gone for gone in set(known) - seen if _inside(gone, root_text)]
-    within = sum(_inside(path, root_text) for path in known)
-    if missing and (not files or (careful and len(missing) > within * MOST_THAT_CAN_GO)):
-        report.held_back = len(missing)
-        missing = []
+    missing = [gone for gone in missing if gone not in moved_from]
     library_writes.forget_songs(store, missing)
     report.removed = len(missing)
+    report.moved = len(moved_from)
     report.duplicates = library_writes.mark_duplicates(store, _duplicate_pairs)
     library_writes.set_preference(store, "unreadable_files", unreadable)
     return report

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import sqlite3
 import time
 import zipfile
@@ -26,6 +27,8 @@ from selecta.analysis.refresh import FLAG as REFRESH_FLAG
 from selecta.cache_care import replace_when_free
 from selecta.config import ANALYSIS_VERSION, SAMPLE_RATE, Settings
 
+log = logging.getLogger(__name__)
+
 
 @dataclass
 class Analysers:
@@ -37,8 +40,8 @@ class Analysers:
         tracker = BeatTracker(beat_model or settings.beat_model)
         try:
             detector = KeyDetector(settings.models_dir)
-        except Exception as error:  # noqa: BLE001
-            print(f"S-KEY unavailable, falling back to chroma: {error}")
+        except Exception as error:  # noqa: BLE001 - any model fault falls back to chroma keys
+            log.warning("S-KEY unavailable, falling back to chroma: %s", error)
             detector = None
         return cls(beats=tracker, key=detector)
 
@@ -185,7 +188,7 @@ def analyse_song(
         if standing and earlier is None:
             return None
         result = analyse_audio(stereo, analysers, earlier)
-    except Exception as error:  # noqa: BLE001
+    except Exception as error:  # noqa: BLE001 - one song's failure is recorded on it, not raised
         if standing:
             return None
         db.save_analysis(
@@ -353,7 +356,7 @@ def _publish_features(
         library.artifacts_for(settings).publish(key, path)
     except OSError as error:
         # the file above is complete and is what a read falls back to, so the song is still fine
-        print(f"Features for song {song_id} were not stored by content: {error}")
+        log.warning("Features for song %s were not stored by content: %s", song_id, error)
 
 
 def load_features(

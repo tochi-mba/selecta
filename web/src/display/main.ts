@@ -15,6 +15,8 @@ import { holdWakeLock, type WakeLockHold } from '../devices/wakeLock';
 import type { Pulse } from '../guest/social/social';
 import * as social from './social';
 import { paintAmbient, songHue } from './ambient';
+import { careFor, safeCoverUrl, type ScreenCare } from './care';
+import { beatTiming, keepBeat, stopBeat } from '../rooms/beat';
 import './display.css';
 
 type Item = { request_id: string; song: Song | null; votes: number; nickname: string | null };
@@ -31,6 +33,10 @@ type View = {
   /** A venue zone's screen: the venue's logo, its welcome line, and its accent colour with the
    * ink that reads on it (sent only when the server found the pair readable). */
   branding?: { welcome?: string | null; logo_url?: string | null; accent?: string | null; accent_ink?: string | null };
+  /** `rooms.display_covers`: the playing song's catalogue cover, from our own origin. */
+  cover_url?: string | null;
+  /** `rooms.screen_care`: a safe margin for overscan, and a dim after this long without music. */
+  screen?: ScreenCare | null;
 };
 /** The second screen says what guests are told while the room has no device playing. */
 const MUSIC_WORDS: Record<string, { title: string; more: string }> = {
@@ -51,6 +57,15 @@ let endedAt = 0;
 let wakeLock: WakeLockHold | null = null;
 let idleTimer = 0;
 let idleBound = false;
+let lastMusicAt = Date.now();
+
+function applyCare(screen: ScreenCare | null | undefined, playing: boolean): void {
+  const now = Date.now();
+  if (playing) lastMusicAt = now;
+  const { care, rest } = careFor(screen, playing, now, lastMusicAt);
+  document.body.classList.toggle('d-care', care);
+  document.body.classList.toggle('d-rest', rest);
+}
 
 function keepAwake(on: boolean): void {
   if (on) wakeLock ??= holdWakeLock();
@@ -237,6 +252,11 @@ function drawRoom(view: View): void {
   const fresh = freshAsks(view.code, view.upcoming);
   // ADR-0477: the whole screen takes the playing song's colour
   paintAmbient(now, view.music_paused);
+  const cover = safeCoverUrl(view.cover_url);
+  // rooms.feed_tempo: the bars pulse at the playing song's measured tempo, on the server's clock
+  const beat = playing && view.pulse ? beatTiming(view.pulse.beat, view.pulse.now) : null;
+  keepBeat(beat);
+  applyCare(view.screen, playing);
   const accentCss = safeAccentStyle(view.branding);
   const logoUrl = safeLogoUrl(view.branding?.logo_url);
   patch(document.getElementById('d-info') as HTMLElement,
@@ -245,9 +265,10 @@ function drawRoom(view: View): void {
       h('h1', { className: accentCss ? 'd-accented' : undefined, style: accentCss || undefined }, view.room_name ?? 'Room'),
       view.branding?.welcome ? h('p', { className: 'd-muted' }, view.branding.welcome) : null),
     h('div', { className: 'd-playing', 'data-key': 'playing', 'data-on': playing },
-      h('h2', { 'data-key': 'now-title' }, h('span', { className: 'd-eq', 'aria-hidden': 'true' }, h('i'), h('i'), h('i')), waitingOn ? (view.music === 'reconnecting' ? 'Paused' : 'Waiting') : now && view.music_paused ? 'Paused' : 'Now playing'),
+      h('h2', { 'data-key': 'now-title' }, h('span', { className: 'd-eq', 'aria-hidden': 'true', 'data-beat': beat ? '' : undefined }, h('i'), h('i'), h('i')), waitingOn ? (view.music === 'reconnecting' ? 'Paused' : 'Waiting') : now && view.music_paused ? 'Paused' : 'Now playing'),
       h('div', { className: 'd-now-row', 'data-key': `now-row-${now?.song_id ?? view.music ?? 'none'}` },
-        now ? h('span', { className: 'd-art', 'aria-hidden': 'true', style: `--art-hue:${songHue(now.song_id)}` }) : null,
+        now && cover ? h('img', { className: 'd-cover', src: cover, alt: '', 'data-key': `cover-${cover}` }) : null,
+        now && !cover ? h('span', { className: 'd-art', 'aria-hidden': 'true', style: `--art-hue:${songHue(now.song_id)}` }) : null,
         h('p', { className: now ? 'd-now' : 'd-now d-muted', id: 'd-now', 'data-key': `now-${now?.song_id ?? view.music ?? 'none'}` }, now ? now.title : waitingOn ? waitingOn.title : 'Nothing playing yet', h('span', { className: 'd-by' }, now ? now.artist : waitingOn ? waitingOn.more : 'Scan the code and pick the first song.'))),
       // ADR-0488: the room's hearts for this song; absent when reactions are off for the screen
       now ? social.line(view.pulse) : null),
@@ -270,7 +291,7 @@ async function tick(): Promise<void> {
     failures = 0;
     reconnecting(false);
     // the colour belongs to a room's playing song; pairing, ended and recap screens have none
-    if (view.state !== 'paired') { paintAmbient(null, false); keepAwake(false); setIdleHud(false); }
+    if (view.state !== 'paired') { paintAmbient(null, false); keepAwake(false); setIdleHud(false); applyCare(null, false); stopBeat(); }
     if (view.state === 'unpaired') { shownCode = ''; await pair(); }
     else if (view.state === 'paired') { endedAt = 0; keepAwake(true); drawRoom(view); }
     else if (view.state === 'expired' || (view.state === 'waiting' && !pairingCode)) await pair();

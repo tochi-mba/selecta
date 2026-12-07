@@ -58,11 +58,6 @@ export function browserName(facts: BrowserFacts): string {
   return system ? `${browser} on ${system}` : browser;
 }
 
-/** iPhones and iOS home-screen apps: good remotes, poor speakers. */
-export function isPoorSpeaker(kind: DeviceKind, caps: Capabilities): boolean {
-  return !caps.can_play_audio || caps.ios_home_screen || (caps.ios && kind === 'phone');
-}
-
 export const IOS_WARNING = 'On iPhone, keep SelectaDJ open with the screen on while it plays.';
 
 /** The plain warning to show before or while this device is the speaker, if any. */

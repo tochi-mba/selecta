@@ -100,7 +100,10 @@ type Ready = SeamAnswer & { clip: ClipLink; levels: Levels; files: { a: FileLink
  * second of the mix it plays at (`at`), counted from the songs' own lengths as if each played
  * whole, as a hosted mix counts it, so it is known before any seam is made. */
 export type CloudPair = { a: number; b: number; move: string | null; shape?: string | null; at?: number };
-export const pairKey = (pair: CloudPair): string => `${pair.a}>${pair.b}|${pair.move ?? ''}${pair.shape ? `|${pair.shape}` : ''}`;
+/** One job per hand-off. With planner.mix_variety the second of the mix is part of the seam asked
+ * for, so it is part of the job too: the same pair twice in a mix is two hand-offs, and a song
+ * whose length comes in later moves every hand-off after it (T-20261204-5237). */
+export const pairKey = (pair: CloudPair, variety = mixVarietyOn()): string => `${pair.a}>${pair.b}|${pair.move ?? ''}${pair.shape ? `|${pair.shape}` : ''}${variety && pair.at !== undefined ? `@${roundHalfEven(pair.at)}` : ''}`;
 
 /** The clip's bytes with the answer they belong to and the hash of the file they are (its
  * compressed copy's, with cloud.data_saver), or why there is none. */
@@ -171,8 +174,9 @@ export type LeaveRule = { end: () => Promise<number | null>; asked?: (variety: M
 
 /** Ask for one pair until its clip is ready, refused or failed, or POLL_FOR_MS has passed.
  * `told` hears every answer, for the lossless files and levels it carries; `leave` is the seam
- * before's end, for C1. */
-export async function askPair(pair: CloudPair, lane: Lane, deps: AskDeps, signal: AbortSignal, told?: (answer: SeamAnswer) => void, variety?: MixVariety, leave?: LeaveRule): Promise<Asked> {
+ * before's end, for C1. With `answerOnly` it stops once a ready answer is in (after C1) and
+ * fetches no clip: its bytes are empty. */
+export async function askPair(pair: CloudPair, lane: Lane, deps: AskDeps, signal: AbortSignal, told?: (answer: SeamAnswer) => void, variety?: MixVariety, leave?: LeaveRule, answerOnly = false): Promise<Asked> {
   const now = deps.now ?? Date.now;
   const sleep = deps.sleep ?? nap;
   const began = now();
@@ -194,6 +198,7 @@ export async function askPair(pair: CloudPair, lane: Lane, deps: AskDeps, signal
           continue;
         }
       }
+      if (isReady(answer) && answerOnly) return { ready: answer, bytes: new ArrayBuffer(0), sha256: '' };
       if (isReady(answer)) {
         const file = (deps.lite?.() ? answer.clip.lite : null) ?? answer.clip;
         const bytes = await (deps.fetchBytes ?? plainFetch)(file.url);
@@ -352,6 +357,10 @@ export class CloudSeams {
   /** Each hand-off's answer once in, by the position it leaves, with the seam it answers: the mix
    * so far (planner.mix_variety) and the seam before's end (C1) are read from these. */
   private readonly answersIn = new Map<number, { key: string; seam: SettledSeam }>();
+  /** planner.mix_variety: the hand-offs before the next two asked for their answers alone (by
+   * position and key), and what stops those asks when the mix changes or the player goes. */
+  private readonly earlier = new Map<string, Promise<void>>();
+  private earlierControl = new AbortController();
   /** Bounded LRU of recently decoded transition clips (by clip sha256) so skip-back/replay is 0ms. */
   private readonly decodedCache = new Map<string, Decoded>();
   private disposed = false;
@@ -424,6 +433,9 @@ export class CloudSeams {
     this.followed = false;
     this.remixing = true;
     this.answersIn.clear();
+    this.earlierControl.abort();
+    this.earlierControl = new AbortController();
+    this.earlier.clear();
     this.firstFollow = new Promise<void>((done) => { this.wake = done; });
   }
 
@@ -458,26 +470,55 @@ export class CloudSeams {
   }
 
   /** Wait for the answer of the hand-off leaving `at` while this player still asks for it. */
-  private async inTurn(at: number, self: Job): Promise<void> {
+  private async inTurn(at: number, self: Job | null): Promise<void> {
     const pair = this.seams[at];
     const job = pair ? this.jobs.get(pairKey(pair)) : undefined;
     if (job && job !== self && !this.answerAt(at)) await job.settled;
   }
 
   /** What a hand-off is asked with. With planner.mix_variety it waits its turn (every earlier
-   * hand-off still asked for answers first) and names the mix so far from the answers in
-   * (`mixSoFar`), as the export and a hosted mix do, so all three ask for one seam; an earlier
-   * hand-off this player never asked for (the mix started after it) counts nothing. Without it,
-   * an automatic hand-off names the earlier moves chosen or planned, as before. */
-  private async contextFor(index: number, self: Job): Promise<MixVariety | undefined> {
+   * hand-off answers first) and names the mix so far from the answers in (`mixSoFar`), as the
+   * export and a hosted mix do, so all three ask for one seam. An earlier hand-off this player
+   * has no answer for (the mix started after it, or it played before its answer came) is asked
+   * for its answer alone (`settleEarlier`), so it counts as the export counts it
+   * (T-20261204-5237). Without it, an automatic hand-off names the earlier moves chosen or
+   * planned, as before. */
+  private async contextFor(index: number, self: Job | null): Promise<MixVariety | undefined> {
     if (!mixVarietyOn()) return earlierMoves(index, this.seams, (at) => this.chosenMoves.get(at));
-    for (let at = 0; at < index; at += 1) await this.inTurn(at, self);
+    for (let at = 0; at < index; at += 1) {
+      await this.inTurn(at, self);
+      if (!this.answerAt(at)) await this.settleEarlier(at);
+    }
     return mixSoFar(index, this.seams, this.seams.map((_, at) => this.answerAt(at)));
+  }
+
+  /** planner.mix_variety: the answer of an earlier hand-off this player is not asking for, asked
+   * on the standard lane with its own mix so far, as the export asks it; no clip is fetched or
+   * decoded. Once per position and seam until the mix changes. */
+  private settleEarlier(at: number): Promise<void> {
+    const pair = this.seams[at];
+    if (!pair || this.disposed) return Promise.resolve();
+    const key = pairKey(pair);
+    const named = `${at}|${key}`;
+    const had = this.earlier.get(named);
+    if (had) return had;
+    const { signal } = this.earlierControl;
+    let latest: SeamAnswer | null = null;
+    const work = this.contextFor(at, null)
+      .then((variety) => askPair(pair, 'standard', this.asking, signal, (answer) => { latest = answer; }, variety, { end: () => this.endBefore(at, null) }, true))
+      .then(() => undefined, () => undefined)
+      .finally(() => {
+        const seam = settledOf(latest, pair);
+        const still = this.seams[at];
+        if (seam && !signal.aborted && still && pairKey(still) === key) this.answersIn.set(at, { key, seam });
+      });
+    this.earlier.set(named, work);
+    return work;
   }
 
   /** Where B takes over in the seam into song `index`, once its answer is in, for C1; null when
    * that seam is not the cloud's or made no clip. */
-  private async endBefore(index: number, self: Job): Promise<number | null> {
+  private async endBefore(index: number, self: Job | null): Promise<number | null> {
     await this.inTurn(index - 1, self);
     return this.answerAt(index - 1)?.end ?? null;
   }
@@ -523,7 +564,7 @@ export class CloudSeams {
         this.decodedCache.set(sha, cached);
         return { audio: cached, ready: asked.ready };
       }
-      const audio = await this.deps.decode(asked.bytes).catch(() => null);
+      const audio = await this.deps.decode(asked.bytes).catch(() => null); // a clip that will not decode is declined below with its reason
       if (audio) {
         this.decodedCache.set(sha, audio);
         if (this.decodedCache.size > 6) {
@@ -664,6 +705,7 @@ export class CloudSeams {
     if (this.disposed) return;
     this.disposed = true;
     for (const job of this.jobs.values()) job.control.abort();
+    this.earlierControl.abort();
     this.jobs.clear();
     this.wake();
   }
@@ -707,7 +749,7 @@ type Planner = (ask: AccountSeamAsk) => Promise<AccountSeamAnswer>;
  * gave no clip, its reason goes on the record (the day's allowance line shows in the seam info). */
 export function withCloudSeams(cloud: CloudSeams, other: Planner): Planner {
   return async (ask) => {
-    const mine = await cloud.planned(ask).catch(() => null);
+    const mine = await cloud.planned(ask).catch(() => null); // a cloud plan that fails hands the pair to the other planner
     if (mine && 'schedule' in mine) return mine;
     const theirs = await other(ask);
     if (!mine || !('declined' in mine)) return theirs;

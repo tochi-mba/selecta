@@ -15,6 +15,7 @@ feature only while its flag is on for the host and the host has it on in the roo
 
 from __future__ import annotations
 
+import functools
 import threading
 import time
 from collections.abc import Callable, Mapping
@@ -29,7 +30,7 @@ from selecta.flags import cloud_gate
 from selecta.flags.rules import RulesCache
 from selecta.identity.tokens import Claims
 from selecta.persistence import db_now, transaction
-from selecta.rooms import dedications, limits, reactions, recap, rounds
+from selecta.rooms import dedications, limits, reactions, recap, rounds, screen_care, tempo
 from selecta.rooms import pulse as pulses
 from selecta.rooms.api_common import check_origin, refusal, song_json
 from selecta.rooms.display import DisplayState, DisplayView
@@ -90,9 +91,12 @@ class Social:
             _dedication_extra,
             _reactions_extra,
             _vibe_extra,
+            tempo.extra(lambda workspace_id: self.features.of(workspace_id)),
         ]
         self.screen_parts: list[Callable[[DisplayView], Mapping[str, Any]]] = [
             lambda shown: _screen_recap(self, shown),
+            screen_care.screen_part(lambda workspace_id: self.features.of(workspace_id),
+                                    lambda: self.rooms().engine),
         ]
         self._lock = threading.Lock()
         self._standing: dict[str, tuple[float, str]] = {}
@@ -467,12 +471,7 @@ def install_host_routes(
     an open room are not gated again, as with the rest of the room panel: the room carries what
     it opened with, so a host who downgrades mid-party keeps the room they have."""
 
-    def workspace(request: Request, claims: Claims, gate: str | None = None) -> str:
-        found = principal_for(engine, claims, request.headers.get("x-workspace-id"))
-        if gate is not None:
-            with transaction(engine, found.workspace.id) as conn:
-                cloud_gate.require(conn, found, gate, rules)
-        return found.workspace.id
+    workspace = functools.partial(cloud_gate.gated_workspace, engine, principal_for, rules)
 
     def pulse(workspace_id: str, room_id: str) -> dict[str, Any]:
         social.changed(room_id)

@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import type { FlagId } from '../flags';
 import { navigate } from '../router';
+import { sceneTransitionsSupported, sceneTransitionsWanted } from '../shell/sceneTransition';
 import { ChangedFromLine } from '../devices/ChangedFromLine';
 import { ControllerNotices } from '../devices/ControllerNotices';
 import { OtherTabLine } from '../devices/OtherTabLine';
@@ -10,9 +11,11 @@ import type { Account } from './api';
 import { ConnectionBanner } from './ConnectionBanner';
 import { isHostedAccount } from './deviceMusicGate';
 import type { useLocalFirstPlayer } from './deviceMusicPlayer';
+import { FolderPermissionLine } from './FolderPermissionLine';
 import { ImportChip } from './ImportChip';
 import { CutoverNotice } from './migration/CutoverNotice';
 import { NoticeStack, type NoticeGroups } from './NoticeStack';
+import { StatusBannerLine, useStatusBanner } from './StatusBannerLine';
 import { UploadChip } from './UploadChip';
 
 type Playback = ReturnType<typeof useLocalFirstPlayer>['device'];
@@ -27,6 +30,13 @@ export function otherTabNote(playback: Playback, onPlayHere: () => void): ReactN
  * notices, import progress, the cutover note and page feedback. Kept out of CloudShell.tsx so the
  * shell stays under the file-length cap. With cloud.page_layout on they are one stack, most
  * pressing first, with one open at a time (NoticeStack.tsx). */
+/** See progress: the chip grows into the import card on More > This device where page transitions
+ * run (T-20261125-7a7a); anywhere else the page simply changes. */
+export function openImportCard(chip?: Element) {
+  if (chip?.isConnected && sceneTransitionsSupported() && sceneTransitionsWanted()) navigate('/workshop', { share: [[chip, 'import-card']] });
+  else navigate('/workshop');
+}
+
 export function CloudShellNotices({ account, workspaceId, on, playback, deviceName, asked, accountMix, where, playNoticeShown, onPlayHere, onListen, offlineShell, servedFrom, offlineReadOnly, notices, accountNotices, feedback, deviceMusic = true, tabsFolded = false, line = false, part }: {
   account: Account;
   /** cloud.status_line: the notices float over the page as one line (NoticeStack `line`) */
@@ -69,26 +79,32 @@ export function CloudShellNotices({ account, workspaceId, on, playback, deviceNa
   const connection = offlineShell && <ConnectionBanner plays={on('cloud.offline_playback')} cachedAt={servedFrom ? servedFrom.at : undefined} signedOutOffline={offlineReadOnly} />;
   const takeover = on('cloud.offline_playback') && playback.offlineNotice && playback.offlineNotice !== takeoverSeen && <p className="warn" role="alert">{playback.offlineNotice} <button onClick={() => setTakeoverSeen(playback.offlineNotice)}>Dismiss</button></p>;
   const controller = on('devices.remote_control') && playback.view?.speaker !== 'here' && <ControllerNotices notices={playback.view?.notices} speakerName={playback.view?.speaker_name ?? null} session={playback.view?.session ?? null} send={(name, args) => { void playback.command(name, args); }} />;
-  const importing = deviceMusic && on('cloud.progressive_import') && <ImportChip workspaceId={workspaceId} onView={() => navigate('/workshop')} />;
+  const importing = deviceMusic && on('cloud.progressive_import') && <ImportChip workspaceId={workspaceId} onView={openImportCard} />;
   // cloud.move_to_cloud: the upload queue's chip sits beside the import chip
   const uploading = deviceMusic && on('cloud.move_to_cloud') && <UploadChip workspaceId={workspaceId} />;
+  // cloud.music_folders: a watched folder the browser stopped letting SelectaDJ read is said on every page
+  const folders = deviceMusic && on('cloud.music_folders') && <FolderPermissionLine workspaceId={workspaceId} />;
   const layout = on('cloud.page_layout');
   const otherTab = tabsFolded ? null : otherTabNote(playback, onPlayHere);
   const cutover = deviceMusic && isHostedAccount(account) && <CutoverNotice accountId={account.user.id} storedBytes={account.entitlement.storage_used_bytes} />;
+  // cloud.status_banner: what staff say to every member (maintenance, an incident, news)
+  const statusBanner = useStatusBanner(on('cloud.status_banner') && part !== 'progress');
+  const staffLine = <StatusBannerLine banner={statusBanner} />;
+  const incident = statusBanner?.level === 'incident';
   const progress = <>{importing}{uploading}{accountNotices?.progress}</>;
   // cloud.status_line: ongoing work is drawn in the top bar (part 'progress'), the rest floats
   if (part === 'progress') return progress;
-  if (!layout && !line) return <>{changedFrom}{asked}{accountMix}{where.picker}{playNotice}{otherTab}{connection}{notices}{takeover}{controller}{importing}{uploading}{cutover}{feedback}</>;
+  if (!layout && !line) return <>{staffLine}{changedFrom}{asked}{accountMix}{where.picker}{playNotice}{otherTab}{connection}{notices}{takeover}{controller}{importing}{uploading}{folders}{cutover}{feedback}</>;
   // the picker answers a press of Play, so it is never folded away
   return (
     <>
       {where.picker}
       <NoticeStack
         line={line}
-        blocking={accountNotices?.blocking}
+        blocking={<>{incident && staffLine}{accountNotices?.blocking}</>}
         playback={<>{asked}{changedFrom}{accountMix}{playNotice}{(onListen || !layout) && otherTab}{connection}{accountNotices?.playback}{takeover}{controller}</>}
         progress={line ? null : progress}
-        info={<>{cutover}{accountNotices?.info}{feedback}</>}
+        info={<>{!incident && staffLine}{folders}{cutover}{accountNotices?.info}{feedback}</>}
       />
     </>
   );

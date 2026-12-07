@@ -74,10 +74,7 @@ def install(app: FastAPI, *, engine: Engine) -> None:
 
 
 def _on() -> bool:
-    try:
-        return flags.on(FLAG)
-    except KeyError:
-        return False
+    return flags.on_if_known(FLAG)
 
 
 __all__ = ["ALWAYS_ALLOWED", "MESSAGE", "guarded", "install", "needs_terms"]

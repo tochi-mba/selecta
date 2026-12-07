@@ -4,7 +4,7 @@ import { assertNoPath } from '../media/identity';
 import { MediaStore, resetLegacyDisposalForTests } from '../media/store';
 import { bytesFile, fakeHandle } from '../media/testFixtures';
 import { answerOtherDevices, playFromThisDeviceAgain } from './cloudOnly';
-import { bindUploadQueue, endUploadQueue, previewUpload, startUpload, uploadSnapshot } from './cloudUploadQueue';
+import { bindUploadQueue, endUploadQueue, startUpload, uploadSnapshot } from './cloudUploadQueue';
 import { fakeUploadServer } from './testUploadServer';
 import { uploadConsentFrom } from './uploadQueueWiring';
 
@@ -94,10 +94,6 @@ describe('what the upload queue sends', () => {
     expect(await startUpload({ songIds: [1, 2] })).toEqual({ ok: false, why: 'consent' });
     expect(server.calls).toEqual([]);
     expect(server.puts).toEqual([]);
-    // the consent sheet's dry run is the one request before: names, sizes and hashes, no audio
-    await previewUpload([1, 2]);
-    expect(server.routes()).toEqual(['POST /uploads/preview']);
-    server.calls.forEach(holdsTheContract);
     agreed = true;
     await startUpload({ songIds: [1, 2] });
     await vi.waitFor(() => expect(uploadSnapshot().phase).toBe('finished'));

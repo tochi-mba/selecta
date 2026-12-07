@@ -93,3 +93,55 @@ def test_the_v3_plans_on_the_landing_page_need_the_plans_this_build_sells():
     flags.use(f"{SELLING} -billing.plans_v3")
     said = signed_out.answers()
     assert not any(said[flag_id] for flag_id in SOLD)
+
+
+def _snapshot(**rules):
+    from selecta.flags.matching import Rule, RuleSnapshot
+
+    return RuleSnapshot(7, {flag_id.replace("__", "."): tuple(Rule.from_dict(r) for r in found)
+                            for flag_id, found in rules.items()})
+
+
+def test_a_kill_switch_or_a_schedule_for_everyone_reaches_visitors():
+    """T-20261129-b463: rules that name no one reach the landing page; the rest can't."""
+    flags.use(SELLING)
+    killed = signed_out.answers(_snapshot(cloud__try_blend=[{"kind": "kill_switch"}]), now=100.0)
+    assert killed["cloud.try_blend"] is False and killed["cloud.welcome_jobs"] is True
+    disabled = _snapshot(cloud__try_blend=[{"kind": "kill_switch", "enabled": False}])
+    assert signed_out.answers(disabled, now=100.0)["cloud.try_blend"] is True
+    window = _snapshot(cloud__welcome_lucy=[{"kind": "schedule", "params": {"from": 50,
+                                                                             "until": 150}}])
+    assert signed_out.answers(window, now=100.0)["cloud.welcome_lucy"] is True
+    assert signed_out.answers(window, now=200.0)["cloud.welcome_lucy"] is False
+    # a rule for accounts, plans or a share of accounts never decides for a visitor
+    named = _snapshot(cloud__try_blend=[
+        {"kind": "segment", "params": {"plans": ["free"], "on": False}},
+        {"kind": "percentage", "params": {"percent": 10, "salt": "x"}},
+        {"kind": "workspaces", "params": {"ids": ["w1"], "on": False}},
+        {"kind": "schedule", "params": {"until": 50, "plans": ["free"]}}])
+    assert signed_out.answers(named, now=100.0)["cloud.try_blend"] is True
+    # rules only switch off: a feature the build leaves off stays off
+    flags.use(f"{SELLING} -cloud.try_blend")
+    window = _snapshot(cloud__try_blend=[{"kind": "schedule", "params": {"from": 50}}])
+    assert signed_out.answers(window, now=100.0)["cloud.try_blend"] is False
+
+
+def test_status_says_a_kill_switch_without_reading_the_database(cloud_engine):
+    from cloud_admin_kit import make_world
+
+    from selecta.flags import rules as flag_rules
+    from selecta.flags.matching import Rule
+    from selecta.persistence import transaction
+
+    world = make_world(cloud_engine, staff=("owner",))
+    try:
+        assert world.http.get("/api/status").json()["flags"]["cloud.try_blend"] is True
+        with transaction(cloud_engine) as conn:
+            flag_rules.save(conn, "cloud.try_blend", [Rule.from_dict({"kind": "kill_switch"})],
+                            author="test", reason="landing test")
+        cache = world.http.app.state.flag_rules
+        cache.refresh_if_newer()
+        assert cache.held() is not None
+        assert world.http.get("/api/status").json()["flags"]["cloud.try_blend"] is False
+    finally:
+        world.http.__exit__(None, None, None)

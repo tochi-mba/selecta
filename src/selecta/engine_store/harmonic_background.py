@@ -54,10 +54,7 @@ STILL_TRIES = 3
 def on() -> bool:
     from selecta import flags
 
-    try:
-        return flags.on(FLAG)
-    except KeyError:
-        return False
+    return flags.on_if_known(FLAG)
 
 
 def mark_due(connection: Connection, workspace_id: str | None, now: float) -> None:
@@ -166,7 +163,7 @@ def run_once(
             log.exception("The harmonic sweep of one account failed")
             try:
                 _visited(engine, workspace_id)
-            except Exception:  # noqa: BLE001
+            except Exception:  # noqa: BLE001 - marking it visited is best effort; the sweep goes on
                 pass
             continue
         visited += 1

@@ -13,12 +13,13 @@ stale reader then turns a script down instead of playing it without its effect.
 from __future__ import annotations
 
 import json
-import math
 from typing import Any
 
 import numpy as np
 
 from selecta.config import ANALYSIS_VERSION
+from selecta.planner_core.json_floats import TAG as _TAG
+from selecta.planner_core.json_floats import number, read_number
 from selecta.render.script import (
     EFFECTS,
     FX_KEY,
@@ -37,7 +38,6 @@ from selecta.render.sources import SongFacts, SourceRef
 SCHEMA_VERSION = 1
 _CURVES = ("gain", "low", "mid", "high")
 _OPTIONAL_CURVES = ("highpass", "lowpass", "echo_send", "wash_send")
-_TAG = "$type"
 PART_KEYS = frozenset(
     {
         "source",
@@ -64,42 +64,29 @@ class ScriptJsonError(ValueError):
     """A script that can't be written as JSON, or JSON that isn't a script this code reads."""
 
 
-def _number(value: float) -> float | dict:
-    value = float(value)
-    if math.isfinite(value):
-        return value
-    return {_TAG: "float", "value": repr(value)}
-
-
-def _read_number(value: Any) -> float:
-    if isinstance(value, dict) and value.get(_TAG) == "float":
-        return float(value["value"])
-    return float(value)
-
-
 def _curve(curve: Curve) -> list[list]:
-    return [[_number(t), _number(v)] for t, v in zip(curve.times, curve.values, strict=True)]
+    return [[number(t), number(v)] for t, v in zip(curve.times, curve.values, strict=True)]
 
 
 def _read_curve(points: list) -> Curve:
-    return Curve([(_read_number(t), _read_number(v)) for t, v in points])
+    return Curve([(read_number(t), read_number(v)) for t, v in points])
 
 
 def _warp(warp: Warp) -> dict:
     return {
-        "output": [_number(t) for t in warp.output],
-        "source": [_number(t) for t in warp.source],
+        "output": [number(t) for t in warp.output],
+        "source": [number(t) for t in warp.source],
     }
 
 
 def _read_warp(data: dict) -> Warp:
-    output = np.array([_read_number(t) for t in data["output"]], dtype=np.float64)
-    source = np.array([_read_number(t) for t in data["source"]], dtype=np.float64)
+    output = np.array([read_number(t) for t in data["output"]], dtype=np.float64)
+    source = np.array([read_number(t) for t in data["source"]], dtype=np.float64)
     return Warp(output, source)
 
 
 def _optional(value: float | None) -> float | dict | None:
-    return None if value is None else _number(value)
+    return None if value is None else number(value)
 
 
 def _part(part: Part) -> dict:
@@ -108,8 +95,8 @@ def _part(part: Part) -> dict:
         raise ScriptJsonError(f"a part of song {part.song.id} plays a file with no stem name")
     data: dict[str, Any] = {
         "source": part.source.to_json(),
-        "window_origin": _number(part.window_origin),
-        "facts": {"gain_db": _number(part.song.gain_db)},
+        "window_origin": number(part.window_origin),
+        "facts": {"gain_db": number(part.song.gain_db)},
         "warp": _warp(part.warp),
     }
     for name in _CURVES:
@@ -120,19 +107,19 @@ def _part(part: Part) -> dict:
     data["echo"] = (
         None
         if part.echo is None
-        else {key: _number(value) for key, value in vars(part.echo).items()}
+        else {key: number(value) for key, value in vars(part.echo).items()}
     )
     data["wash"] = (
         None
         if part.wash is None
-        else {key: _number(value) for key, value in vars(part.wash).items()}
+        else {key: number(value) for key, value in vars(part.wash).items()}
     )
     data["render_from"] = _optional(part.render_from)
     data["render_until"] = _optional(part.render_until)
     data["follows_b"] = bool(part.follows_b)
     if part.key_move is not None:
         # only a key-moved part says so, so every other script's JSON is exactly as before
-        data["key_move"] = {key: _number(value) for key, value in vars(part.key_move).items()}
+        data["key_move"] = {key: number(value) for key, value in vars(part.key_move).items()}
     if part.low_duck is not None:
         # only a ducked part says so, likewise
         data["low_duck"] = _low_duck(part.low_duck)
@@ -141,7 +128,7 @@ def _part(part: Part) -> dict:
 
 def _low_duck(duck: LowDuck) -> dict:
     return {
-        key: [_number(hit) for hit in duck.hits] if key == "hits" else _number(getattr(duck, key))
+        key: [number(hit) for hit in duck.hits] if key == "hits" else number(getattr(duck, key))
         for key in _LOW_DUCK_KEYS
         if getattr(duck, key) is not None
     }
@@ -156,11 +143,11 @@ def _read_low_duck(data: Any) -> LowDuck:
     values: dict[str, Any] = {}
     for key, value in data.items():
         if key == "hits":
-            values[key] = tuple(_read_number(hit) for hit in value)
+            values[key] = tuple(read_number(hit) for hit in value)
         elif value is None:
             values[key] = None
         else:
-            values[key] = _read_number(value)
+            values[key] = read_number(value)
     try:
         return LowDuck(**values)
     except TypeError as problem:
@@ -172,20 +159,20 @@ def _read_part(data: dict, facts_version: int) -> Part:
     if unknown:
         raise ScriptJsonError(f"a part has fields this reader doesn't know: {unknown}")
     ref = SourceRef.from_json(data["source"])
-    facts = SongFacts(ref.song, _read_number(data["facts"]["gain_db"]), facts_version)
+    facts = SongFacts(ref.song, read_number(data["facts"]["gain_db"]), facts_version)
     moves: dict[str, Any] = {name: _read_curve(data[name]) for name in _CURVES}
     for name in _OPTIONAL_CURVES:
         moves[name] = None if data.get(name) is None else _read_curve(data[name])
     if data.get("echo") is not None:
-        moves["echo"] = Echo(**{k: _read_number(v) for k, v in data["echo"].items()})
+        moves["echo"] = Echo(**{k: read_number(v) for k, v in data["echo"].items()})
     if data.get("wash") is not None:
-        moves["wash"] = Wash(**{k: _read_number(v) for k, v in data["wash"].items()})
+        moves["wash"] = Wash(**{k: read_number(v) for k, v in data["wash"].items()})
     for name in ("render_from", "render_until"):
-        moves[name] = None if data.get(name) is None else _read_number(data[name])
-    moves["window_origin"] = _read_number(data["window_origin"])
+        moves[name] = None if data.get(name) is None else read_number(data[name])
+    moves["window_origin"] = read_number(data["window_origin"])
     moves["follows_b"] = bool(data.get("follows_b", False))
     if data.get("key_move") is not None:
-        moves["key_move"] = KeyMove(**{k: _read_number(v) for k, v in data["key_move"].items()})
+        moves["key_move"] = KeyMove(**{k: read_number(v) for k, v in data["key_move"].items()})
     if data.get("low_duck") is not None:
         moves["low_duck"] = _read_low_duck(data["low_duck"])
     return Part.from_source(ref, facts, _read_warp(data["warp"]), **moves)
@@ -215,7 +202,7 @@ def _meta(value: Any, where: str) -> Any:
     if isinstance(value, (int, np.integer)):
         return int(value)
     if isinstance(value, (float, np.floating)):
-        return _number(value)
+        return number(value)
     if isinstance(value, Curve):
         return {_TAG: "curve", "points": _curve(value)}
     if isinstance(value, (list, tuple)):
@@ -240,7 +227,7 @@ def _read_meta(value: Any) -> Any:
         if tag == "curve":
             return _read_curve(value["points"])
         if tag == "float":
-            return _read_number(value)
+            return read_number(value)
         if tag is not None:
             raise ScriptJsonError(f"unknown meta type {tag!r}")
         return {key: _read_meta(item) for key, item in value.items()}
@@ -253,10 +240,10 @@ def to_dict(script: TransitionScript) -> dict:
         "schema": SCHEMA_VERSION,
         "facts_version": ANALYSIS_VERSION,
         "style": script.style,
-        "duration": _number(script.duration),
-        "overlap": [_number(script.overlap[0]), _number(script.overlap[1])],
+        "duration": number(script.duration),
+        "overlap": [number(script.overlap[0]), number(script.overlap[1])],
         "expects_beats_aligned": bool(script.expects_beats_aligned),
-        "quiet_allowed": _number(script.quiet_allowed),
+        "quiet_allowed": number(script.quiet_allowed),
         "a": _part(script.a),
         "b": _part(script.b),
         "extras": [_part(extra) for extra in script.extras],
@@ -272,12 +259,12 @@ def from_dict(data: dict) -> TransitionScript:
     _check_effects(meta)
     return TransitionScript(
         style=str(data["style"]),
-        duration=_read_number(data["duration"]),
+        duration=read_number(data["duration"]),
         a=_read_part(data["a"], version),
         b=_read_part(data["b"], version),
-        overlap=(_read_number(data["overlap"][0]), _read_number(data["overlap"][1])),
+        overlap=(read_number(data["overlap"][0]), read_number(data["overlap"][1])),
         expects_beats_aligned=bool(data.get("expects_beats_aligned", False)),
-        quiet_allowed=_read_number(data.get("quiet_allowed", 0.0)),
+        quiet_allowed=read_number(data.get("quiet_allowed", 0.0)),
         extras=[_read_part(extra, version) for extra in data.get("extras") or []],
         meta=meta,
     )

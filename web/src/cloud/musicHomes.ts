@@ -8,12 +8,6 @@ import { isHostedAccount } from './deviceMusicGate';
  * means uploading. */
 export type MusicHomes = { device: boolean; cloud: boolean };
 
-/** Whether this account's own decisions name cloud.one_shell on. Read from the account, never the
- * shell's flag read, which HostedShell narrows while it is open; an old server never names it. */
-export function oneShellFor(account: Pick<Account, 'features'> | null): boolean {
-  return account?.features?.['cloud.one_shell'] === true;
-}
-
 /** The homes for an account in the one shell: device music only where it is decided on, and the
  * cloud library whenever there is no device music (the account's only place to keep songs). */
 export function musicHomesFor(account: Pick<Account, 'experience'>, deviceMusic: boolean): MusicHomes {

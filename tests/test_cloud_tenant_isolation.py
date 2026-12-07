@@ -46,7 +46,11 @@ PUBLIC = {
     ("GET", "/api/status"),
     # the status banner every signed-in customer sees; it holds nothing private
     ("GET", "/api/status-banner"),
+    ("GET", "/api/support-contact"),
     ("GET", "/api/ready"),
+    # a browser's report of what the site's CSP would block (cloud.csp_reports): a browser sends
+    # it with no sign-in, and the route reads no workspace, user or song row, only counts reports
+    ("POST", "/api/csp-report"),
     ("POST", "/api/webhooks/stripe"),
     ("POST", "/api/webhooks/workos"),
     ("POST", "/api/business/billing/stripe-webhook"),
@@ -429,6 +433,9 @@ SCOPED: dict[tuple[str, str], dict | None] = {
     ("DELETE", "/api/uploads/{session_id}"): None,
     # storage.upload_check_worker: the caller's own uploads only, read in its own workspace
     ("POST", "/api/uploads/checks"): {"ids": ["tenant-check"]},
+    # storage.clear_uploads_together: the caller's own unfinished uploads only; another's id is
+    # skipped as a missing one (`test_cloud_upload_clear.py`)
+    ("POST", "/api/uploads/clear"): {"ids": ["tenant-check"]},
     ("GET", "/api/assets"): None,
     ("GET", "/api/assets/{asset_id}"): None,
     ("DELETE", "/api/assets/{asset_id}"): None,

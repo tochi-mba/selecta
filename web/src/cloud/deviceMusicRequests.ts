@@ -330,7 +330,7 @@ export function requestsFamily({ cloud, workspaceId, songs, send, rooms: hasRoom
     }
     const { saved, room } = await rows();
     if (Object.values(saved.account).includes(asked.id)) {
-      await finish(asked.id, 'played').catch(() => undefined);
+      await finish(asked.id, 'played').catch(() => undefined); // the song is on the speaker either way; only the played mark is lost
     } else if (saved.local.some((own) => own.id === asked.id)) {
       saved.local = saved.local.filter((own) => own.id !== asked.id);
       save(workspaceId, saved);
@@ -447,7 +447,7 @@ export function requestsFamily({ cloud, workspaceId, songs, send, rooms: hasRoom
       // this the room went on telling the guest it had played, and the host could not add it.
       // A room that can't be told now keeps the request as played; the mix is still right.
       if (last.room) {
-        await cloud(`/room-requests/${encodeURIComponent(last.room)}/waiting`, { method: 'POST' }).catch(() => undefined);
+        await cloud(`/room-requests/${encodeURIComponent(last.room)}/waiting`, { method: 'POST' }).catch(() => undefined); // kept as played, as the comment above says
         roomChanged();
       }
       return mix;

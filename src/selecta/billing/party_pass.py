@@ -26,7 +26,7 @@ from sqlalchemy.engine import Connection
 
 from selecta.billing import offers
 from selecta.billing.schema import insert_ignore, party_passes, stripe_customers
-from selecta.billing.stripe_sync import stripe_id
+from selecta.billing.stripe_sync import payment_session_refs
 from selecta.persistence import new_id
 
 log = logging.getLogger(__name__)
@@ -63,15 +63,7 @@ class PassState:
 def session_refs(session: Mapping[str, Any]) -> dict[str, Any]:
     """What crediting needs from a Checkout session, for `webhooks.event_refs`. Empty unless the
     session is a pass purchase: payment mode, with our own `kind` in its metadata."""
-    metadata = session.get("metadata") or {}
-    if session.get("mode") != "payment" or metadata.get("kind") != KIND:
-        return {}
-    return {
-        "kind": KIND,
-        "payment": stripe_id(session.get("payment_intent")),
-        "price": metadata.get("price_id"),
-        "paid": session.get("payment_status") == "paid",
-    }
+    return payment_session_refs(session, KIND)
 
 
 def credit(conn: Connection, *, workspace_id: str, payment_id: str, now: float) -> bool:

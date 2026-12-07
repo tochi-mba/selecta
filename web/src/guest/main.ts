@@ -22,6 +22,8 @@
 import { ApiError, call, h, patch, replace, Song, songLine, store } from '../rooms/dom';
 import { art, bars, chip, empty, icon, IconName, outlineRow, songText, Tone } from './parts';
 import * as social from './social/social';
+import { beatTiming, keepBeat } from '../rooms/beat';
+import { QUICK_MS, quickPoll } from './quickPoll';
 import { placeLine, placeOf, rollPlace, sentMark, type Place } from './sent';
 import './guest.css';
 
@@ -229,9 +231,13 @@ async function join(button: HTMLButtonElement): Promise<void> {
   }
 }
 
+// T-20261124-ea27: when each of this guest's requests was first seen accepted
+const acceptedSince = new Map<string, number>();
+
 function schedule(): void {
   window.clearTimeout(timer);
-  const wait = Math.min(MAX_WAIT_MS, POLL_MS * 2 ** failures);
+  const quick = !failures && quickPoll(view?.my_requests, Date.now(), acceptedSince);
+  const wait = quick ? QUICK_MS : Math.min(MAX_WAIT_MS, POLL_MS * 2 ** failures);
   timer = window.setTimeout(() => { if (document.visibilityState === 'visible') void refresh(); else schedule(); }, wait);
 }
 
@@ -412,11 +418,14 @@ function draw(): void {
 function nowPlaying(v: View): HTMLElement {
   const song = v.now_playing;
   const playing = Boolean(song) && !v.music_paused;
+  // rooms.feed_tempo: the bars jump on each beat of the playing song's measured tempo
+  const beat = playing ? beatTiming(social.currentPulse()?.beat, social.serverNow()) : null;
+  keepBeat(beat);
   return h('section', { className: 'g-section g-hero', 'aria-label': 'Now playing', 'data-key': 'Now playing', 'data-on': playing },
     h('div', { className: 'g-hero-now' },
       art(song, 'lg'),
       h('div', { className: 'g-hero-text' },
-        h('h2', {}, bars(playing), song && v.music_paused ? 'Paused' : 'Now playing'),
+        h('h2', {}, bars(playing, Boolean(beat)), song && v.music_paused ? 'Paused' : 'Now playing'),
         h('p', { className: song ? 'g-now' : 'g-now g-muted' }, song ? song.title : 'Nothing playing yet'),
         h('p', { className: 'g-now-by' }, song ? song.artist : 'Ask for a song and the host adds it to the mix.'))),
     social.hero(v),

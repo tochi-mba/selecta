@@ -4,7 +4,7 @@ import { useMediaQuery } from '../ui/useMediaQuery';
 import { useVisiblePoll } from '../ui/useVisiblePoll';
 import { Meter } from '../ui/Meter';
 import { RollingCount, useFeelOn } from '../views/feelPieces';
-import { AdminError, Reading } from './adminApi';
+import { AdminError, bytes } from './adminApi';
 import { Workers } from './JobsPage';
 import { adminPath, go } from './route';
 import { useConsole } from './safety';
@@ -15,7 +15,10 @@ import { Autoscaler, BudgetForm, ExpireQueued, Fail, failed, Pool, PoolActions, 
 // seconds while the tab is open (`useVisiblePoll`); when a read fails the last good numbers stay,
 // marked with their time. Each section can fail on its own and says so; the rest stays current.
 
-type Gateway = { configured: boolean; setting: string; workers_last_seen: number | null; state: string; detail: string; checked_at?: number };
+type RefusedBuild = { pool?: string; worker_build?: string; gateway_build?: string; at: number };
+type Gateway = { configured: boolean; setting: string; workers_last_seen: number | null; state: string; detail: string; checked_at?: number; refused_builds?: RefusedBuild[] };
+type Collector = { ran: boolean; at?: number; dry_run?: boolean; deleted?: number; deleted_bytes?: number; playback_expired?: number; playback_bytes?: number; failed?: number; kept_unknown?: number };
+type AlertMail = { configured: boolean | null; setting: string };
 type Storage = { state: 'ok' | 'local' | 'problem' | 'not_configured'; problems: string[]; how?: string };
 type Flag = { id: string; about: string; on: boolean; note: string | null };
 type Waiting = { workspace_id: string; jobs: number; waiting_since: number | null; user_id: string | null; email: string | null };
@@ -28,7 +31,7 @@ type Cost = {
 type StuckAlert = { id: string; created_at: number; summary: string; pool: string | null; acknowledged_at: number | null };
 type Status = {
   now: number; pools: Pool[] | Fail; stuck_alerts?: StuckAlert[] | Fail; customers: Customers | Fail; cost: Cost | Fail;
-  pieces: { gateway: Gateway | Fail; autoscaler: Autoscaler | Fail; storage: Storage | Fail; flags: Flag[] | Fail };
+  pieces: { gateway: Gateway | Fail; autoscaler: Autoscaler | Fail; storage: Storage | Fail; flags: Flag[] | Fail; collector?: Collector | Fail; alert_mail?: AlertMail | Fail };
 };
 
 const usd = (value: number | null | undefined) => value === null || value === undefined ? 'no rate' : `$${value.toFixed(value < 10 ? 2 : 0)}`;
@@ -233,7 +236,33 @@ function gatewayPiece(g: Gateway): Piece {
     schema_mismatch: [<Badge tone="bad">Different schema</Badge>, <>The gateway and the API run different deploys, so claims and completions can fail. {last}</>, 'Deploy the same commit to the API and the gateway.'],
   };
   const [badge, means, todo] = byState[g.state] ?? byState.unreachable;
-  return { name: 'Worker gateway', badge, means, todo, extra: g.configured && <small className="admin-soft">{g.detail}{g.checked_at && <> Checked <Time at={g.checked_at} />.</>}</small> };
+  const refused = g.refused_builds ?? [];
+  return { name: 'Worker gateway', badge, means, todo, extra: <>
+    {g.configured && <small className="admin-soft">{g.detail}{g.checked_at && <> Checked <Time at={g.checked_at} />.</>}</small>}
+    {refused.length > 0 && <div className="admin-warning" role="status">
+      <p>In the last hour the gateway turned away {refused.length === 1 ? 'a worker' : `${refused.length} workers`} on another engine build. Each exits and its pool starts it again on the deployed image. <span className="admin-soft">What to do: </span>if this repeats, deploy the workers (<code>modal deploy</code>) from the same commit as the gateway.</p>
+      <ul>{refused.map((r, i) => <li key={`${r.at}-${i}`}>{poolName(r.pool ?? 'unknown')}: worker build <code>{r.worker_build ?? 'unknown'}</code>, gateway build <code>{r.gateway_build ?? 'unknown'}</code>, <Time at={r.at} /></li>)}</ul>
+    </div>}
+  </> };
+}
+
+/** The derived-files collector (`storage.derived_gc`): its last run, from the maintenance service. */
+export function collectorPiece(c: Collector): Piece {
+  const name = 'Derived-files collector';
+  if (!c.ran) return { name, badge: <Badge>Not run yet</Badge>, means: 'The maintenance service has not reported a run, so no leftover analysis or playback files have been cleared.', todo: <>Check <code>selecta maintain</code> is running; the collector runs every hour.</> };
+  const counts = `${c.deleted ?? 0} leftover files (${bytes(c.deleted_bytes ?? 0)}) and ${c.playback_expired ?? 0} idle playback files (${bytes(c.playback_bytes ?? 0)})`;
+  const failedNote = (c.failed ?? 0) > 0 ? ` ${c.failed} could not be removed and are tried again next run.` : '';
+  const unknown = (c.kept_unknown ?? 0) > 0 ? ` ${c.kept_unknown} files in folders it does not know were kept.` : '';
+  if (c.dry_run) return { name, badge: <Badge tone="warn">Counting only</Badge>, means: <>Last run <Time at={c.at ?? null} />: it would have removed {counts}.{failedNote}{unknown} Nothing was removed, because <code>cloud.derived_gc</code> is off.</>, todo: 'Nothing, unless storage grows: then switch cloud.derived_gc on in Flags.' };
+  return { name, badge: <Badge tone={(c.failed ?? 0) > 0 ? 'warn' : 'ok'}>Ran</Badge>, means: <>Last run <Time at={c.at ?? null} />: removed {counts}.{failedNote}{unknown}</>, todo: (c.failed ?? 0) > 0 ? 'If the same files keep failing, read the maintenance service’s logs for the collector.' : 'Nothing.' };
+}
+
+/** Whether operator alerts reach a person by email (`notify.operator_alerts`). */
+export function alertMailPiece(m: AlertMail): Piece {
+  const name = 'Alert mail';
+  if (m.configured === null) return { name, badge: <Badge>Not reported</Badge>, means: 'The maintenance service has not said whether alert mail is set up, so a stuck queue may reach nobody.', todo: <>Check <code>selecta maintain</code> is running, then set <code>{m.setting}</code> on it.</> };
+  if (m.configured) return { name, badge: <Badge tone="ok">Set up</Badge>, means: 'Operator alerts (a stuck queue, a worker build turned away) are emailed as well as shown here.', todo: 'Nothing.' };
+  return { name, badge: <Badge tone="warn">Not set up</Badge>, means: 'Operator alerts only show in this console; nobody is emailed when a queue gets stuck.', todo: <>Set <code>{m.setting}</code> on the maintenance service to the address that should hear about alerts.</> };
 }
 
 function autoscalerPiece(a: Autoscaler): Piece {
@@ -273,6 +302,8 @@ function Pieces({ pieces, narrow }: { pieces: Status['pieces']; narrow: boolean 
     failed(pieces.gateway) ? { name: 'Worker gateway', error: pieces.gateway.error } : gatewayPiece(pieces.gateway),
     failed(pieces.autoscaler) ? { name: 'Autoscaler', error: pieces.autoscaler.error } : autoscalerPiece(pieces.autoscaler),
     failed(pieces.storage) ? { name: 'Object storage', error: pieces.storage.error } : storagePiece(pieces.storage),
+    ...(pieces.collector ? [failed(pieces.collector) ? { name: 'Derived-files collector', error: pieces.collector.error } : collectorPiece(pieces.collector)] : []),
+    ...(pieces.alert_mail ? [failed(pieces.alert_mail) ? { name: 'Alert mail', error: pieces.alert_mail.error } : alertMailPiece(pieces.alert_mail)] : []),
   ];
   return (
     <Section title="Around the workers" tour="workers-pieces" help="What workers need to process anything. Each line says what its state means and what to do about it.">

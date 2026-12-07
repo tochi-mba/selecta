@@ -30,7 +30,7 @@ from sqlalchemy.engine import Connection
 
 from selecta.ai.usage_schema import insert_ignore, lucy_usage_packs, lucy_usage_state
 from selecta.billing.schema import stripe_customers
-from selecta.billing.stripe_sync import stripe_id
+from selecta.billing.stripe_sync import payment_session_refs
 from selecta.persistence import new_id
 
 log = logging.getLogger(__name__)
@@ -82,6 +82,7 @@ def parse_catalogue(data: Any) -> dict[str, Pack]:
 
 def catalogue(environ: Mapping[str, str] | None = None) -> dict[str, Pack]:
     """The packs on sale. Empty when the variable is unset, empty or does not parse."""
+    # offers.offer_prices reads its own setting the same way, with its own parser and warning
     raw = (os.environ if environ is None else environ).get(PRICES_ENV, "").strip()
     if not raw:
         return {}
@@ -138,15 +139,7 @@ def cap_reached(conn: Connection, workspace_id: str, now: float) -> bool:
 def session_refs(session: Mapping[str, Any]) -> dict[str, Any]:
     """What crediting needs from a Checkout session, for `webhooks.event_refs`. Empty unless
     the session is a pack purchase: payment mode, with our own `kind` in its metadata."""
-    metadata = session.get("metadata") or {}
-    if session.get("mode") != "payment" or metadata.get("kind") != KIND:
-        return {}
-    return {
-        "kind": KIND,
-        "payment": stripe_id(session.get("payment_intent")),
-        "price": metadata.get("price_id"),
-        "paid": session.get("payment_status") == "paid",
-    }
+    return payment_session_refs(session, KIND)
 
 
 def credit(

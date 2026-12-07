@@ -110,7 +110,7 @@ export function useAccountMix({ recipes, request, refreshMix, setMixData, audibl
   // cloud.live_merge: the account's mix read again and merged into the music here, said briefly
   const mergeHere = useCallback(async (value: AccountTurn) => {
     const before = (held.current?.() ?? '').split(',').filter(Boolean).map(Number);
-    const mix = await request<MixData>('/mix').catch(() => null);
+    const mix = await request<MixData>('/mix').catch(() => null); // a mix that will not read is redrawn by the refresh just below
     if (!mix) { refresh.current(); return; }
     const next = mergedNext(mix.mix, playingNow.current?.() ?? null, before);
     setMixData(mix);
@@ -188,7 +188,7 @@ export function useAccountMix({ recipes, request, refreshMix, setMixData, audibl
       recipes.setCurrent(value.mix_id);
       refresh.current();
     };
-    const look = () => { void account.sync().then(take).catch(() => undefined); };
+    const look = () => { void account.sync().then(take).catch(() => undefined); }; // the next look or account event tries again
     // the account's own mix is followed above, never read as a recipe
     const heard = (event: Event) => { const value = (event as CustomEvent<AccountCurrent>).detail; if (value && !isAccountTurn(value)) take(value); };
     const lost = (event: Event) => {

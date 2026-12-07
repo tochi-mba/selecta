@@ -97,6 +97,12 @@ Keys ending in `<...>` are prefixes: one key per workspace, conversation, room, 
 | `selecta.upload.notify-asked` | local | `web/src/cloud/uploadPage/uploadAway.ts` | The member's answer to "tell me when the upload finishes" (`asked` or `no`), so the offer is not shown again; the browser's own notification permission is kept by the browser (Cloud, Upload music) | Library |
 | `selecta.uploads.other-devices.<workspace>` | local | `web/src/cloud/cloudOnly.ts` | This device's one answer (`cloud_only` or `keep`) to "N songs on this device are now in your cloud library. Play them from your cloud library only?", so it is asked once; removed when the workspace is forgotten on this device (Cloud, `cloud.move_to_cloud`) | Library |
 
+**Review of defaults, scope and reset (2026-12-06, T-20261124-82ff).** Every key above was read for where its default comes from, whether it belongs to the device or the account, and what resets it. Findings:
+
+- **Scope.** Each key is a device choice or a device record, and the account-scoped ones carry the workspace, account or person in the key (`<workspace>`, `<account>`, `<user>`) or are checked against the signed-in person (`selecta.survey.must_have`, `selecta.account-snapshot`); none holds a choice the account keeps on the server, so nothing here can disagree with another device.
+- **One source per default.** Each key's name and default live in one module, except `selecta.recentDraft`, which `web/src/views/Mix.tsx` and `MyMixes.tsx` each spelled out; Mix.tsx now exports it and My Mixes imports it. `selecta.inspectorWidth` is clamped where it is read (320 to 520 px), `selecta.listen` and `selecta.sound` merge what is stored over their built-in defaults, so a key from an older build reads safely.
+- **Reset.** "Clear everything in this browser" (`web/src/cloud/deviceData.ts`) removes every `selecta.` key and `selecta-now`, but the dash-named `selecta-requests:`, `selecta-requests-room:` and `selecta-mix-feel:` keys, which hold songs a member asked for and the feel of their pairs, survived it and survived forgetting a workspace. Both now remove them. The mix outbox's dash-named keys are left on purpose: they go with queued changes not yet sent. Settings' Reset to defaults covers `selecta.prefs` only; the Listen display, volume, inspector width, energy overview and mix length are separate device choices it does not reset, and an unsent desktop Lucy message stays after its conversation is deleted: both filed as T-20261206-a71d.
+
 IndexedDB databases added for interruption-safe Cloud (not localStorage keys, so not rows above): `selecta-mix-outbox` (`web/src/cloud/outbox.ts`, mix creates and edits made offline, sent on reconnect, `cloud.mix_outbox`), `selecta-media-catalogue-<workspace>` (`web/src/cloud/offlineCache.ts`, the last catalogue answer for the offline Library, `cloud.offline_shell`) and the import journal `selecta-media-journal-ws-<workspace>` (`web/src/media/importJournal.ts`, files already checked by an import, `cloud.resilient_import`).
 
 Uploading songs from this device (`cloud.move_to_cloud`, ADR-0489): the upload queue's journal `selecta-cloud-uploads-<workspace>` (`web/src/cloud/cloudUploadJournal.ts`: each queued song's id, content hash, title, file name, size, state, upload session and parts sent, and the run's answers such as paused or mobile data allowed; never a path, a handle or audio; deleted when the workspace is forgotten on this device and by clear everything), and the `in_cloud_only` object store inside the song index `selecta-media-ws-<workspace>` (`web/src/media/store.ts`, version 2: for each song this device plays from the cloud library only, its whole index row with its file handle and its watched-folder places, so folder checks skip its unchanged file and "Play from this device again" puts it back; never sent anywhere, and kept with the index across sign-out as ADR-0469 keeps device data). The queue's tabs talk over the BroadcastChannel `selecta-cloud-uploads:<workspace>` and hold the Web Lock of the same name; nothing there is stored.
@@ -273,6 +279,7 @@ Every route that changes something. GET routes only read and are not listed. Pat
 | `POST /api/lucy-cloud/actions/{action}/undo` | Runs an applied action's inverse while it can still be undone, once per idempotency key, and marks the card undone |
 | `POST /api/lucy-cloud/actions/{action}/done` | Records on its card how an action the page carried out went (applied or failed) |
 | `POST /api/account/connection-report` | Records browser connection-outage telemetry episodes for the workspace |
+| `POST /api/csp-report` | Counts a browser's Content-Security-Policy report from the site's own pages on a metric (flag `cloud.csp_reports`); nothing is stored |
 | `PUT /api/billing/storage-addon` | Adds or updates a Cloud Storage add-on pack on a hosted subscription |
 | `DELETE /api/billing/storage-addon` | Removes a Cloud Storage add-on pack from a hosted subscription |
 | `POST /api/billing/party-pass/checkout` | Starts a Stripe checkout session for a one-off Party Night Pass |
@@ -283,6 +290,7 @@ Every route that changes something. GET routes only read and are not listed. Pat
 | `POST /api/harmonic-matches/{discovery_id}/hear` | Records a member's Yes/No audition verdict on a harmonic match |
 | `POST /api/hosted/songs/ready` | Marks hosted song assets ready after cloud upload verification |
 | `POST /api/uploads/checks` | Enqueues or records upload verification checks for a batch |
+| `POST /api/uploads/clear` | Cancels up to fifty unfinished uploads of the workspace together (storage.clear_uploads_together) |
 | `PUT /api/taste/favourites/{song_id}` | Marks a song as a favourite in the workspace taste graph |
 | `DELETE /api/taste/favourites/{song_id}` | Removes a song from workspace favourites |
 | `POST /api/taste/listening-events` | Records playback completion and skip events in the workspace taste graph |
@@ -448,6 +456,13 @@ Metadata only: no audio leaves the member's devices. Dark in the build until `cl
 | `POST /api/admin/customers/{user_id}/{command}` | Suspends or restores a customer's account |
 | `PUT /api/admin/customers/{user_id}/storage-mode` | Sets a customer's storage mode (local-first or hosted) and refreshes flag rules |
 | `PUT /api/admin/customers/{user_id}/flags/{flag_id}` | Sets one flag for one customer's account and refreshes flag rules |
+| `POST /api/admin/segments` | Saves a staff segment (a list resolved to workspace ids, or a filter) in `staff_segments` |
+| `POST /api/admin/segments/{segment_id}/archive` | Archives a saved staff segment; its row stays |
+| `POST /api/admin/segments/{segment_id}/configure/dry-run` | Counts what switching a feature for a segment would change; writes nothing |
+| `POST /api/admin/segments/{segment_id}/configure` | Proposes a delayed action that switches a feature for every account in a segment after 15 minutes |
+| `PUT /api/admin/settings/{key}` | Writes a new value of one console-wide setting (`platform_settings`, a new row; older rows kept as history) |
+| `POST /api/admin/settings/{key}/roll-back` | Writes an earlier value of one console-wide setting again as its newest row |
+| `PUT /api/admin/customers/{user_id}/limits/{kind}` | Sets or clears one customer's own storage or allowance limit (`account_limits`), applying a storage limit at once |
 | `POST /api/admin/customers/{user_id}/stripe/subscriptions/{sub_id}/cancel-at-period-end` | Sets or clears cancel at period end on the customer's Stripe subscription |
 | `POST /api/admin/customers/{user_id}/stripe/subscriptions/{sub_id}/cancel-now` | Cancels the customer's Stripe subscription now |
 | `POST /api/admin/customers/{user_id}/stripe/invoices/{invoice_id}/retry` | Asks Stripe to collect an open invoice again |
@@ -457,8 +472,13 @@ Metadata only: no audio leaves the member's devices. Dark in the build until `cl
 | `PUT /api/admin/ai/workspaces/{workspace_id}/cutover` | Switches a workspace to the session and week Lucy allowance now, or takes the switch away (audited, ADR-0487) |
 | `POST /api/admin/customers/{user_id}/sign-ins/{session_id}/revoke` | Revokes one of the customer's WorkOS sessions |
 | `POST /api/admin/overrides/mass/dry-run` | Changes nothing: counts what a mass override would do (audited) |
-| `POST /api/admin/staff/roles` | Assigns a staff role (raises an escalation alert) |
-| `POST /api/admin/staff/roles/{assignment_id}/revoke` | Revokes a staff role |
+| `POST /api/admin/staff/roles` | Assigns a staff role (raises an escalation alert); with `admin.workos_staff` on, also adds or reactivates their WorkOS staff organization membership |
+| `POST /api/admin/staff/roles/{assignment_id}/revoke` | Revokes a staff role; with `admin.workos_staff` on, revoking their last role deactivates their WorkOS staff organization membership |
+| `POST /api/admin/staff/workos/members` | Adds a staff member to the WorkOS staff organization (a new membership or the old one reactivated) |
+| `POST /api/admin/staff/workos/members/{membership_id}/remove` | Deactivates a WorkOS staff organization membership whose person holds no staff role |
+| `POST /api/admin/staff/workos/invitations` | Sends a WorkOS invitation to the staff organization |
+| `POST /api/admin/staff/workos/invitations/{invitation_id}/resend` | Resends an open WorkOS staff organization invitation |
+| `POST /api/admin/staff/workos/invitations/{invitation_id}/revoke` | Revokes an open WorkOS staff organization invitation |
 | `POST /api/admin/staff/owners` | Proposes a new Owner as a delayed two-person action |
 | `POST /api/admin/staff/sessions/{session_id}/end` | Ends a staff member's console session |
 | `POST /api/admin/alerts/{alert_id}/acknowledge` | Marks a platform alert acknowledged |

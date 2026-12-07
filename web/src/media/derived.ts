@@ -1,3 +1,4 @@
+import { committed, settled } from './idb';
 import { isQuotaError } from './store';
 
 // The device-wide derived store (ADR-0469 amendment, flag `cloud.content_cache`).
@@ -69,21 +70,6 @@ export function assertMachineDerived(value: unknown, at = 'value'): void {
 }
 
 const rowKey = (kind: DerivedKind, version: string, sha: string) => `${kind}|${version}|${sha}`;
-
-function settled<T>(request: IDBRequest<T>): Promise<T> {
-  return new Promise((resolve, reject) => {
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error ?? new Error('IndexedDB request failed'));
-  });
-}
-
-function committed(transaction: IDBTransaction): Promise<void> {
-  return new Promise((resolve, reject) => {
-    transaction.oncomplete = () => resolve();
-    transaction.onerror = () => reject(transaction.error ?? new Error('IndexedDB transaction failed'));
-    transaction.onabort = () => reject(transaction.error ?? new Error('IndexedDB transaction aborted'));
-  });
-}
 
 /** Re-stamp an entry's last use at most this often, so reading 3,000 profiles is not 3,000 writes. */
 const TOUCH_EVERY_MS = 24 * 60 * 60 * 1000;

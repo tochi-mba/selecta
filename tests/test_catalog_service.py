@@ -419,3 +419,20 @@ def test_a_picked_release_cover_is_fetched_only_with_consent(cloud_engine):
             cloud_engine, SINGLE, musicbrainz=mb, objects=run.objects, bucket=BUCKET,
             asker=service.Asker(ws, user))
     assert len(run.replay.requests) == asked
+
+
+def test_palette_hue_reads_a_cover_colour_with_pillow() -> None:
+    """Pillow is a dependency, so a saturated cover gets its measured hue, not the hashed one."""
+    import io
+
+    from PIL import Image
+
+    def png(colour: tuple[int, int, int]) -> bytes:
+        out = io.BytesIO()
+        Image.new("RGB", (32, 32), colour).save(out, format="PNG")
+        return out.getvalue()
+
+    assert service.palette_hue(png((220, 30, 30))) in (5, 355)
+    assert service.palette_hue(png((30, 60, 220))) == 235
+    assert service.palette_hue(png((128, 128, 128))) is None
+    assert service.palette_hue(b"not an image") is None

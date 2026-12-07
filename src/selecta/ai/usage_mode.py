@@ -84,10 +84,7 @@ def granted(conn: Connection, workspace_id: str, rules: Rules | None, now: float
 
 
 def _shadow_on() -> bool:
-    try:
-        return flags.on(SHADOW_FLAG)
-    except KeyError:
-        return False
+    return flags.on_if_known(SHADOW_FLAG)
 
 
 def mode_for(conn: Connection, workspace_id: str, rules: Rules | None, now: float) -> str:

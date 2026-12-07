@@ -43,7 +43,7 @@ export function VenuePosture({ workspaceId, places, deps: given }: {
   }, [deepLinked]);
 
   useEffect(() => () => {
-    void sentinel.current?.release().catch(() => undefined);
+    void sentinel.current?.release().catch(() => undefined); // a lock that will not release has already been let go by the browser
     session.current?.dispose();
     session.current = null;
   }, []);

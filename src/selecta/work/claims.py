@@ -50,6 +50,9 @@ class Claim:
     boosted: bool = False
     input_urls: tuple[Mapping[str, str], ...] = field(default_factory=tuple)
     output_prefix: str | None = None
+    flag_answers: Mapping[str, bool] | None = None
+    """The job's workspace's flag answers, as the worker gateway decided them with the claim
+    (ADR-0479): a fleet worker has no database to decide them itself. None: not sent."""
 
 
 def _job_order():

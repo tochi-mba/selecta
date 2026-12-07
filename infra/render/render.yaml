@@ -86,6 +86,11 @@ projects:
               - &client_ip_header
                 key: SELECTA_CLIENT_IP_HEADER
                 value: cf-connecting-ip
+              # what Service health measures each process's memory against: the standard plan's
+              # 2 GB (T-20261130-dac9); change it with the plan (tests/test_cloud_infra.py)
+              - &memory_limit
+                key: SELECTA_MEMORY_LIMIT_MB
+                value: "2048"
               - &otel_endpoint
                 key: OTEL_EXPORTER_OTLP_ENDPOINT
                 sync: false
@@ -249,6 +254,7 @@ projects:
               - *staff_organization_id
               - *anthropic_api_key
               - *client_ip_header
+              - *memory_limit
               - *otel_endpoint
               - *otel_headers
               - key: SELECTA_ENV

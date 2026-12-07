@@ -28,6 +28,7 @@ const ADMIN: [id: string, path: string][] = [
   ['site.admin.communications', '/admin/communications'],
   ['site.admin.system', '/admin/system'],
   ['site.admin.pilots', '/admin/pilots'],
+  ['site.admin.todo', '/admin/todo'],
 ];
 
 test.beforeEach(async ({ page }) => {

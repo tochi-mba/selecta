@@ -3,7 +3,7 @@
 ADR-0479 ("One storage layer for Desktop and Cloud") moves the engine's relational state off raw
 `sqlite3` calls onto one layer that Desktop runs on SQLite and Cloud runs on PostgreSQL. This page
 says what that layer is, the rules it keeps, and how a slice of state moves onto it. The code is
-`src/selecta/engine_store/`; the flag is `core.engine_store` (off by default, both modes).
+`src/selecta/engine_store/`; the flag is `core.engine_store` (on by default since 6 Dec 2026, T-20261206-2036, both modes).
 
 Status, 2026-11-26: every slice of the Desktop library is on the store with the flag on (ratings,
 song facts, seams, mixes, requests, discovery, the listening study, the library itself and

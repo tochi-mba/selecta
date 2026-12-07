@@ -52,7 +52,8 @@ def test_the_pools_file_parses_and_names_every_pool_the_catalogue_uses():
         assert 0 <= config.min_workers <= config.max_workers
         assert config.daily_spend_ceiling_usd > 0 and config.primary.cost_per_hour_usd > 0
     gpu = pools[catalogue.GPU]
-    assert gpu.primary.gpu and gpu.fallback is not None and gpu.fallback.gpu is None
+    # Spleeter on CPU: no T4 to start and fail, so no fallback either (T-20261201-de83)
+    assert gpu.primary.gpu is None and gpu.fallback is None
     assert gpu.warm_while_listening and pools[catalogue.CPU_HEAVY].warm_while_listening
 
 

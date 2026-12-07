@@ -110,7 +110,8 @@ export interface StemSeamPlan {
 export type StemRefusal = { refused: string };
 export type StemRecipe = StemSeamPlan | StemRefusal;
 
-export function isRefusal(recipe: StemRecipe): recipe is StemRefusal {
+/** A refusal from a recipe or from `gate`: the one check every move and the chooser make. */
+export function isRefusal<T extends object>(recipe: T | StemRefusal): recipe is StemRefusal {
   return 'refused' in recipe;
 }
 
@@ -273,6 +274,18 @@ export function nativeGains(start: number, end: number): StemSeamPlan['native'] 
   return {
     a: [[start - HANDOVER_SECONDS, 1], [start + HANDOVER_SECONDS, 0]],
     b: [[end - HANDOVER_SECONDS, 0], [end + HANDOVER_SECONDS, 1]],
+  };
+}
+
+/** How a move that holds both songs' stems from `start` to `end` hands to and from the full mixes,
+ * with B's stems warped through `bWarp`: the same for arrange and intertwine. */
+export function windowPlayback(pair: StemPair, bWarp: StemSeamPlan['bWarp'], start: number, end: number): Pick<StemSeamPlan, 'native' | 'bStartSourceAt' | 'bSourcePerSecond' | 'bWarp' | 'handoverToNative'> {
+  return {
+    native: nativeGains(start, end),
+    bStartSourceAt: warpAt(bWarp, start),
+    bSourcePerSecond: pair.a.tempo.bpm / pair.b.tempo.bpm,
+    bWarp,
+    handoverToNative: { at: end + HANDOVER_SECONDS, startAt: end - HANDOVER_SECONDS, bSourceAt: warpAt(bWarp, end - HANDOVER_SECONDS), crossfadeSeconds: 2 * HANDOVER_SECONDS },
   };
 }
 

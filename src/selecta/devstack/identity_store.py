@@ -269,6 +269,18 @@ class IdentityStore:
                 (person_id, time.time()),
             )
 
+    def unmark_staff(self, person_id: str) -> bool:
+        """Take this person out of the local staff organization (a deactivated membership)."""
+        with self._db() as db:
+            gone = db.execute("DELETE FROM staff WHERE person_id = ?", (person_id,)).rowcount
+        return gone > 0
+
+    def staff(self) -> list[tuple[str, float]]:
+        """Everyone in the local staff organization, with when they joined."""
+        with self._db() as db:
+            rows = db.execute("SELECT person_id, created_at FROM staff ORDER BY created_at")
+            return [(row[0], float(row[1])) for row in rows.fetchall()]
+
     def is_staff(self, person_id: str) -> bool:
         with self._db() as db:
             row = db.execute("SELECT 1 FROM staff WHERE person_id = ?", (person_id,)).fetchone()

@@ -15,7 +15,7 @@ import pytest
 
 from selecta import flags
 
-FLAG = "core.engine_store"  # off by default, so a bound True is visible
+FLAG = "cloud.privacy_notice_draft"  # off by default (legal text stays off for the owner)
 
 
 @pytest.fixture(autouse=True)

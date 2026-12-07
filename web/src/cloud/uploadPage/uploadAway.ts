@@ -110,7 +110,7 @@ function tell(body: string, scope: string): void {
     // phones show notifications only through the service worker, where there is one
     void navigator.serviceWorker?.getRegistration?.()
       .then((registration) => registration?.showNotification('SelectaDJ', options))
-      .catch(() => undefined);
+      .catch(() => undefined); // a notification the system refuses is only a missing notification; the page says the same
   }
 }
 
@@ -206,11 +206,6 @@ export function watchAway(): () => void {
     showIcon(null);
   };
   return stopWatching;
-}
-
-/** The member has looked: the title and icon are the page's own again. */
-export function seenAway(): void {
-  if (!hidden()) { showTitle(null); showIcon(null); }
 }
 
 /** Sign-out: nothing more is followed or said. */

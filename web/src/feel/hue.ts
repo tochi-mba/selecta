@@ -31,13 +31,6 @@ export function handoverProgress(time: number, seamAt: number, switchAt: number 
   return Math.max(0, Math.min(1, (time - seamAt) / Math.max(switchAt ?? 0, 0.01)));
 }
 
-/** The short way round the colour wheel from one hue to another, at `progress` (0 to 1). */
-export function mixHue(fromHue: number, toHue: number, progress: number): number {
-  const step = ((((toHue - fromHue) % 360) + 540) % 360) - 180;
-  const at = fromHue + step * Math.max(0, Math.min(1, progress));
-  return Math.round((((at % 360) + 360) % 360) * 10) / 10;
-}
-
 /** The ambient layer travels no faster than the audio clock's own handoff bar (--motion-clock). */
 export const TRAVEL_STEP_MS = 70;
 
@@ -55,7 +48,6 @@ function root(): HTMLElement | null {
  * fight over one transform. With the aurora off the sheet hides them and the layer draws its one
  * wash, exactly as before. */
 export const AMBIENT_POOLS = ['low', 'mid', 'high'] as const;
-export type AmbientPool = (typeof AMBIENT_POOLS)[number];
 
 /** A decorative, fixed layer, with its three pools inside. */
 function makeLayer(): HTMLElement {

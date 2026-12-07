@@ -28,6 +28,7 @@ from typing import Any
 import sqlalchemy as sa
 from sqlalchemy.engine import Connection, Engine
 
+from selecta.coded_error import CodedError
 from selecta.mix_contract import (
     MAX_SONGS,
     ContractError,
@@ -47,13 +48,8 @@ FACTS_KIND = "song_facts"
 PRODUCER = "cloud.mix_create"
 
 
-class CloudMixError(Exception):
-    def __init__(self, code: str, message: str, status: int = 400, **extra: Any) -> None:
-        super().__init__(message)
-        self.code = code
-        self.message = message
-        self.status = status
-        self.extra = extra
+class CloudMixError(CodedError):
+    pass
 
 
 @dataclass(frozen=True)

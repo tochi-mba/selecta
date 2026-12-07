@@ -17,6 +17,11 @@ CPU_HEAVY = "cpu-heavy"
 GPU = "gpu"
 EXPORT = "export"
 INTERNAL = "internal"
+SERVER_JOBS = frozenset({"catalog.lookup"})
+"""Job types the maintenance service claims and runs itself (`catalog.server_lookups`), in their
+pool's queue: they need the database and the server's storage, which a fleet worker never has.
+No Cloud worker registers a handler for them and the autoscaler leaves them out of its sizing
+(T-20261125-cf58)."""
 """Workflow and maintenance jobs: never claimed by a worker, never in the fair heads."""
 POOLS = (CPU_LIGHT, CPU_HEAVY, GPU, EXPORT, INTERNAL)
 

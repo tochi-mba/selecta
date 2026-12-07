@@ -45,6 +45,14 @@ export function accountWords(account: AccountProgress, deviceSongs: number, back
   if (account.measuring > 0) {
     lines.push(`${count(account.measuring, 'song in your cloud library is', 'songs in your cloud library are')} still being measured. Matches with ${account.measuring === 1 ? 'it turn' : 'them turn'} up as each one finishes.`);
   }
+  const failed = account.failed ?? 0;
+  if (failed > 0) {
+    lines.push(`${count(failed, 'song in your cloud library', 'songs in your cloud library')} couldn’t be measured, so ${failed === 1 ? 'it isn’t' : 'they aren’t'} compared until ${failed === 1 ? 'it is' : 'they are'} tried again.`);
+  }
+  const tooLong = account.too_long ?? 0;
+  if (tooLong > 0) {
+    lines.push(`${count(tooLong, 'song in your cloud library is', 'songs in your cloud library are')} longer than the cloud studio measures, so ${tooLong === 1 ? 'it isn’t' : 'they aren’t'} compared.`);
+  }
   if (account.songs >= 2) {
     lines.push(account.swept + account.unreadable < account.songs
       ? `${count(account.swept, 'song', 'songs')} of ${account.songs.toLocaleString('en-GB')} compared with every other so far. The rest are compared ${background ? 'in the background, even with this page closed' : 'while this page is open'}, and more pairs can turn up.`
@@ -54,6 +62,22 @@ export function accountWords(account: AccountProgress, deviceSongs: number, back
     lines.push(`${count(account.unreadable, 'measured song', 'measured songs')} couldn’t be read, so ${account.unreadable === 1 ? 'it isn’t' : 'they aren’t'} compared.`);
   }
   return lines;
+}
+
+/** Why a chord match can't be heard here (cloud.harmonic_elsewhere): its song, or both, is only
+ * on another of the member's devices, named where the holdings say which. */
+export function elsewhereWords(away: readonly { title: string; device: string | null }[]): string {
+  const on = (device: string | null) => device ?? 'another of your devices';
+  const open = (device: string | null) => (device ? `Open SelectaDJ on ${device}` : 'Open SelectaDJ on the device that holds it');
+  if (away.length === 0) return '';
+  if (away.length === 1) {
+    return `${away[0].title} is only on ${on(away[0].device)}, so this match can’t be heard here. ${open(away[0].device)} to hear it, or answer from what you know of the two songs.`;
+  }
+  const [one, two] = away;
+  if (one.device === two.device) {
+    return `Both songs are only on ${on(one.device)}, so this match can’t be heard here. ${open(one.device)} to hear it, or answer from what you know of them.`;
+  }
+  return `${one.title} is only on ${on(one.device)} and ${two.title} only on ${on(two.device)}, so this match can’t be heard here. Answer from what you know of the two songs.`;
 }
 
 /** The empty list's words: why there is nothing to hear yet, and whether more can come. */

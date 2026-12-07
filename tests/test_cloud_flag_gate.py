@@ -181,3 +181,72 @@ def test_a_signed_in_request_reads_the_accounts_plan_once(party):
     assert answer.status_code == 403
     assert sum("FROM entitlement_snapshots" in text for text in seen) == 1
     assert sum("FROM user_flag_preferences" in text for text in seen) == 1
+
+
+def _statements(party, call) -> tuple[object, list[str]]:
+    import sqlalchemy as sa
+
+    seen: list[str] = []
+
+    def note(conn, cursor, statement, parameters, context, executemany) -> None:
+        seen.append(statement)
+
+    sa.event.listen(party.engine, "before_cursor_execute", note)
+    try:
+        answer = call()
+    finally:
+        sa.event.remove(party.engine, "before_cursor_execute", note)
+    return answer, seen
+
+
+def test_a_signed_in_request_resolves_its_account_once(party):
+    """The middleware's principal is kept for the route (T-20261130-252a): one read of the
+    user, the session's revocation and the workspace per request, not two or three."""
+    grant_hosted_media(party.engine, party.app)
+    party.client.get("/api/uploads", headers=auth(ALICE))  # warm the rules cache
+    answer, seen = _statements(party, lambda: party.client.get("/api/uploads", headers=auth(ALICE)))
+
+    assert answer.status_code == 200
+    assert sum("FROM session_revocations" in text for text in seen) == 1
+    assert sum("FROM users" in text and "auth_subject" in text for text in seen) == 1
+
+
+def test_a_read_only_request_reuses_the_accounts_reading_and_a_write_reads_again():
+    """A GET whose route gates itself reuses the middleware's reading of the plan and the
+    person's choices; a write reads them again, so it sees anything it changed."""
+    from selecta.identity import request_scope
+
+    principal = SimpleNamespace(
+        workspace=SimpleNamespace(id="w"), user=SimpleNamespace(id="u")
+    )
+    held = ("context", {"entitled": frozenset()}, "plan")
+    token = request_scope.REQUEST_METHOD.set("GET")
+    try:
+        with request_scope.kept(None, None, principal, held):
+            assert request_scope.account_read_for(principal) is held
+            other = SimpleNamespace(workspace=SimpleNamespace(id="w"), user=SimpleNamespace(id="v"))
+            assert request_scope.account_read_for(other) is None
+        request_scope.REQUEST_METHOD.set("POST")
+        with request_scope.kept(None, None, principal, held):
+            assert request_scope.account_read_for(principal) is None
+    finally:
+        request_scope.REQUEST_METHOD.reset(token)
+    assert request_scope.account_read_for(principal) is None
+
+
+def test_the_flag_guard_walks_the_route_list_once_per_request(party, monkeypatch):
+    """The build guard, the account middleware and the strict check share one match of the
+    request's route (T-20261130-13d6)."""
+    walks: list[str] = []
+    real = APIRoute.matches
+
+    def counted(self, scope):
+        if self.path == "/api/uploads":
+            walks.append(scope["method"])
+        return real(self, scope)
+
+    grant_hosted_media(party.engine, party.app)
+    monkeypatch.setattr(APIRoute, "matches", counted)
+    assert party.client.get("/api/uploads", headers=auth(ALICE)).status_code == 200
+    # once for the guards between them, once more for FastAPI's own dispatch
+    assert len(walks) == 2

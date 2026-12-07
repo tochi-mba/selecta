@@ -36,6 +36,22 @@ describe('billing moments', () => {
     expect(standingWords({ ...failed, state: 'paused', at: null }, 'UTC')!.text).toMatch(/^Your Standard plan is paused and won’t renew while it is\./);
   });
 
+  it('says a pause chosen in the portal before it starts, on Plan & billing only (T-20261129-3f80)', () => {
+    const pausing: BillingStanding = { ...failed, state: 'pausing', resumes_at: failed.at! + 30 * 86_400, key: 'pausing:sub_1:1' };
+    const words = standingWords(pausing, 'UTC')!;
+    expect(words.text).toMatch(/^Your Standard plan pauses on .*2026.* and starts again on .+\.$/);
+    expect(words).toMatchObject({ tone: 'info', action: 'Remove the pause' });
+    expect(standingWords({ ...pausing, resumes_at: null }, 'UTC')!.text).toMatch(/^Your Standard plan pauses on .*2026.*\.$/);
+    const portal = vi.fn();
+    const { rerender, container } = render(<BillingStandingNotice account={account(pausing, { 'billing.pause': true })} place="billing" onPortal={portal} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Remove the pause' }));
+    expect(portal).toHaveBeenCalledTimes(1);
+    rerender(<BillingStandingNotice account={account(pausing, { 'billing.pause': true })} place="shell" onPortal={portal} />);
+    expect(container.textContent).toBe('');
+    rerender(<BillingStandingNotice account={account(pausing, { 'billing.pause': false })} place="billing" onPortal={portal} />);
+    expect(container.textContent).toBe('');
+  });
+
   it('shows a paused plan only where pausing is on, in the shell and on Plan & billing', () => {
     const paused: BillingStanding = { ...failed, state: 'paused', key: 'paused:sub_1:1' };
     const portal = vi.fn();

@@ -22,7 +22,7 @@ from fastapi import FastAPI, Response
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 
-from selecta import flags, mix
+from selecta import dev_server, flags, mix
 from selecta.api_common import (
     LOCAL_HOSTS,
     OPERATIONS_KEPT,
@@ -84,12 +84,12 @@ def create_app(
         """A cheap local readiness probe: no SQLite, models, cache or render work."""
         return {"service": "selecta-local", "status": "ok"}
 
-    trace = os.environ.get("SELECTA_DEV_STARTUP") == "1"
+    trace = dev_server.tracing()
     started_at = time.monotonic()
 
     def progress(stage: str) -> None:
         if trace:
-            print(f"[BOOT] +{time.monotonic() - started_at:.1f}s {stage}", flush=True)
+            dev_server.say(f"[BOOT] +{time.monotonic() - started_at:.1f}s {stage}")
 
     progress("Loading persisted transition metadata...")
     # SC-0394-04: with core.durable_local_jobs, the app's own workers (`selecta web`) take their
@@ -334,12 +334,12 @@ def serve() -> FastAPI:
 
     from selecta.homes import gather_if_needed
 
-    trace = os.environ.get("SELECTA_DEV_STARTUP") == "1"
+    trace = dev_server.tracing()
     started = time.monotonic()
 
     def progress(message: str) -> None:
         if trace:
-            print(f"[BOOT] {message}", flush=True)
+            dev_server.say(f"[BOOT] {message}")
 
     settings = load_settings()
     if trace and os.environ.get("SELECTA_DEV_ISOLATED") == "1":

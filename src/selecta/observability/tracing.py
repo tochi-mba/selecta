@@ -53,10 +53,7 @@ def use_provider(provider: trace.TracerProvider | None) -> None:
 
 
 def enabled() -> bool:
-    try:
-        return flags.on(FLAG)
-    except KeyError:
-        return False
+    return flags.on_if_known(FLAG)
 
 
 def tracer() -> trace.Tracer:

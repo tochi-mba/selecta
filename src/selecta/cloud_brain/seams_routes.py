@@ -16,6 +16,7 @@ account also has `cloud.brain`.
 from __future__ import annotations
 
 import asyncio
+import functools
 import hashlib
 import json
 from collections.abc import Callable
@@ -28,12 +29,13 @@ from sqlalchemy.engine import Engine
 
 from selecta.authz.roles import WorkspaceAction
 from selecta.cloud_brain import planning
-from selecta.cloud_brain.facts_routes import _path_like
+from selecta.cloud_brain.facts_routes import _path_like, capped_body
 from selecta.cloud_brain.planning_routes import Audit
 from selecta.engine_store import EngineStore
 from selecta.engine_store import seams as stored
 from selecta.engine_store.schema import SEAM_KEY
 from selecta.engine_store.schema import seams as seam_rows
+from selecta.identity.route_access import allowed_principal
 from selecta.identity.tokens import Claims
 
 FLAG = "cloud.brain"
@@ -133,18 +135,6 @@ def record_of_report(key: str, body: SeamReport) -> dict[str, Any]:
         **({"variations": {body.move: {"name": body.variation}}} if body.variation else {}),
         **({"measures": dict(body.measures)} if body.measures else {}),
     }
-
-
-async def _body(request: Request) -> bytes:
-    length = request.headers.get("content-length")
-    if length is not None and (not length.isdigit() or int(length) > MAX_REPORT_BYTES):
-        raise HTTPException(status_code=413, detail={"code": "report_too_large"})
-    kept = bytearray()
-    async for chunk in request.stream():
-        kept += chunk
-        if len(kept) > MAX_REPORT_BYTES:
-            raise HTTPException(status_code=413, detail={"code": "report_too_large"})
-    return bytes(kept)
 
 
 def parse_report(raw: bytes) -> SeamReport:
@@ -330,11 +320,7 @@ def install(
 ) -> None:
     """Mount the seam routes."""
 
-    def principal_of(request: Request, claims: Claims, action: WorkspaceAction):
-        principal = principal_for(engine, claims, request.headers.get("x-workspace-id"))
-        if not principal.can(action):
-            raise HTTPException(status_code=403, detail={"code": "not_allowed"})
-        return principal
+    principal_of = functools.partial(allowed_principal, principal_for, engine)
 
     def brain_on(principal) -> None:
         # owned by a Desktop flag; this one is Cloud's too (see the module notes)
@@ -361,7 +347,7 @@ def install(
         kind = request.headers.get("content-type", "").split(";", 1)[0].strip().casefold()
         if kind != "application/json":
             raise HTTPException(status_code=415, detail={"code": "json_only"})
-        body = parse_report(await _body(request))
+        body = parse_report(await capped_body(request, MAX_REPORT_BYTES, "report_too_large"))
         store = EngineStore(engine, principal.workspace.id)
         return await asyncio.to_thread(save_report, store, key, body)
 

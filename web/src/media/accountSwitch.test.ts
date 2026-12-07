@@ -96,7 +96,11 @@ describe('forget this account and clear everything', () => {
     await rememberFolder('ws-a', folder('A folder'));
     localStorage.setItem(importMarkerKey('ws-a'), '{}');
     localStorage.setItem(importMarkerKey('ws-b'), '{}');
+    localStorage.setItem('selecta-requests:ws-a', '[]');
+    localStorage.setItem('selecta-mix-feel:ws-b', '{}');
     await forgetWorkspaceOnDevice('ws-a');
+    expect(localStorage.getItem('selecta-requests:ws-a')).toBeNull();
+    expect(localStorage.getItem('selecta-mix-feel:ws-b')).not.toBeNull();
     expect(idb.names()).not.toContain(mediaDbName('ws-a'));
     expect(idb.names()).toContain(mediaDbName('ws-b'));
     expect(localStorage.getItem(importMarkerKey('ws-a'))).toBeNull();
@@ -121,7 +125,10 @@ describe('forget this account and clear everything', () => {
     localStorage.setItem('selecta.prefs', '{}');
     localStorage.setItem('selecta-now', '{}');
     localStorage.setItem('selecta-cloud-dev:refresh', 'keep');
+    // the dash-named keys holding requested songs and mix feels go too (T-20261124-82ff)
+    for (const key of ['selecta-requests:ws-z', 'selecta-requests-room:ws-z', 'selecta-mix-feel:ws-z']) localStorage.setItem(key, '[]');
     await clearEverythingOnDevice(['ws-a']);
+    expect(['selecta-requests:ws-z', 'selecta-requests-room:ws-z', 'selecta-mix-feel:ws-z'].map((key) => localStorage.getItem(key))).toEqual([null, null, null]);
     expect(idb.names().filter((name) => name.startsWith('selecta'))).toEqual([]);
     expect(localStorage.getItem('selecta.prefs')).toBeNull();
     expect(localStorage.getItem('selecta-now')).toBeNull();

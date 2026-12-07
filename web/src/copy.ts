@@ -173,9 +173,6 @@ export const UPLOADING_FROM_DEVICE: Readonly<Partial<Record<HomeKey, string>>> =
   sourcesHelp: `Add music by uploading files, or by choosing a folder on this device. Songs you upload to your cloud library are copied there and stay private to your workspace; the file on this device stays as it is. ${LYRICS_LOOKUP}`,
 };
 
-/** MUSIC_HOME_START.both.privacy for the same accounts. */
-export const UPLOADING_FROM_DEVICE_PRIVACY = 'Music you connect from this device stays on this device. Songs you upload to your cloud library are copied there, and the file on this device stays as it is. Your cloud library stays available in SelectaDJ.';
-
 let place: Place = 'desktop';
 let home: MusicHome = 'cloud_library';
 let uploadsFromDevice = false;
@@ -218,32 +215,6 @@ export function words(): Record<CopyKey, string> {
   // what this device prepares ahead follows its two switches, so the sentence does too
   const uploading = home === 'both' && uploadsFromDevice ? UPLOADING_FROM_DEVICE : {};
   return { ...copy.cloud[home], ...uploading, libraryReadyMeaning: readyMeaning(home, deviceWork()) };
-}
-
-/** The Cloud start card: how to begin, and what happens to the music, for where it lives. */
-export const MUSIC_HOME_START: Readonly<Record<MusicHome | 'none', { heading: string; privacy: string }>> = {
-  both: {
-    heading: 'Use music on this device or in your cloud library',
-    privacy: 'Music you connect from this device stays on this device. Your cloud library stays available in SelectaDJ.',
-  },
-  device: {
-    heading: 'Use music on this device',
-    privacy: 'Your music stays on this device. SelectaDJ Cloud keeps only the details needed for your library and mixes.',
-  },
-  cloud_library: {
-    heading: 'Use your cloud library',
-    privacy: 'Your cloud library stays available in SelectaDJ.',
-  },
-  none: {
-    heading: 'Connect music to begin',
-    privacy: 'SelectaDJ has not been given access to music for this account.',
-  },
-};
-
-/** The start card's words; `uploading` is the account's `cloud.move_to_cloud`. */
-export function musicHomeStart(source: MusicHome | 'none', uploading: boolean): { heading: string; privacy: string } {
-  const found = MUSIC_HOME_START[source];
-  return source === 'both' && uploading ? { ...found, privacy: UPLOADING_FROM_DEVICE_PRIVACY } : found;
 }
 
 /* ------------------------------------------------------------------------------------------------
@@ -303,11 +274,6 @@ export function playbackStatusText(status: PlaybackStatus, options: { timeZone?:
   if (status.state === 'playing') return `${words.label}. ${words.detail.replace('{time}', clockTime(status.verifiedAt, options.timeZone))}`;
   if (status.state === 'unsupported_here') return `${words.label}. ${words.detail.replace('{reason}', status.reason)}`;
   return `${words.label}. ${words.detail}`;
-}
-
-/** Just the label, for a chip or a compact row. */
-export function playbackStatusLabel(status: PlaybackStatus): string {
-  return PLAYBACK_STATUS[status.state].label;
 }
 
 /** Promises SelectaDJ cannot keep in a browser (ADR-0460 explicit non-promises, BF-0460-08). No

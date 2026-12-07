@@ -8,10 +8,9 @@ import sqlite3
 import threading
 import time
 
-import numpy as np
 from fastapi import HTTPException
 
-from selecta import db, mix
+from selecta import db, mix, route_answers
 from selecta import requests as song_requests
 from selecta.api_common import (
     HEARD_BEFORE_A_REQUEST,
@@ -27,6 +26,18 @@ from selecta.config import ANALYSIS_VERSION
 from selecta.eta import analysis_line_left, combine
 from selecta.seams import MOVES, SeamRequest, request_from
 from selecta.session import get_steering
+
+
+def _route(song_ids: list[int], songs: list) -> list[dict]:
+    """The songs a request's route plays on its way in, by title and artist."""
+    return [
+        {
+            "id": sid,
+            "title": next((s.title for s in songs if s.id == sid), "Song"),
+            "artist": next((s.artist for s in songs if s.id == sid), None),
+        }
+        for sid in song_ids
+    ]
 
 
 def add_routes(app, ctx) -> None:
@@ -81,17 +92,6 @@ def add_routes(app, ctx) -> None:
                 row["seconds"] = ready_in.get(row["song_id"])
         return rows
 
-    def request_snapshot(conn, body: RequestPlayback):
-        items = mix._items(conn)
-        order = [item[0] for item in items]
-        if order != body.order or not 0 <= body.position < len(order):
-            raise HTTPException(409, "The mix changed. Reconsidering requests.")
-        if body.phase not in {"playing", "paused"}:
-            raise HTTPException(409, "Requests wait until a mix is playing or paused.")
-        if not np.isfinite(body.seconds_left) or body.seconds_left < 8:
-            raise HTTPException(409, "The next handover is too close. Waiting for a safe place.")
-        return items, min(body.position + 1, len(order) - 1)
-
     request_asks: dict[int, set[str]] = {}
 
     request_dead_ends: set[tuple[int, int]] = set()
@@ -139,6 +139,24 @@ def add_routes(app, ctx) -> None:
             for request in seams
         ]
 
+    def seconds_ahead(renders: list, counted: set[str], ahead: list, by_id: dict) -> int:
+        """How long until these renders are done, behind everything `ahead` already counts
+        (a step of `consider_requests`). Each render is counted once across the requests, in
+        `counted`, and those still to do join `ahead`, with the stem windows they need."""
+        unfinished = {"none", "queued", "rendering"}
+        for request in renders:
+            if request.key in counted:
+                continue
+            counted.add(request.key)
+            if store.status(request.key)["status"] not in unfinished:
+                continue
+            ahead.append(store.clock.estimate(request.move))
+            a, b = by_id.get(request.a), by_id.get(request.b)
+            if a is not None and b is not None:
+                windows = store.windows_left(request, a, b)
+                ahead += [store.clock.estimate("stem_window")] * windows
+        return round(combine(ahead).seconds)
+
     @app.post("/api/requests/consider")
     def consider_requests(body: RequestPlayback) -> dict:
         from selecta.request_planner import proposals
@@ -149,7 +167,7 @@ def add_routes(app, ctx) -> None:
                 request_asks.clear()
                 only_what_requests_need()
                 return {"requests": []}
-            items, protected = request_snapshot(conn, body)
+            items, protected = route_answers.request_snapshot(conn, body)
             # one that's been put in the mix by hand has got what it wanted
             order = {item[0] for item in items}
             settled = [row for row in rows if row["available"] and row["song_id"] in order]
@@ -255,19 +273,8 @@ def add_routes(app, ctx) -> None:
                 row["after_id"] = items[plan["position"] - 1][0]
                 row["after"] = next((s.title for s in songs if s.id == row["after_id"]), None)
                 if approved and not ready:
-                    unfinished = {"none", "queued", "rendering"}
-                    for request in [*played_first, *seam_requests]:
-                        if request.key in counted:
-                            continue
-                        counted.add(request.key)
-                        if store.status(request.key)["status"] not in unfinished:
-                            continue
-                        ahead.append(store.clock.estimate(request.move))
-                        a, b = by_id.get(request.a), by_id.get(request.b)
-                        if a is not None and b is not None:
-                            windows = store.windows_left(request, a, b)
-                            ahead += [store.clock.estimate("stem_window")] * windows
-                    row["seconds"] = round(combine(ahead).seconds)
+                    renders = [*played_first, *seam_requests]
+                    row["seconds"] = seconds_ahead(renders, counted, ahead, by_id)
                 signature = hashlib.sha256(
                     json.dumps([items, row["id"], plan], sort_keys=True).encode()
                 ).hexdigest()
@@ -275,14 +282,7 @@ def add_routes(app, ctx) -> None:
                     offer=signature,
                     ready=ready,
                     needs_approval=not approved,
-                    route=[
-                        {
-                            "id": sid,
-                            "title": next((s.title for s in songs if s.id == sid), "Song"),
-                            "artist": next((s.artist for s in songs if s.id == sid), None),
-                        }
-                        for sid in plan["songs"]
-                    ],
+                    route=_route(plan["songs"], songs),
                 )
                 request_offers[signature] = dict(
                     request_id=row["id"],
@@ -460,7 +460,7 @@ def add_routes(app, ctx) -> None:
     @app.post("/api/requests/insert")
     def insert_request(body: RequestOfferAction) -> dict:
         with request_guard, connect() as conn:
-            items, protected = request_snapshot(conn, body)
+            items, protected = route_answers.request_snapshot(conn, body)
             offer = request_offers.get(body.offer)
             if offer is None or offer["expires"] < time.time() or offer["items"] != items:
                 raise HTTPException(409, "The prepared placement changed. Finding another.")

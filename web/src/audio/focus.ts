@@ -71,13 +71,13 @@ export function takeAudio(next: AudioOwner) {
       // rather than delaying it until after the preview has started.
       const work = Promise.resolve(main.pause()).then(() => {});
       pauseWork = work;
-      void work.catch(() => {}).finally(() => {
+      void work.catch(() => { /* a pause that fails leaves the mix playing under the preview; nothing to undo */ }).finally(() => {
         if (pauseWork === work) pauseWork = null;
       });
     }
   }
   // a preview here shouldn't play over the mix in another tab either
-  sayThisTabIsPlaying();
+  sayThisTabIsPlaying('preview');
   changed();
 }
 
@@ -97,7 +97,7 @@ export function releaseAudio(id: string) {
       // A device may refuse resume, even after the AudioContext was
       // successfully suspended. It must not produce an unhandled rejection.
       try {
-        void Promise.resolve(main?.resume()).catch(() => {});
+        void Promise.resolve(main?.resume()).catch(() => { /* a refused resume leaves the player paused with its own Play control */ });
       } catch {
         // The player retains its paused state and exposes its own resume control.
       }

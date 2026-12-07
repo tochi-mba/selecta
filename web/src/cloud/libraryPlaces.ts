@@ -11,7 +11,6 @@ import type { CatalogueSong, Places } from './deviceMusicRequest';
 
 /** The place filters the adapter answers, besides `all`, `attention` and `set_aside`. */
 export const PLACE_STATES = ['here', 'cloud', 'other', 'none'] as const;
-export type PlaceState = typeof PLACE_STATES[number];
 
 /** Each song's cloud copy, summed over the files of the song: a grouped song's copies are its
  * versions' copies. The first file's upload names it. */

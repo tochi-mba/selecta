@@ -193,20 +193,6 @@ def screens_live(conn: Connection, ctx: RoomContext, room: Room, now: float) -> 
     )
 
 
-def screens_paired(conn: Connection, room: Room, now: float) -> int:
-    """How many screens are paired with the room, showing or not: the host is offered the
-    big-screen settings while this is above zero."""
-    return conn.execute(
-        sa.select(sa.func.count())
-        .select_from(display_pairings)
-        .where(
-            display_pairings.c.workspace_id == room.workspace_id,
-            display_pairings.c.room_id == room.id,
-            display_pairings.c.expires_at > now,
-        )
-    ).scalar_one()
-
-
 def nickname_map(conn: Connection, room: Room) -> dict[str, str]:
     rows = conn.execute(
         sa.select(room_guests.c.id, room_guests.c.nickname).where(room_guests.c.room_id == room.id)

@@ -29,7 +29,9 @@ from selecta.admin import (
     http,
     safety,
     stripe_admin,
+    todo_list,
     workos_admin,
+    workos_staff,
 )
 from selecta.admin import staff_console as staff
 from selecta.authz.check import Actor
@@ -39,7 +41,7 @@ from selecta.persistence import transaction
 WRITES = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 EXEMPT = re.compile(
     r"^/api/admin/(session(/changes)?|me/preferences/[a-z]+|audit/[^/]+|"
-    r"overrides/mass/dry-run|flags/[^/]+/impact)$"
+    r"overrides/mass/dry-run|flags/[^/]+/impact|segments/[^/]+/configure/dry-run)$"
 )
 
 
@@ -104,6 +106,39 @@ class ModeBody(Guarded):
 
 class SwitchBody(Guarded):
     value: str = Field(min_length=1, max_length=16)
+
+
+class SegmentBody(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    definition: dict[str, Any]
+
+
+class SegmentSwitch(Guarded):
+    flag_id: str = Field(min_length=1, max_length=128)
+    value: str = Field(min_length=1, max_length=16)
+
+
+class SettingBody(Guarded):
+    # None hands the setting back to its environment variable or default
+    value: str | float | None = None
+
+
+class RollBackBody(Guarded):
+    to: str = Field(min_length=1, max_length=64)
+
+
+class StaffMemberBody(Guarded):
+    user_id: str = Field(min_length=1, max_length=64)
+
+
+class InviteBody(Guarded):
+    email: str = Field(min_length=3, max_length=254)
+
+
+class LimitBody(Guarded):
+    # None clears the account's own number, so its plan's applies again; a number sent as text
+    # is read after the permission check (account_limits.set_limit), which also checks the range
+    value: float | str | None = None
 
 
 def _invalidate_rules(app: FastAPI) -> None:
@@ -272,6 +307,95 @@ def install_routes(app: FastAPI, *, engine: Engine,
         _invalidate_rules(app)
         return out
 
+    # --- saved segments and bulk configuration (admin.segments) -------------------------------
+
+    @app.get("/api/admin/segments")
+    def admin_segments(request: Request, claims: SignedIn):
+        from selecta.admin import segments
+
+        return run(request, claims, segments.list_segments)
+
+    @app.post("/api/admin/segments", status_code=201)
+    def admin_save_segment(body: SegmentBody, request: Request, claims: SignedIn):
+        from selecta.admin import segments
+
+        return run(request, claims, lambda conn, actor: segments.save(
+            conn, actor, name=body.name, definition=body.definition))
+
+    @app.post("/api/admin/segments/{segment_id}/archive")
+    def admin_archive_segment(segment_id: str, request: Request, claims: SignedIn):
+        from selecta.admin import segments
+
+        return run(request, claims,
+                   lambda conn, actor: segments.archive(conn, actor, segment_id))
+
+    @app.post("/api/admin/segments/{segment_id}/configure/dry-run")
+    def admin_segment_dry_run(segment_id: str, body: SegmentSwitch, request: Request,
+                              claims: SignedIn):
+        from selecta.admin import segments
+
+        return run(request, claims, lambda conn, actor: segments.configure_dry_run(
+            conn, actor, segment_id, flag_id=body.flag_id, value=body.value))
+
+    @app.post("/api/admin/segments/{segment_id}/configure", status_code=202)
+    def admin_segment_configure(segment_id: str, body: SegmentSwitch, request: Request,
+                                claims: SignedIn):
+        from selecta.admin import actions, segments
+
+        action = run(request, claims, lambda conn, actor: segments.propose_configure(
+            conn, actor, segment_id, flag_id=body.flag_id, value=body.value,
+            reason=body.reason, intent=body.intent()))
+        return {"action": actions.action_json(action)}
+
+    # --- settings held in the database (admin.platform_settings) ------------------------------
+
+    @app.get("/api/admin/settings")
+    def admin_settings(request: Request, claims: SignedIn):
+        from selecta.admin import platform_settings
+
+        return run(request, claims, platform_settings.settings)
+
+    @app.put("/api/admin/settings/{key}")
+    def admin_set_setting(key: str, body: SettingBody, request: Request, claims: SignedIn):
+        from selecta.admin import platform_settings
+
+        return run(request, claims, lambda conn, actor: platform_settings.set_setting(
+            conn, actor, key, value=body.value, reason=body.reason, intent=body.intent()))
+
+    @app.post("/api/admin/settings/{key}/roll-back")
+    def admin_roll_back_setting(key: str, body: RollBackBody, request: Request,
+                                claims: SignedIn):
+        from selecta.admin import platform_settings
+
+        return run(request, claims, lambda conn, actor: platform_settings.roll_back(
+            conn, actor, key, to=body.to, reason=body.reason, intent=body.intent()))
+
+    @app.get("/api/support-contact")
+    def support_contact():
+        """The support address members see. Public: it is printed on every help link."""
+        from selecta.admin import platform_settings
+
+        with transaction(engine) as conn:
+            return {"email": platform_settings.support_email(conn)}
+
+    # --- one account's own limits (admin.account_limits) -------------------------------------
+
+    @app.get("/api/admin/customers/{user_id}/limits")
+    def admin_account_limits(user_id: str, request: Request, claims: SignedIn):
+        from selecta.admin import account_limits
+
+        return run(request, claims,
+                   lambda conn, actor: account_limits.limits(conn, actor, user_id))
+
+    @app.put("/api/admin/customers/{user_id}/limits/{kind}")
+    def admin_set_account_limit(user_id: str, kind: str, body: LimitBody, request: Request,
+                                claims: SignedIn):
+        from selecta.admin import account_limits
+
+        return run(request, claims, lambda conn, actor: account_limits.set_limit(
+            conn, actor, user_id, kind, value=body.value, reason=body.reason,
+            intent=body.intent()))
+
     # --- Stripe, live (admin.stripe_admin) ---------------------------------------------------
 
     @app.get("/api/admin/customers/{user_id}/stripe")
@@ -351,6 +475,16 @@ def install_routes(app: FastAPI, *, engine: Engine,
     def admin_system(request: Request, claims: SignedIn):
         return run(request, claims, console_reads.system)
 
+    @app.get("/api/admin/todo")
+    def admin_todo(request: Request, claims: SignedIn,
+                   status: str = Query(default="", max_length=16),
+                   area: str = Query(default="", max_length=32),
+                   who: str = Query(default="", max_length=16),
+                   q: str = Query(default="", max_length=200)):
+        # admin.todo_page: the repo's docs/todo items, read only
+        return run(request, claims, lambda conn, actor: todo_list.todo(
+            conn, actor, status=status, area=area, who=who, q=q))
+
     # --- staff ---------------------------------------------------------------------------------
 
     @app.get("/api/admin/staff")
@@ -361,19 +495,72 @@ def install_routes(app: FastAPI, *, engine: Engine,
 
         return run(request, claims, read)
 
+    def staff_org() -> workos_staff.Org:
+        return workos_staff.Org(getattr(app.state, "workos", None),
+                                getattr(app.state, "staff_organization_id", "") or "")
+
     @app.post("/api/admin/staff/roles", status_code=201)
     def admin_staff_assign(body: RoleBody, request: Request, claims: SignedIn):
-        return run(request, claims, lambda conn, actor: staff.assign_role(
-            conn, actor, user_id=body.user_id, role=body.role, scope=body.scope,
-            reason=body.reason, expires_at=body.expires_at, intent=body.intent()),
-            self_kind=alerts.ESCALATION)
+        def assign(conn: Connection, actor: Actor) -> dict:
+            made = staff.assign_role(
+                conn, actor, user_id=body.user_id, role=body.role, scope=body.scope,
+                reason=body.reason, expires_at=body.expires_at, intent=body.intent())
+            # admin.workos_staff: giving a role also adds them to the WorkOS staff organization
+            return {**made, "workos": workos_staff.after_assign(
+                conn, actor, staff_org(), body.user_id, body.reason)}
+
+        return run(request, claims, assign, self_kind=alerts.ESCALATION)
 
     @app.post("/api/admin/staff/roles/{assignment_id}/revoke")
     def admin_staff_revoke(assignment_id: str, body: Guarded, request: Request,
                            claims: SignedIn):
-        return run(request, claims, lambda conn, actor: staff.revoke_role(
-            conn, actor, assignment_id, reason=body.reason, intent=body.intent()),
-            self_kind=alerts.ESCALATION)
+        def revoke(conn: Connection, actor: Actor) -> dict:
+            done = staff.revoke_role(conn, actor, assignment_id, reason=body.reason,
+                                     intent=body.intent())
+            # admin.workos_staff: their last role going takes them out of the organization
+            return {**done, "workos": workos_staff.after_revoke(
+                conn, actor, staff_org(), done["user_id"], body.reason)}
+
+        return run(request, claims, revoke, self_kind=alerts.ESCALATION)
+
+    # --- the WorkOS staff organization (admin.workos_staff) -----------------------------------
+
+    @app.get("/api/admin/staff/workos")
+    def admin_staff_workos(request: Request, claims: SignedIn):
+        return run(request, claims,
+                   lambda conn, actor: workos_staff.organization(conn, actor, staff_org()))
+
+    @app.post("/api/admin/staff/workos/members", status_code=201)
+    def admin_staff_workos_add(body: StaffMemberBody, request: Request, claims: SignedIn):
+        return run(request, claims, lambda conn, actor: workos_staff.add_member(
+            conn, actor, staff_org(), body.user_id, reason=body.reason, intent=body.intent()))
+
+    @app.post("/api/admin/staff/workos/members/{membership_id}/remove")
+    def admin_staff_workos_remove(membership_id: str, body: Guarded, request: Request,
+                                  claims: SignedIn):
+        return run(request, claims, lambda conn, actor: workos_staff.remove_member(
+            conn, actor, staff_org(), membership_id, reason=body.reason, intent=body.intent()))
+
+    @app.post("/api/admin/staff/workos/invitations", status_code=201)
+    def admin_staff_workos_invite(body: InviteBody, request: Request, claims: SignedIn):
+        return run(request, claims, lambda conn, actor: workos_staff.invite(
+            conn, actor, staff_org(), body.email, reason=body.reason, intent=body.intent()))
+
+    def invitation(request: Request, claims: Claims, invitation_id: str, verb: str,
+                   body: Guarded) -> Any:
+        return run(request, claims, lambda conn, actor: workos_staff.change_invitation(
+            conn, actor, staff_org(), invitation_id, verb, reason=body.reason,
+            intent=body.intent()))
+
+    @app.post("/api/admin/staff/workos/invitations/{invitation_id}/resend")
+    def admin_staff_workos_resend(invitation_id: str, body: Guarded, request: Request,
+                                  claims: SignedIn):
+        return invitation(request, claims, invitation_id, "resend", body)
+
+    @app.post("/api/admin/staff/workos/invitations/{invitation_id}/revoke")
+    def admin_staff_workos_revoke(invitation_id: str, body: Guarded, request: Request,
+                                  claims: SignedIn):
+        return invitation(request, claims, invitation_id, "revoke", body)
 
     @app.post("/api/admin/staff/owners", status_code=202)
     def admin_staff_owner(body: OwnerBody, request: Request, claims: SignedIn):

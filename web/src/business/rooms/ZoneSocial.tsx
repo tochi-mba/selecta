@@ -27,7 +27,7 @@ export function ZoneSocial({ zone, rooms, off }: { zone: Zone; rooms: RoomsClien
   const [recap, setRecap] = useState<string[] | null>(null);
   // nothing to show until the room's social answer is in, or when a read came back without one
   if (!social.data?.on) return null;
-  const { settings, on, screens, lines, display_on: displayOn } = social.data;
+  const { settings, on, screens, lines, display_on: displayOn, covers_on: coversOn } = social.data;
   const anything = on.keeps || on.reactions || on.rounds || on.dedications || on.recap;
   if (!anything && !displayOn) return null;
   const run = async (work: () => Promise<unknown>, done?: string) => {
@@ -76,6 +76,7 @@ export function ZoneSocial({ zone, rooms, off }: { zone: Zone; rooms: RoomsClien
         {on.dedications && settings.dedications && <Check label="The screen shows dedications" checked={settings.screen_dedications} off={off} change={(screen_dedications) => void change({ screen_dedications })} />}
         {on.recap && settings.recap && <Check label="The screen shows tonight in numbers after closing" checked={settings.screen_recap} off={off} change={(screen_recap) => void change({ screen_recap })} />}
       </>}
+      {coversOn && <Check label="The screen shows album covers" checked={Boolean(settings.screen_covers)} off={off} change={(screen_covers) => void change({ screen_covers })} />}
     </>}
     {error && <p role="alert">{error}</p>}
   </fieldset>;

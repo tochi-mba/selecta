@@ -36,6 +36,9 @@ COPY README.md ./
 # without the copy and the setting below, maintenance leaves autoscaling out and no
 # worker is ever started.
 COPY infra/workers/pools.json ./infra/workers/pools.json
+# The console's read-only To-do page (admin.todo_page, admin/todo_list.py) lists these files; it
+# finds them from the working directory, /app.
+COPY docs/todo/items ./docs/todo/items
 # The three services start without torch: a build that can't import them fails here, not on Render.
 RUN uv pip install --system --no-cache --no-deps . \
     && SELECTA_MODE=cloud python -c "import selecta.api_cloud, selecta.gateway_cloud, selecta.maintain" \

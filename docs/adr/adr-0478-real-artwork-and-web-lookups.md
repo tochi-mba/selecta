@@ -51,7 +51,7 @@
 | TheAudioDB | Later, perhaps | Storing is allowed with credit; apps need a paid tier. |
 | AcoustID | No | Free for non-commercial use only. |
 | Deezer, Last.fm, Apple Search | No | Deezer: non-commercial, no local copies. Last.fm: a commercial agreement is needed and artwork is excluded. Apple: promotional use beside a store badge only. |
-| Discogs | Not read | Its terms page would not load on the day. |
+| Discogs | No | Checked again on 2026-12-06 (T-20261125-1749): its API Terms of Use (last updated 27 May 2025) and developer pages refuse automated reading, so only a search summary was seen. It says commercial use is generally allowed unless Discogs decides a use is prohibited, that some data is CC0 and some is "restricted data" under the terms, and that release images are defined separately from the data. The prohibited uses, the image and caching rules and any credit wording could not be read. Not used: the art and details already come from the file, MusicBrainz and the Cover Art Archive, and Discogs would need a person to read the full terms first. |
 
 ## Owner steps
 

@@ -7,10 +7,10 @@ Mounts the four Studio routes owned by `stem_studio` and `stem_studio.auto_arran
 - `POST /api/mix/{position}/studio/use`: save the custom grid shape on the mix and queue render
 """
 
+import functools
 import json
 import re
 from collections.abc import Callable
-from pathlib import Path
 from typing import Any
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
@@ -24,10 +24,11 @@ from selecta.business.weight import business_policy
 from selecta.cloud_brain.mixes_routes import FLAGS as MIX_FLAGS
 from selecta.cloud_brain.mixes_routes import _check_order, _Open, cloud_state, payload
 from selecta.engine_store import EngineStore
+from selecta.identity.route_access import allowed_principal
 from selecta.identity.tokens import Claims
 from selecta.persistence import transaction
 from selecta.storage.artifacts import Buckets
-from selecta.storage.objects import ObjectClient, R2Error
+from selecta.storage.objects import ObjectClient, R2Error, read_to
 from selecta.studio import LANES, SIDES, clean_shape
 from selecta.work.cloud_ports import CloudJobEntitlements
 from selecta.work.store import JobStore
@@ -81,9 +82,7 @@ def install(
         action: WorkspaceAction,
         extra_flags: tuple[str, ...] = ("stem_studio",),
     ):
-        found = principal_for(engine, claims, request.headers.get("x-workspace-id"))
-        if not found.can(action):
-            raise HTTPException(status_code=403, detail={"code": "not_allowed"})
+        found = allowed_principal(principal_for, engine, request, claims, action)
         if rules is not None:
             from selecta.flags import cloud_gate
 
@@ -92,13 +91,7 @@ def install(
                     cloud_gate.require(conn, found, flag_id, rules)
         return found
 
-    def _read_object(key: str, destination: Path) -> Path:
-        client = object_client_factory()
-        try:
-            client.get_object(buckets.derived, key, destination)
-        finally:
-            getattr(client, "close", lambda: None)()
-        return destination
+    _read_object = functools.partial(read_to, object_client_factory, buckets.derived)
 
     @app.post("/api/mix/{position}/studio")
     def open_cloud_studio(

@@ -2,7 +2,7 @@
 
 ADR-0479, Phase 7 step 4. Discovery's links (`seam_book`) and the pairs its exhaustive sweep has
 compared (`discovery_comparisons`) move onto the engine store together, on the Desktop (SQLite,
-behind `core.engine_store`, off by default) and in Cloud (PostgreSQL, behind `cloud.brain` and the
+behind `core.engine_store`, on by default since 6 Dec 2026) and in Cloud (PostgreSQL, behind `cloud.brain` and the
 Desktop owner `discover.harmonic`). The listening study moves on the Desktop only. Code:
 `engine_store/discovery.py` and `engine_store/listening.py` (the store side),
 `discovery/search.py`, `discovery/sweep.py` and `listening.py` (every rule, and the old path),

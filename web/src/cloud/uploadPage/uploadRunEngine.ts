@@ -10,7 +10,7 @@ import { isChecking, waitForCheck } from '../uploadChecks';
 import { resumableFor, sendParts, unfinishedUploads, type UploadDone, type UploadEntry, type UploadSession, type UploadStatus } from '../uploadParts';
 import { keepsGoing } from './uploadKeep';
 import { CHECK_FAILED, CONNECTION_LOST, DECLINED, endWords, memberWords, NO_ROOM, NO_ROOM_REST, NOT_AUDIO, NOT_FINISHED, NOT_READABLE, NOT_STARTED, RAN_OUT_OF_TIME, RIGHTS_FIRST, SAME_IN_LIST, SERVICE_DOWN, songs } from './uploadPageWords';
-import { patch, publish, publishSoon, type Attestation, type Entry, type FailWhy, type Halt, type Run } from './uploadRunState';
+import { patch, publish, type Attestation, type FailWhy, type Halt, type Run } from './uploadRunState';
 import { browserPut, progressFetch, type Put } from './uploadTransport';
 
 // The upload run's work (`cloud.upload_page`): for each chosen song, read it, ask the cloud
@@ -92,7 +92,7 @@ async function waitToRetry(run: Run, attempt: number, signal: AbortSignal): Prom
     const browserOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
     const waitReason = browserOffline || getConnection().status === 'offline' ? 'offline' : 'unreachable';
     publish(run, { offline: true, waitReason, rate: null, stalled: false });
-    await waitForOnline(signal).catch(() => undefined);
+    await waitForOnline(signal).catch(() => undefined); // the wait ends either way; a stop is checked just below
     // the wait is over: the bar is not called still for the time it waited
     run.movedAt = Date.now();
     if (!signal.aborted) publish(run, { offline: false, waitReason: null });
@@ -165,7 +165,7 @@ export function letGo(run: Run, sessionId: string): void {
   const deps = run.deps;
   if (!deps) return;
   run.claimed.delete(sessionId);
-  void deps.api(`/uploads/${encodeURIComponent(sessionId)}`, { method: 'DELETE' }, deps.workspaceId).catch(() => undefined);
+  void deps.api(`/uploads/${encodeURIComponent(sessionId)}`, { method: 'DELETE' }, deps.workspaceId).catch(() => undefined); // best effort: the server lets an unfinished session lapse anyway
 }
 
 /** Tell the account and the Library that songs arrived, at most every few seconds. */
@@ -532,6 +532,7 @@ async function checksAnswered(run: Run, signal: AbortSignal): Promise<void> {
 
 function topUp(run: Run, signal: AbortSignal): void {
   if (run.preparing || signal.aborted || run.ready.length >= UPLOAD_TUNING.filesAtOnce || !waitingIds(run).length) return;
+  // prepare settles each song's own failure; a throw ends only this round, and the next topUp reads again
   run.preparing = prepare(run, signal).catch(() => undefined).finally(() => { run.preparing = null; });
 }
 
@@ -571,6 +572,7 @@ export function wake(run: Run): void {
   if (!signal || signal.aborted || !run.deps) return;
   while (run.active < Math.max(1, UPLOAD_TUNING.filesAtOnce)) {
     run.active += 1;
+    // sendOne settles each song's own failure; a throw ends only this lane, and the run ends with the last one
     void worker(run, signal).catch(() => undefined).finally(() => {
       run.active -= 1;
       if (run.active === 0) run.idle?.();

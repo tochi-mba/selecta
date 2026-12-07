@@ -1,5 +1,5 @@
 import { type PointerEvent, useEffect, useRef, useState } from 'react';
-import { ApiError, MixItem, SongRow, Status } from '../api';
+import { ApiError, SongRow, Status } from '../api';
 import { useApi } from '../requestContext';
 import { flagOn, useFlags } from '../flags';
 import { ScopeTag } from './MixIntent';
@@ -76,7 +76,7 @@ export function MixSetup({ status, mix, refreshStatus, notify, onClose, songs, o
 
   const changedElsewhere = (error: unknown) => error instanceof ApiError && error.code === 'setting_changed';
   const newerSteering = async () => {
-    const fresh = await get<Status>('/status').catch(() => null);
+    const fresh = await get<Status>('/status').catch(() => null); // no fresh status: the steering last shown is used
     refreshStatus();
     return fresh?.steering ?? status.steering;
   };
@@ -89,7 +89,7 @@ export function MixSetup({ status, mix, refreshStatus, notify, onClose, songs, o
     const work = steerQueue.current.then(async () => {
       await post('/steer', seen ? { action, value, expected: seen() } : { action, value });
     });
-    steerQueue.current = work.catch(() => {});
+    steerQueue.current = work.catch(() => { /* the queue only orders writes; the caller gets work and its failure */ });
     return work;
   };
   useEffect(() => {

@@ -22,21 +22,6 @@ export type Mood =
   | 'failed'
   | 'disconnected';
 
-export const MOODS: readonly Mood[] = [
-  'asleep',
-  'idle',
-  'attentive',
-  'sent',
-  'thinking',
-  'working',
-  'speaking',
-  'needs_you',
-  'blocked',
-  'done',
-  'failed',
-  'disconnected',
-];
-
 export const TRICKS = ['surprise', 'love', 'random', 'inspect', 'angry'] as const;
 export type Trick = (typeof TRICKS)[number];
 

@@ -28,7 +28,7 @@ from typing import Any
 from selecta.persistence import transaction
 from selecta.rooms import plays
 from selecta.rooms.host_features import SOCIAL, HostFeatures, offered, on_screen
-from selecta.rooms.ports import SongSummary
+from selecta.rooms.ports import SongSummary, song_json
 from selecta.rooms.store import RoomContext, load_room, resolve_now
 from selecta.rooms.views import now_playing_for, screens_live
 
@@ -109,17 +109,6 @@ def build(
     return pulse
 
 
-def _song(song: SongSummary | None) -> dict[str, Any] | None:
-    if song is None:
-        return None
-    return {
-        "song_id": song.song_id,
-        "title": song.title,
-        "artist": song.artist,
-        "length_s": song.length_s,
-    }
-
-
 def pulse_json(pulse: Pulse) -> dict[str, Any]:
     play = pulse.play
     reactions = pulse.features.get("reactions", False)
@@ -129,7 +118,7 @@ def pulse_json(pulse: Pulse) -> dict[str, Any]:
         "screen": pulse.screen,
         "features": dict(pulse.features),
         "shows": dict(pulse.shows),
-        "song": _song(pulse.song),
+        "song": song_json(pulse.song),
         "paused": pulse.paused,
         "play": None
         if play is None
@@ -142,7 +131,7 @@ def pulse_json(pulse: Pulse) -> dict[str, Any]:
             "blends": play.blends if reactions else 0,
             "blend": None
             if pulse.blend_from is None or not reactions
-            else {"from": _song(pulse.blend_from), "until": pulse.blend_until},
+            else {"from": song_json(pulse.blend_from), "until": pulse.blend_until},
         },
         **pulse.extras,
     }

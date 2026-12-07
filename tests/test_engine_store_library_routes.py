@@ -34,7 +34,7 @@ FLAG_ON = "+core.engine_store"
 
 
 def _library(home: Path, music: Path) -> None:
-    flags.use("")
+    flags.use("-core.engine_store")
     conn = db.connect(Settings(home).db_path)
     for song_id in range(1, 8):
         path = music / f"song-{song_id}.flac"
@@ -158,7 +158,7 @@ def test_every_library_call_through_the_store_answers_as_the_old_path(homes, cou
     client_on = TestClient(create_app(Settings(on), on / "no-web"))
     client_off = TestClient(create_app(Settings(off), off / "no-web"))
     for method, path, data in CALLS:
-        flags.use("")
+        flags.use("-core.engine_store")
         expected = _call(client_off, method, path, data)
         flags.use(FLAG_ON)
         before = counted["n"]
@@ -195,7 +195,7 @@ def test_the_scattered_reads_answer_alike_through_the_store(homes, counted):
         finally:
             conn.close()
 
-    flags.use("")
+    flags.use("-core.engine_store")
     expected = reads(off)
     flags.use(FLAG_ON)
     before = counted["n"]
@@ -213,7 +213,7 @@ def test_a_relink_through_the_store_keeps_every_id(tmp_path):
         tags = FLAC(path)
         tags["title"], tags["artist"] = name, "Someone"
         tags.save()
-    flags.use("")
+    flags.use("-core.engine_store")
     copy = tmp_path / "copy.sqlite"
     conn = db.connect(copy)
     for song_id, name in ((7, "a.flac"), (9, "b.flac")):
@@ -240,7 +240,7 @@ def test_a_relink_through_the_store_keeps_every_id(tmp_path):
         assert preview["references"]["corrections"] == 1
         commit_relink(conn, str(old), str(new), preview["token"])
         conn.close()
-        flags.use("")
+        flags.use("-core.engine_store")
         conn = db.connect(copy)
         expected = preview_relink(conn, str(old), str(new))
         commit_relink(conn, str(old), str(new), expected["token"])

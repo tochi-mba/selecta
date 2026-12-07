@@ -24,7 +24,7 @@ from selecta.persistence import transaction
 from selecta.storage import personal_rights, upload_checks, upload_identity, upload_preview
 from selecta.storage.artifacts import Buckets
 from selecta.storage.failures import storage_failure
-from selecta.storage.ids import require_id
+from selecta.storage.ids import is_id, require_id
 from selecta.storage.objects import ObjectClient, R2Error
 from selecta.storage.ports import (
     DuplicatePort,
@@ -99,6 +99,17 @@ class ChecksRequest(BaseModel):
     """The uploads a page is waiting on a worker's check for (`storage.upload_check_worker`)."""
 
     ids: list[str] = Field(min_length=1, max_length=upload_checks.MOST_AT_ONCE)
+
+
+# The most unfinished uploads one `POST /api/uploads/clear` lets go: each still ends its staged
+# upload in object storage, one after another, so a request stays a few seconds at most.
+CLEAR_AT_ONCE = 50
+
+
+class ClearRequest(BaseModel):
+    """Unfinished uploads to let go together (`storage.clear_uploads_together`)."""
+
+    ids: list[str] = Field(min_length=1, max_length=CLEAR_AT_ONCE)
 
 
 class _QuotaAdapter(QuotaPort):
@@ -611,6 +622,32 @@ def install_routes(
         except (SessionNotFound, InvalidState, R2Error, ValueError) as error:
             raise map_error(error) from error
         return _outcome_json(outcome)
+
+    @app.post("/api/uploads/clear")
+    def clear_uploads(
+        body: ClearRequest,
+        request: Request,
+        claims: Claims = Depends(current_claims),
+    ):
+        """Let several unfinished uploads go in one request, each exactly as
+        `DELETE /api/uploads/{session_id}` would (Upload music's Clear them,
+        `storage.clear_uploads_together`). Each ends in its own transaction, so one already
+        accepted, already gone or another account's leaves the rest cleared. The answer names
+        only the ones let go, so another account's id reads exactly as a missing one."""
+        workspace_id = workspace(request, claims)
+        cleared: list[str] = []
+        try:
+            with service() as (uploads, _client):
+                for session_id in dict.fromkeys(item for item in body.ids if is_id(item)):
+                    try:
+                        with transaction(engine, workspace_id) as conn:
+                            uploads.cancel(conn, session_id, workspace_id=workspace_id)
+                    except (SessionNotFound, InvalidState):
+                        continue
+                    cleared.append(session_id)
+        except (R2Error, ValueError) as error:
+            raise map_error(error) from error
+        return {"cleared": cleared}
 
 
 def _outcome_json(outcome: Outcome, *, rejection_code: str | None = None) -> dict[str, Any]:

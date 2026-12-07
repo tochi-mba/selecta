@@ -96,7 +96,7 @@ export function LucyFace({
     let active = true;
     void load().then(() => {
       if (active) setReady(true);
-    }).catch(() => {});
+    }).catch(() => { /* a face that will not load stays the still one */ });
     return () => { active = false; };
   }, [shouldWake, still, ready, load]);
 

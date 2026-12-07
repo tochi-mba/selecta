@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Drawer } from '../ui/controls';
 import { Icon, type IconName } from '../ui/Icon';
 import { PageLink } from '../shell/PageLink';
@@ -20,7 +21,7 @@ export function markFor(kind: DeviceKind | undefined): IconName {
   return 'speaker';
 }
 
-export function PlayOnSheet({ list, words, underWay, asking, startingHere, hereKind, hereWarning, devicesPath, onPress, onClose, choosing = null }: {
+export function PlayOnSheet({ list, words, underWay, asking, startingHere, hereKind, hereWarning, devicesPath, onPress, onClose, choosing = null, extra = null }: {
   list: PlayOnList;
   words: ChipWords | null;
   underWay: boolean;
@@ -38,6 +39,8 @@ export function PlayOnSheet({ list, words, underWay, asking, startingHere, hereK
   /** T-20261130-8953: opened by Play to choose where the music plays (ADR-0475 rule 4), in place of
    * the older Where should the music play? dialog: a note, and Make this my default */
   choosing?: { note: string | null; makeDefault: boolean; setMakeDefault: (on: boolean) => void } | null;
+  /** more choices for the music under way, under the list (devices.sleep_timer's sleep timer) */
+  extra?: ReactNode;
 }) {
   const busy = stillAsking(asking) || startingHere;
   const said = (row: PlayOnRow) => (asking && asking.deviceId === row.deviceId ? askWords(asking.phase, row.name) : null);
@@ -84,6 +87,7 @@ export function PlayOnSheet({ list, words, underWay, asking, startingHere, hereK
             <p>Open SelectaDJ on one of them to play there.</p>
           </details>
         )}
+        {extra}
         {choosing && (
           <label className="play-on-default" data-testid="play-on-default">
             <input type="checkbox" checked={choosing.makeDefault} onChange={(event) => choosing.setMakeDefault(event.target.checked)} />

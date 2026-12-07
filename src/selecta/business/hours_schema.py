@@ -26,18 +26,13 @@ from __future__ import annotations
 import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 
-from selecta.persistence import Epoch, Id, metadata
+from selecta.persistence import Epoch, Id, metadata, one_of
 
 JSONColumn = sa.JSON().with_variant(postgresql.JSONB(), "postgresql")
 
 OVERRIDE_KINDS = ("stay_open_late", "close_now")
 ZONE_STATES = ("closed", "warming", "opening", "open", "closing")
 CLOSING_MODES = ("natural", "exact")
-
-
-def _one_of(column: str, values: tuple[str, ...]) -> sa.TextClause:
-    allowed = ", ".join(f"'{value}'" for value in values)
-    return sa.text(f"{column} IN ({allowed})")
 
 
 venue_hours = sa.Table(
@@ -89,7 +84,7 @@ venue_hour_overrides = sa.Table(
     sa.Column("created_at", Epoch, nullable=False),
     sa.Column("undone_at", Epoch),
     sa.Column("undone_by", Id),
-    sa.CheckConstraint(_one_of("kind", OVERRIDE_KINDS), name="kind"),
+    sa.CheckConstraint(one_of("kind", OVERRIDE_KINDS), name="kind"),
     sa.Index("ix_venue_hour_overrides_workspace_id", "workspace_id"),
     sa.Index("ix_venue_hour_overrides_venue_id_opening_date", "venue_id", "opening_date"),
 )
@@ -129,7 +124,7 @@ zone_clock_events = sa.Table(
     sa.Column("term", sa.BigInteger, nullable=False),
     sa.Column("computed_at", Epoch, nullable=False),
     sa.Column("outbox_id", sa.BigInteger),
-    sa.CheckConstraint(_one_of("state", ZONE_STATES), name="state"),
+    sa.CheckConstraint(one_of("state", ZONE_STATES), name="state"),
     sa.UniqueConstraint("zone_id", "state", "at"),
     sa.Index("ix_zone_clock_events_workspace_id", "workspace_id"),
 )
@@ -148,7 +143,7 @@ zone_commands = sa.Table(
     sa.Column("received_at", Epoch, nullable=False),
     sa.Column("outcome", sa.String(16), nullable=False),
     sa.Column("reason", sa.Text),
-    sa.CheckConstraint(_one_of("outcome", ("applied", "dropped")), name="outcome"),
+    sa.CheckConstraint(one_of("outcome", ("applied", "dropped")), name="outcome"),
     sa.Index("ix_zone_commands_workspace_id", "workspace_id"),
     sa.Index("ix_zone_commands_zone_id_received_at", "zone_id", "received_at"),
 )
@@ -177,7 +172,7 @@ venue_closing_modes = sa.Table(
     sa.Column("closing_mode", sa.String(16), nullable=False),
     sa.Column("updated_by", Id, nullable=False),
     sa.Column("updated_at", Epoch, nullable=False),
-    sa.CheckConstraint(_one_of("closing_mode", CLOSING_MODES), name="mode"),
+    sa.CheckConstraint(one_of("closing_mode", CLOSING_MODES), name="mode"),
     sa.Index("ix_venue_closing_modes_workspace_id", "workspace_id"),
 )
 

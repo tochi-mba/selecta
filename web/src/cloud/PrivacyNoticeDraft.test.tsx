@@ -45,6 +45,8 @@ describe('the draft privacy notice', () => {
     const text = PRIVACY_NOTICE_DRAFT.flatMap((section) => section.paragraphs).join(' ');
     // a device song's row holds more than a title, an artist and a fingerprint, and never the audio
     for (const word of ['album, genre, year, length and file format', 'tempo, beats, key, sections and loudness', 'a fingerprint of the file', 'never uploaded', 'File names, folders and the audio itself are not kept']) expect(text).toContain(word);
+    // T-20261203-0cc0 and T-20261125-f8dd: the bar facts, the clip hash, and what the file hash is used for
+    for (const word of ['harmony (chroma), tone colour (MFCC), drum pattern', 'its SHA-256 hash', 'a hash of the clip, never the clip itself', 'we use it only to recognise your songs', 'never to find out who else holds a recording']) expect(text).toContain(word);
     // T-20261129-8d8e: Lucy keeps device names, and the notice says so
     for (const word of ['the names you gave your devices', 'which of them are open', 'what is playing', 'the names and songs of your mixes', 'the songs waiting in a room you have open']) expect(text).toContain(word);
     // the room's social features, the survey and the free first room

@@ -139,6 +139,7 @@ def parse_offer_prices(data: Any) -> dict[str, OfferPrice]:
 
 def offer_prices(environ: Mapping[str, str] | None = None) -> dict[str, OfferPrice]:
     """The offers on sale. Empty when the setting is unset, empty or does not parse."""
+    # lucy_packs.catalogue reads its own setting the same way, with its own parser and warning
     raw = (os.environ if environ is None else environ).get(PRICES_ENV, "").strip()
     if not raw:
         return {}
@@ -233,8 +234,17 @@ def held_addon(
 
 
 def storage_limit(conn: Connection, workspace_id: str, plan: plans.Plan) -> int:
-    """The workspace's hosted storage limit: the plan's own, or, on a plan whose storage comes
-    from an add-on, the add-on's size when it holds one (the trial locker when it doesn't)."""
+    """The workspace's hosted storage limit: staff's own number for this account when it has one
+    (`admin.account_limits`), else what its plan and add-on give (`plan_storage_limit`)."""
+    from selecta.admin import account_limits
+
+    own = account_limits.own_limit(conn, workspace_id, account_limits.STORAGE)
+    return plan_storage_limit(conn, workspace_id, plan) if own is None else int(own)
+
+
+def plan_storage_limit(conn: Connection, workspace_id: str, plan: plans.Plan) -> int:
+    """The plan's own storage limit, or, on a plan whose storage comes from an add-on, the
+    add-on's size when it holds one (the trial locker when it doesn't)."""
     if not plan.storage_from_addon:
         return plan.storage_bytes
     held = held_addon(conn, workspace_id)
@@ -243,15 +253,16 @@ def storage_limit(conn: Connection, workspace_id: str, plan: plans.Plan) -> int:
 
 
 def apply_storage_limit(conn: Connection, workspace_id: str) -> None:
-    """Set the workspace's storage limit from its plan now, and its add-on on a plan whose
-    storage comes from one. A plan before v3 is set exactly as it always was."""
+    """Set the workspace's storage limit from its plan now, its add-on on a plan whose storage
+    comes from one, and staff's own number for the account when it has one. Every path that
+    changes a plan (webhooks, maintenance, staff overrides) sets the limit through here."""
     from selecta.billing import stripe_sync
     from selecta.usage import quota
 
     entitlement = stripe_sync.effective_entitlement(conn, workspace_id)
     plan = plans.plan_for(entitlement.plan_id, entitlement.plan_version)
-    limit = storage_limit(conn, workspace_id, plan) if plan.storage_from_addon else None
-    quota.set_limit(conn, workspace_id, plan, limit_bytes=limit)
+    quota.set_limit(conn, workspace_id, plan,
+                    limit_bytes=storage_limit(conn, workspace_id, plan))
 
 
 def yearly_saving_pence(month_pence: int, year_pence: int) -> int:
@@ -309,6 +320,7 @@ __all__ = [
     "parse_offer_prices",
     "price_id_for",
     "public_catalogue",
+    "plan_storage_limit",
     "storage_limit",
     "yearly_saving_pence",
 ]

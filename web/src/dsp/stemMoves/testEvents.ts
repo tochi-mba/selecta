@@ -1,5 +1,5 @@
-/** A stem plan flattened into timed events, in the SeamEvent vocabulary of seams.ts with the
- * stem each event drives ('mix' for a deck's full mix). */
+/** Test support: a stem plan flattened into timed events, in the SeamEvent vocabulary of
+ * seams.ts, with the stem each event drives ('mix' for a deck's full mix). */
 
 import type { StemName, StemSeamPlan, StemSide } from './types';
 

@@ -307,6 +307,7 @@ def test_worker_processes_get_no_pipe_and_know_the_app(tmp_path, monkeypatch):
 
 
 def test_with_the_flag_off_the_app_is_unchanged(tmp_path, monkeypatch):
+    flags.use(f"-{local_host.FLAG}")
     assert not flags.on(local_host.FLAG)
     library(tmp_path, analysed=[1, 2])
     with db.connect(Settings(tmp_path).db_path) as conn:

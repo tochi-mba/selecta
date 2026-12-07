@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import sqlalchemy as sa
 
-from selecta.persistence import Epoch, Id, metadata
+from selecta.persistence import Epoch, Id, metadata, one_of, organisation_tenant
 
 MODES = ("staff_approve", "auto_accept", "off")
 GUEST_STATUSES = ("active", "removed", "banned")
@@ -26,22 +26,11 @@ DECIDER_KINDS = ("person", "device", "auto", "system")
 Hash = sa.String(64)
 
 
-def _one_of(column: str, values: tuple[str, ...]) -> str:
-    return f"{column} IN ({', '.join(repr(value) for value in values)})"
-
-
-def _tenant() -> list[sa.Column]:
-    return [
-        sa.Column("workspace_id", Id, nullable=False, index=True),
-        sa.Column("organisation_id", Id, nullable=False, index=True),
-    ]
-
-
 business_zone_rooms = sa.Table(
     "business_zone_rooms",
     metadata,
     sa.Column("id", Id, primary_key=True),
-    *_tenant(),
+    *organisation_tenant(),
     sa.Column("venue_id", Id, nullable=False, index=True),
     sa.Column("zone_id", Id, nullable=False, unique=True),
     sa.Column("code_hash", Hash, nullable=False, unique=True),
@@ -61,14 +50,14 @@ business_zone_rooms = sa.Table(
     sa.Column("limits", sa.JSON, nullable=False),
     sa.Column("created_at", Epoch, nullable=False),
     sa.Column("updated_at", Epoch, nullable=False),
-    sa.CheckConstraint(_one_of("mode", MODES), name="mode"),
+    sa.CheckConstraint(one_of("mode", MODES), name="mode"),
 )
 
 business_zone_room_retired_codes = sa.Table(
     "business_zone_room_retired_codes",
     metadata,
     sa.Column("id", Id, primary_key=True),
-    *_tenant(),
+    *organisation_tenant(),
     sa.Column(
         "room_id", Id, sa.ForeignKey("business_zone_rooms.id", ondelete="CASCADE"),
         nullable=False, index=True,
@@ -82,7 +71,7 @@ business_zone_room_guests = sa.Table(
     "business_zone_room_guests",
     metadata,
     sa.Column("id", Id, primary_key=True),
-    *_tenant(),
+    *organisation_tenant(),
     sa.Column(
         "room_id", Id, sa.ForeignKey("business_zone_rooms.id", ondelete="CASCADE"),
         nullable=False, index=True,
@@ -94,7 +83,7 @@ business_zone_room_guests = sa.Table(
     sa.Column("banned_until", Epoch, nullable=True),
     sa.Column("joined_at", Epoch, nullable=False),
     sa.Column("last_seen", Epoch, nullable=False, index=True),
-    sa.CheckConstraint(_one_of("status", GUEST_STATUSES), name="status"),
+    sa.CheckConstraint(one_of("status", GUEST_STATUSES), name="status"),
     sa.Index("ix_business_zone_room_guests_room_ip", "room_id", "ip_hash"),
 )
 
@@ -102,7 +91,7 @@ business_zone_room_requests = sa.Table(
     "business_zone_room_requests",
     metadata,
     sa.Column("id", Id, primary_key=True),
-    *_tenant(),
+    *organisation_tenant(),
     sa.Column(
         "room_id", Id, sa.ForeignKey("business_zone_rooms.id", ondelete="CASCADE"),
         nullable=False, index=True,
@@ -125,7 +114,7 @@ business_zone_room_requests = sa.Table(
     sa.Column("created_at", Epoch, nullable=False),
     sa.Column("resolved_at", Epoch, nullable=True),
     sa.Column("snapshot_version", sa.Integer, nullable=True),
-    sa.CheckConstraint(_one_of("status", REQUEST_STATUSES), name="status"),
+    sa.CheckConstraint(one_of("status", REQUEST_STATUSES), name="status"),
 )
 
 sa.Index(
@@ -141,7 +130,7 @@ business_zone_room_votes = sa.Table(
     "business_zone_room_votes",
     metadata,
     sa.Column("id", Id, primary_key=True),
-    *_tenant(),
+    *organisation_tenant(),
     sa.Column(
         "request_id", Id,
         sa.ForeignKey("business_zone_room_requests.id", ondelete="CASCADE"), nullable=False,
@@ -158,7 +147,7 @@ business_venue_networks = sa.Table(
     "business_venue_networks",
     metadata,
     sa.Column("id", Id, primary_key=True),
-    *_tenant(),
+    *organisation_tenant(),
     sa.Column("venue_id", Id, nullable=False, index=True),
     sa.Column("address_hash", Hash, nullable=False, index=True),
     sa.Column("seen_at", Epoch, nullable=False),
@@ -169,7 +158,7 @@ business_staff_presence = sa.Table(
     "business_staff_presence",
     metadata,
     sa.Column("id", Id, primary_key=True),
-    *_tenant(),
+    *organisation_tenant(),
     sa.Column("venue_id", Id, nullable=False, index=True),
     sa.Column("actor_kind", sa.String(16), nullable=False),
     sa.Column("actor_id", sa.String(64), nullable=False),

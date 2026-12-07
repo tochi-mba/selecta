@@ -1,10 +1,11 @@
-import { useContext, useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { HolderContext } from '../devices/controller';
-import { dirPicker, type ImportSummary } from '../media';
+import { dirPicker, makeResolver, type ImportSummary } from '../media';
 import { Menu, Status } from '../ui/controls';
 import { countOf } from '../ui/format';
 import { Icon } from '../ui/Icon';
 import { Library } from '../views/Library';
+import type { PreviewSource } from '../views/rowPreview';
 import type { ViewProps } from '../views/shared';
 import { ConnectMusic, summaryWords, type ConnectMusicHandle } from './ConnectMusic';
 import { formatCount } from './ImportStatus';
@@ -122,6 +123,7 @@ export function CloudLibrary({ shared, connected, connect, cloudStorage = false,
   const { openStore } = connect;
   useEffect(() => {
     let live = true;
+    // the kept-here count is extra and stays unknown when the store will not open
     void openStore().then((opened) => opened.all()).then((songs) => { if (live) setKeptHere(songs.length); }).catch(() => undefined);
     return () => { live = false; };
   }, [openStore, playable]);
@@ -132,6 +134,11 @@ export function CloudLibrary({ shared, connected, connect, cloudStorage = false,
     return `${formatCount(playable)} of ${ofDeviceSongs(wanted, inCloud)} can now play here.${failed}`;
   };
   const connectProps = { ...connect, doneWords, onResultDismissed: setResultSeen };
+  // library.row_preview: a row's preview plays the file on this device, read here and never sent
+  const preview = useMemo<PreviewSource>(() => async (songId) => {
+    const track = await makeResolver(await openStore())(songId);
+    return track ? URL.createObjectURL(new Blob([await track.data()])) : null;
+  }, [openStore]);
 
   if (connected === 0) {
     return (
@@ -176,7 +183,7 @@ export function CloudLibrary({ shared, connected, connect, cloudStorage = false,
       </Menu>
     );
   return (
-    <Library {...shared} browser={{ action }} lead={(
+    <Library {...shared} browser={{ action, preview }} lead={(
       <div className="lw-lead">
         {places ? <PlacesNote accountId={places.accountId} />
           : whereWords(cloudStorage, uploads) && <p className="lw-remote-line" data-testid="library-where-line"><Icon name="music" size="toolbar" /><span>{whereWords(cloudStorage, uploads)}</span></p>}

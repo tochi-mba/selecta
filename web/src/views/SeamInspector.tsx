@@ -1,5 +1,5 @@
 import { useContext, useEffect, useId, useRef, useState } from 'react';
-import { ApiError, MixItem, SeamOptions, SeamSettings } from '../api';
+import { MixItem, SeamOptions, SeamSettings } from '../api';
 import { useApi } from '../requestContext';
 import { flagOn, useFlags } from '../flags';
 import { cleanMoveName, clock, triedWords } from '../lib';

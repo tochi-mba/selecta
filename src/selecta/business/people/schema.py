@@ -29,7 +29,7 @@ from __future__ import annotations
 import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 
-from selecta.persistence import Epoch, Id, metadata
+from selecta.persistence import Epoch, Id, metadata, one_of
 
 Json = sa.JSON().with_variant(postgresql.JSONB(), "postgresql")
 Hash = sa.String(64)
@@ -42,11 +42,8 @@ PILOT_STATUSES = ("pending", "active", "ended", "converted")
 SSO_KINDS = ("saml", "oidc")
 
 
-def _one_of(column: str, values: tuple[str, ...]) -> str:
-    return f"{column} IN ({', '.join(repr(value) for value in values)})"
-
-
 def _tenant() -> list[sa.Column]:
+    # not persistence.organisation_tenant: organisation_id is unindexed here, as migrated
     return [
         sa.Column("workspace_id", Id, nullable=False, index=True),
         sa.Column("organisation_id", Id, nullable=False),
@@ -68,9 +65,9 @@ business_members = sa.Table(
     sa.Column("joined_at", Epoch, nullable=False),
     sa.Column("removed_at", Epoch),
     sa.Column("removed_by", Id),
-    sa.CheckConstraint(_one_of("status", MEMBER_STATUSES), name="status"),
-    sa.CheckConstraint(_one_of("source", MEMBER_SOURCES), name="source"),
-    sa.CheckConstraint(f"org_role IS NULL OR {_one_of('org_role', ORG_ROLES)}", name="org_role"),
+    sa.CheckConstraint(one_of("status", MEMBER_STATUSES), name="status"),
+    sa.CheckConstraint(one_of("source", MEMBER_SOURCES), name="source"),
+    sa.CheckConstraint(f"org_role IS NULL OR {one_of('org_role', ORG_ROLES)}", name="org_role"),
     sa.UniqueConstraint("workspace_id", "user_id", name="uq_business_members_workspace_user"),
 )
 
@@ -84,7 +81,7 @@ business_venue_roles = sa.Table(
     sa.Column("role", sa.String(16), nullable=False),
     sa.Column("granted_by", Id),
     sa.Column("created_at", Epoch, nullable=False),
-    sa.CheckConstraint(_one_of("role", VENUE_ROLES), name="role"),
+    sa.CheckConstraint(one_of("role", VENUE_ROLES), name="role"),
     sa.UniqueConstraint(
         "workspace_id", "user_id", "venue_id", name="uq_business_venue_roles_user_venue"
     ),
@@ -196,7 +193,7 @@ business_sso_connections = sa.Table(
     sa.Column("status", sa.String(16), nullable=False, default="draft"),
     sa.Column("created_at", Epoch, nullable=False),
     sa.Column("updated_at", Epoch, nullable=False),
-    sa.CheckConstraint(_one_of("kind", SSO_KINDS), name="kind"),
+    sa.CheckConstraint(one_of("kind", SSO_KINDS), name="kind"),
 )
 
 business_sso_group_maps = sa.Table(
@@ -236,7 +233,7 @@ business_pilots = sa.Table(
     sa.Column("ended_at", Epoch),
     sa.Column("converted_at", Epoch),
     sa.Column("purge_after", Epoch),
-    sa.CheckConstraint(_one_of("status", PILOT_STATUSES), name="status"),
+    sa.CheckConstraint(one_of("status", PILOT_STATUSES), name="status"),
 )
 
 business_activity = sa.Table(

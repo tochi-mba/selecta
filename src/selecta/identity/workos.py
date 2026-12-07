@@ -1,5 +1,6 @@
 """A small WorkOS User Management client: look up users, list and end sessions, delete users,
-and send a verification email again.
+send a verification email again, and the staff organization's memberships, invitations and
+each member's MFA factors (checked against WorkOS's API reference, T-20261124-911c).
 
 Selecta keeps its own account records in step with WorkOS (§7A), and these are the only WorkOS
 calls it needs. The client is plain httpx with an injectable transport, so tests pass an
@@ -136,6 +137,26 @@ def _session(payload: Any, user_id: str) -> WorkOSSession | None:
     )
 
 
+def _membership(payload: Any) -> dict[str, Any]:
+    if not isinstance(payload, dict) or not _text(payload.get("id")):
+        raise WorkOSError("WorkOS returned a membership without an id.")
+    user = payload.get("user") if isinstance(payload.get("user"), dict) else {}
+    role = payload.get("role") if isinstance(payload.get("role"), dict) else {}
+    return {"id": payload["id"], "user_id": _text(payload.get("user_id")),
+            "email": _text(user.get("email")), "status": _text(payload.get("status")),
+            "role": _text(role.get("slug")), "created_at": epoch(payload.get("created_at"))}
+
+
+def _invitation(payload: Any) -> dict[str, Any]:
+    """An invitation without its token or accept link: those let anyone join."""
+    if not isinstance(payload, dict) or not _text(payload.get("id")):
+        raise WorkOSError("WorkOS returned an invitation without an id.")
+    return {"id": payload["id"], "email": _text(payload.get("email")),
+            "state": _text(payload.get("state")), "role": _text(payload.get("role_slug")),
+            "expires_at": epoch(payload.get("expires_at")),
+            "created_at": epoch(payload.get("created_at"))}
+
+
 def _retry_after(response: httpx.Response) -> float | None:
     try:
         value = float(response.headers.get("retry-after", ""))
@@ -260,6 +281,86 @@ class WorkOSClient:
         self._request(
             "POST", f"/user_management/users/{_segment(user_id, 'user')}/email_verification/send"
         )
+
+    def _pages(self, path: str, params: dict[str, Any], what: str) -> list[dict[str, Any]]:
+        """Every item of a WorkOS list, following `list_metadata.after`."""
+        items: list[dict[str, Any]] = []
+        cursor: str | None = None
+        for _page in range(MAX_PAGES):
+            query = {**params, "limit": PAGE_LIMIT, **({"after": cursor} if cursor else {})}
+            body = self._json(self._request("GET", path, params=query))
+            data = body.get("data") if isinstance(body, dict) else None
+            if not isinstance(data, list):
+                raise WorkOSError(f"WorkOS returned a {what} list without data.")
+            items.extend(item for item in data if isinstance(item, dict) and _text(item.get("id")))
+            metadata = body.get("list_metadata")
+            cursor = _text(metadata.get("after")) if isinstance(metadata, dict) else None
+            if cursor is None or not data:
+                return items
+        raise WorkOSError(f"WorkOS kept returning more {what} pages than expected.")
+
+    def list_memberships(self, organization_id: str,
+                         statuses: tuple[str, ...] = ("active", "inactive", "pending"),
+                         ) -> list[dict[str, Any]]:
+        """An organization's memberships (`GET /user_management/organization_memberships`):
+        `{id, user_id, email, status, role, created_at}`. WorkOS returns only active ones unless
+        `statuses` says otherwise, and its reference doesn't say how that array is written in a
+        query string, so each status is its own request with one value."""
+        organization_id = _segment(organization_id, "organization")
+        out: list[dict[str, Any]] = []
+        for status in statuses:
+            out.extend(_membership(item) for item in self._pages(
+                "/user_management/organization_memberships",
+                {"organization_id": organization_id, "statuses": status}, "membership"))
+        return out
+
+    def create_membership(self, organization_id: str, user_id: str) -> dict[str, Any]:
+        """Add a user to an organization (`POST /user_management/organization_memberships`)."""
+        body = {"organization_id": _segment(organization_id, "organization"),
+                "user_id": _segment(user_id, "user")}
+        return _membership(self._json(self._request(
+            "POST", "/user_management/organization_memberships", json=body)))
+
+    def set_membership_active(self, membership_id: str, active: bool) -> dict[str, Any]:
+        """Reactivate or deactivate a membership (`PUT .../{id}/reactivate` or `/deactivate`):
+        a deactivated member can't sign in to the organization; WorkOS keeps the record."""
+        verb = "reactivate" if active else "deactivate"
+        path = (f"/user_management/organization_memberships/"
+                f"{_segment(membership_id, 'membership')}/{verb}")
+        return _membership(self._json(self._request("PUT", path)))
+
+    def list_invitations(self, organization_id: str) -> list[dict[str, Any]]:
+        """An organization's invitations (`GET /user_management/invitations`), without the
+        token or the accept link: `{id, email, state, role, expires_at, created_at}`."""
+        organization_id = _segment(organization_id, "organization")
+        return [_invitation(item) for item in self._pages(
+            "/user_management/invitations", {"organization_id": organization_id}, "invitation")]
+
+    def send_invitation(self, organization_id: str, email: str, *, inviter_user_id: str | None,
+                        expires_in_days: int = 7) -> dict[str, Any]:
+        """Invite someone to an organization (`POST /user_management/invitations`)."""
+        body: dict[str, Any] = {"email": email, "expires_in_days": expires_in_days,
+                                "organization_id": _segment(organization_id, "organization")}
+        if inviter_user_id:
+            body["inviter_user_id"] = inviter_user_id
+        return _invitation(self._json(self._request("POST", "/user_management/invitations",
+                                                    json=body)))
+
+    def revoke_invitation(self, invitation_id: str) -> dict[str, Any]:
+        path = f"/user_management/invitations/{_segment(invitation_id, 'invitation')}/revoke"
+        return _invitation(self._json(self._request("POST", path)))
+
+    def resend_invitation(self, invitation_id: str) -> dict[str, Any]:
+        path = f"/user_management/invitations/{_segment(invitation_id, 'invitation')}/resend"
+        return _invitation(self._json(self._request("POST", path)))
+
+    def list_auth_factors(self, user_id: str) -> list[dict[str, Any]]:
+        """A user's MFA factors (`GET /user_management/users/{id}/auth_factors`): only `{id,
+        type, created_at}`, never the TOTP secret, QR code or URI the answer carries."""
+        path = f"/user_management/users/{_segment(user_id, 'user')}/auth_factors"
+        return [{"id": item["id"], "type": _text(item.get("type")),
+                 "created_at": epoch(item.get("created_at"))}
+                for item in self._pages(path, {}, "authentication factor")]
 
     def get_directory_user(self, directory_user_id: str) -> dict[str, Any]:
         """A Directory Sync user as WorkOS holds it now (`id`, `directory_id`, `state`, `emails`).

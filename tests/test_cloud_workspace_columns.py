@@ -56,6 +56,8 @@ GLOBAL_TABLES: dict[str, str] = {
     "catalog_art": "covers fetched once for a release and shared by every account (ADR-0478)",
     "shared_seam_renders": "a cache index of rendered transitions, keyed by what was rendered",
     "room_free_spent": "keyed hashes of emails that have had a free room, naming no workspace",
+    "platform_settings": "staff-edited platform settings (support address, plan limits)",
+    "staff_segments": "staff-defined groups of accounts for flag rules, a platform fact",
 }
 
 # Tables with a `workspace_id` that may be empty, because some rows belong to no workspace yet.

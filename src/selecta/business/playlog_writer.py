@@ -43,10 +43,7 @@ log = logging.getLogger(__name__)
 
 
 def _on() -> bool:
-    try:
-        return flags.on(FLAG)
-    except KeyError:
-        return False
+    return flags.on_if_known(FLAG)
 
 
 def ended_play(before: Session, after: Session, now: float) -> dict | None:

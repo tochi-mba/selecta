@@ -16,6 +16,8 @@ from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import urlsplit
 
+from selecta.ai import federation
+
 OnText = Callable[[str], Awaitable[None]]
 
 PRICES_PER_MILLION = {
@@ -120,9 +122,8 @@ class AnthropicProvider:
         # A key that isn't scoped to one Anthropic workspace must name it on every request.
         workspace = os.environ.get("ANTHROPIC_WORKSPACE_ID", "").strip()
         self.client = anthropic.AsyncAnthropic(
-            api_key=api_key, base_url=None if self.default_host else base_url,
-            max_retries=2, timeout=120.0,
-            default_headers={"anthropic-workspace-id": workspace} if workspace else None,
+            base_url=None if self.default_host else base_url, max_retries=2, timeout=120.0,
+            **federation.client_args(api_key, workspace),
         )
 
     def tool(self, name: str, description: str, schema: dict) -> dict:

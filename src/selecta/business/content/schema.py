@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import sqlalchemy as sa
 
-from selecta.persistence import Epoch, Id, metadata
+from selecta.persistence import Epoch, Id, metadata, one_of, organisation_tenant
 
 FLAG_SOURCES = ("tag", "manual", "bulk", "import")
 EXPLICIT_VALUES = ("explicit", "clean", "unknown")
@@ -30,30 +30,19 @@ BLOCK_KINDS = ("song", "artist", "album", "tag")
 FILTER_MODES = ("off", "no_explicit", "clean_only")
 
 
-def _one_of(column: str, values: tuple[str, ...]) -> str:
-    return f"{column} IN ({', '.join(repr(value) for value in values)})"
-
-
-def _tenant() -> list[sa.Column]:
-    return [
-        sa.Column("workspace_id", Id, nullable=False, index=True),
-        sa.Column("organisation_id", Id, nullable=False, index=True),
-    ]
-
-
 song_flags = sa.Table(
     "business_song_flags",
     metadata,
     sa.Column("id", Id, primary_key=True),
-    *_tenant(),
+    *organisation_tenant(),
     sa.Column("song_id", sa.String(64), nullable=False),
     sa.Column("explicit", sa.String(8), nullable=False),
     sa.Column("source", sa.String(8), nullable=False),
     sa.Column("set_by", sa.String(64), nullable=True),
     sa.Column("set_at", Epoch, nullable=False),
     sa.Column("tag_reading", sa.String(8), nullable=True),
-    sa.CheckConstraint(_one_of("explicit", EXPLICIT_VALUES), name="explicit"),
-    sa.CheckConstraint(_one_of("source", FLAG_SOURCES), name="source"),
+    sa.CheckConstraint(one_of("explicit", EXPLICIT_VALUES), name="explicit"),
+    sa.CheckConstraint(one_of("source", FLAG_SOURCES), name="source"),
     sa.UniqueConstraint("organisation_id", "song_id", name="uq_business_song_flags_song"),
 )
 
@@ -61,7 +50,7 @@ clean_links = sa.Table(
     "business_clean_links",
     metadata,
     sa.Column("id", Id, primary_key=True),
-    *_tenant(),
+    *organisation_tenant(),
     sa.Column("song_id", sa.String(64), nullable=False),
     sa.Column("clean_song_id", sa.String(64), nullable=False),
     sa.Column("created_by", sa.String(64), nullable=True),
@@ -73,7 +62,7 @@ blocklist = sa.Table(
     "business_blocklist",
     metadata,
     sa.Column("id", Id, primary_key=True),
-    *_tenant(),
+    *organisation_tenant(),
     sa.Column("scope", sa.String(16), nullable=False),
     sa.Column("scope_id", Id, nullable=False),
     sa.Column("kind", sa.String(8), nullable=False),
@@ -85,8 +74,8 @@ blocklist = sa.Table(
     sa.Column("ends_at", Epoch, nullable=True),
     sa.Column("removed_at", Epoch, nullable=True),
     sa.Column("removed_by", sa.String(64), nullable=True),
-    sa.CheckConstraint(_one_of("scope", SCOPES), name="scope"),
-    sa.CheckConstraint(_one_of("kind", BLOCK_KINDS), name="kind"),
+    sa.CheckConstraint(one_of("scope", SCOPES), name="scope"),
+    sa.CheckConstraint(one_of("kind", BLOCK_KINDS), name="kind"),
     sa.Index("ix_business_blocklist_scope", "scope", "scope_id"),
 )
 
@@ -94,7 +83,7 @@ zone_rules = sa.Table(
     "business_zone_rules",
     metadata,
     sa.Column("id", Id, primary_key=True),
-    *_tenant(),
+    *organisation_tenant(),
     sa.Column("level", sa.String(16), nullable=False),
     sa.Column("level_id", Id, nullable=False),
     sa.Column("daypart_id", sa.String(64), nullable=False, default=""),
@@ -111,9 +100,9 @@ zone_rules = sa.Table(
     sa.Column("artist_spacing_minutes", sa.Float, nullable=True),
     sa.Column("updated_by", sa.String(64), nullable=True),
     sa.Column("updated_at", Epoch, nullable=False),
-    sa.CheckConstraint(_one_of("level", RULE_LEVELS), name="level"),
+    sa.CheckConstraint(one_of("level", RULE_LEVELS), name="level"),
     sa.CheckConstraint(
-        "filter_mode IS NULL OR " + _one_of("filter_mode", FILTER_MODES), name="filter_mode"
+        "filter_mode IS NULL OR " + one_of("filter_mode", FILTER_MODES), name="filter_mode"
     ),
     sa.UniqueConstraint(
         "organisation_id", "level", "level_id", "daypart_id", name="uq_business_zone_rules_level"
@@ -124,7 +113,7 @@ volume_rules = sa.Table(
     "business_volume_rules",
     metadata,
     sa.Column("id", Id, primary_key=True),
-    *_tenant(),
+    *organisation_tenant(),
     sa.Column("venue_id", Id, nullable=False),
     sa.Column("zone_id", Id, nullable=False, unique=True),
     sa.Column("cap", sa.Float, nullable=False),
@@ -137,7 +126,7 @@ rule_overrides = sa.Table(
     "business_rule_overrides",
     metadata,
     sa.Column("id", Id, primary_key=True),
-    *_tenant(),
+    *organisation_tenant(),
     sa.Column("venue_id", Id, nullable=False),
     sa.Column("zone_id", Id, nullable=False, index=True),
     sa.Column("kind", sa.String(8), nullable=False),
@@ -150,7 +139,7 @@ rule_overrides = sa.Table(
     sa.Column("ends_at", Epoch, nullable=False),
     sa.Column("ended_at", Epoch, nullable=True),
     sa.Column("end_note", sa.String(400), nullable=True),
-    sa.CheckConstraint(_one_of("kind", ("song", "artist")), name="kind"),
+    sa.CheckConstraint(one_of("kind", ("song", "artist")), name="kind"),
 )
 
 policy_versions = sa.Table(
@@ -166,7 +155,7 @@ flag_undo = sa.Table(
     "business_flag_undo",
     metadata,
     sa.Column("id", Id, primary_key=True),
-    *_tenant(),
+    *organisation_tenant(),
     sa.Column("batch_id", Id, nullable=False, index=True),
     sa.Column("song_id", sa.String(64), nullable=False),
     sa.Column("previous_explicit", sa.String(8), nullable=True),

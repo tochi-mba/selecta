@@ -40,6 +40,7 @@ TABLE_MODULES: tuple[str, ...] = (
     "selecta.rooms.schema",
     "selecta.rooms.social_schema",
     "selecta.admin.schema",
+    "selecta.admin.settings_schema",
     "selecta.business.schema",
     "selecta.business.hours_schema",
     "selecta.business.commercial_schema",

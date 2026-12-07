@@ -36,6 +36,7 @@ from selecta.seam_kinds import SeamRequest, request_from
 from selecta.seam_records import forget_all
 
 FLAG_ON = "+core.engine_store"
+FLAG_OFF = "-core.engine_store"
 # the pages that name no file, so a library restored into another home answers the same
 WITHOUT_PATHS = (
     "/api/drafts",
@@ -105,7 +106,7 @@ def _snap(songs: list[int]) -> dict:
 
 def _make(settings: Settings) -> None:
     """A library made by the flag-off code with something in every slice."""
-    flags.use("")
+    flags.use("-core.engine_store")
     build(settings.home)
     conn = lucy_schema.ensure(db.connect(settings.db_path))
     save_rating(conn, 1, 2, "blend", 4, ["smooth"])
@@ -258,8 +259,8 @@ def _restored(settings: Settings, data: bytes, flag: str) -> dict[str, object]:
 def test_a_whole_library_on_off_on_and_its_backup_both_ways(homes):
     home = homes("home")
     _make(home)
-    _start(home, "")  # the first start settles anything a start writes, and what the
-    off_pages = _start(home, "")  # process still held from making the library
+    _start(home, FLAG_OFF)  # the first start settles anything a start writes, and what the
+    off_pages = _start(home, FLAG_OFF)  # process still held from making the library
     columns = _columns(home.db_path)
     before = _hashes(home.db_path, columns)
     assert _stamp(home.db_path) is None
@@ -281,7 +282,7 @@ def test_a_whole_library_on_off_on_and_its_backup_both_ways(homes):
         "new",
     }
 
-    assert _start(home, "") == off_pages  # off again on the same file
+    assert _start(home, FLAG_OFF) == off_pages  # off again on the same file
     assert _hashes(home.db_path, columns) == before
     assert _start(home, FLAG_ON) == off_pages  # and on again
     assert _hashes(home.db_path, columns) == before
@@ -291,7 +292,7 @@ def test_a_whole_library_on_off_on_and_its_backup_both_ways(homes):
         data = export_backup(conn, home)
     finally:
         conn.close()
-    for name, flag in (("restored-off", ""), ("restored-on", FLAG_ON)):
+    for name, flag in (("restored-off", FLAG_OFF), ("restored-on", FLAG_ON)):
         other = homes(name)
         # a library of its own, which the restore replaces; no app has run on it in this
         # process, as a real restore is applied when the app starts

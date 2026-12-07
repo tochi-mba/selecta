@@ -36,10 +36,7 @@ from selecta.rooms import codes, limits
 def default_flag_on(flag_id: str) -> bool:
     from selecta import flags
 
-    try:
-        return flags.on(flag_id)
-    except KeyError:
-        return False  # not registered yet: off
+    return flags.on_if_known(flag_id)
 
 
 class ZoneRooms(RoomsCore, GuestsMixin, RequestsMixin, SocialMixin, VotesMixin, ModerationMixin):

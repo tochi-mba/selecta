@@ -141,7 +141,10 @@ export function Approve({ revision, isCurrent, blocked, seen, onStale, startPlay
     // a save confirmed on this page, just now, that the server says really happened
     if (here) success();
     if (startedHere) {
-      await startPlaying().catch(() => {});
+      // a start that fails says the mix is current rather than playing; the player says why when it can
+      await startPlaying().catch(() => {
+        if (alive.current) setOutcome((was) => (was?.state === 'saved' && was.commit === commit ? { ...was, startedHere: false } : was));
+      });
     }
   };
 

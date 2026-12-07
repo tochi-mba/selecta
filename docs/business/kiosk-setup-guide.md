@@ -10,8 +10,11 @@ the device, the browser version and the date (ADR-0445 BZ-0445-12).
 
 1. Open `https://<your SelectaDJ address>/kiosk` on the player. It shows a six-character code and
    a QR code. The code changes every 10 minutes and works once.
-2. On your phone or computer, open the venue in SelectaDJ, go to **Devices**, type the code and
-   choose the zone the player plays in. You need the "Pair a kiosk" permission at that venue.
+2. Scan the QR code with your phone: SelectaDJ opens **Pair a player** with the code filled in
+   (sign in first if it asks), and asks which venue when you have more than one. Or open the
+   venue in SelectaDJ yourself, go to **Players** and type the code. Choose the zone the player
+   plays in. You need the "Pair a kiosk" permission at that venue. If the code has run out, type
+   the new one the player shows.
 3. The player shows the zone a few seconds later. A zone can have two players: a home player and
    a standby. To swap a broken player, use **Replace** on the old one; the old one stops at once.
 

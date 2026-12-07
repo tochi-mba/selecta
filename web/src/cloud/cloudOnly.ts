@@ -59,12 +59,6 @@ export async function playFromThisDeviceAgain(songId: number, parts: CloudOnlyPa
   }
 }
 
-/** Whether this device plays `songId` from the cloud library only. */
-export async function playsFromCloudOnly(songId: number, parts: CloudOnlyParts | null = bound): Promise<boolean> {
-  if (!parts) return false;
-  return (await parts.openStore()).isCloudOnly(songId);
-}
-
 /** The facts the song's details can say: it plays from the cloud library only here, and whether
  * a changed file on this device is still this song ("This device has a newer copy of this file"). */
 export type CloudOnlyFacts = { cloudOnly: boolean; newerCopy: boolean; since: number | null };
@@ -73,8 +67,6 @@ export async function cloudOnlyFacts(songId: number, parts: CloudOnlyParts | nul
   const record = parts ? (await parts.openStore()).cloudOnlyRecord(songId) : null;
   return { cloudOnly: record !== null, newerCopy: Boolean(record?.newerCopy), since: record?.at ?? null };
 }
-
-export const NEWER_COPY_WORDS = 'This device has a newer copy of this file.';
 
 // --- The question for this device when another device uploaded its songs ---------------------
 

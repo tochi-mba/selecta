@@ -1,4 +1,4 @@
-/** Equal-power crossfade curves and the fade scheduler (ADR-0459 Tier 1, BF-0459-02).
+/** Equal-power crossfade curves and their two timings (ADR-0459 Tier 1, BF-0459-02).
  *
  * The curves match the Python engine (`src/selecta/render/script.py`): a rising gain of
  * sin(x * pi / 2) and a falling gain of cos(x * pi / 2), each sampled at 48 steps and
@@ -47,56 +47,4 @@ export function fadeOutPoints(start: number, end: number, steps = CURVE_STEPS): 
   }
   points.push([end + 1e-6, 0]);
   return points;
-}
-
-/** Sample a point list to one gain per audio sample, linear between points, clamped at the
- * ends, matching `Curve.sample` in the Python engine. */
-export function sampleCurve(points: GainPoint[], count: number, sampleRate: number): Float32Array {
-  const output = new Float32Array(count);
-  let segment = 0;
-  for (let index = 0; index < count; index += 1) {
-    const time = index / sampleRate;
-    while (segment < points.length - 1 && points[segment + 1][0] <= time) {
-      segment += 1;
-    }
-    if (segment >= points.length - 1) {
-      output[index] = points[points.length - 1][1];
-      continue;
-    }
-    const [leftTime, leftGain] = points[segment];
-    const [rightTime, rightGain] = points[segment + 1];
-    if (time <= leftTime) {
-      output[index] = leftGain;
-    } else {
-      const span = rightTime - leftTime;
-      const mix = span > 0 ? (time - leftTime) / span : 1;
-      output[index] = leftGain + (rightGain - leftGain) * mix;
-    }
-  }
-  return output;
-}
-
-export interface ScheduledFade {
-  implementation: string;
-  /** 'seam' is the 30 ms sample-exact handover; 'fallback' is the 3 s never-silent fade. */
-  kind: 'seam' | 'fallback';
-  startSeconds: number;
-  durationSeconds: number;
-  outgoingGain: GainPoint[];
-  incomingGain: GainPoint[];
-}
-
-/** The fade both decks run at a seam, with the local player's semantics: the outgoing and
- * incoming sides cross with equal power over the kind's fixed duration. */
-export function scheduleFade(kind: 'seam' | 'fallback', startSeconds: number): ScheduledFade {
-  const durationSeconds = kind === 'seam' ? SEAM_FADE_SECONDS : FALLBACK_FADE_SECONDS;
-  const end = startSeconds + durationSeconds;
-  return {
-    implementation: CROSSFADE_IMPLEMENTATION,
-    kind,
-    startSeconds,
-    durationSeconds,
-    outgoingGain: fadeOutPoints(startSeconds, end),
-    incomingGain: fadeInPoints(startSeconds, end),
-  };
 }

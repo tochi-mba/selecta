@@ -92,11 +92,15 @@ p { margin: 0.4em 0; }
 .d-eq { display: inline-flex; align-items: flex-end; gap: 0.18em; height: 1em; }
 .d-eq i { width: 0.24em; height: 100%; border-radius: var(--radius-sm); background: var(--selected); transform-origin: bottom; transform: scaleY(0.4); }
 .d-playing:not([data-on]) .d-eq i { background: var(--soft); }
-/* While music plays the bars stand at three heights and stay still: the display's feed carries no
-   tempo or beat, and nothing musical may move on a timer (ADR-0477 rule 4). */
+/* While music plays the bars stand at three heights. Nothing musical may move on a timer
+   (ADR-0477 rule 4) and nothing that follows the music loops in CSS, so they move only when the
+   room's pulse carries the playing song's measured tempo (rooms.feed_tempo): rooms/beat.ts marks
+   each beat (at most three a second) with data-hit, the bars jump up, and ease back. */
 .d-playing[data-on] .d-eq i:nth-child(1) { transform: scaleY(0.6); }
 .d-playing[data-on] .d-eq i:nth-child(2) { transform: scaleY(1); }
 .d-playing[data-on] .d-eq i:nth-child(3) { transform: scaleY(0.8); }
+.d-playing[data-on] .d-eq[data-beat] i { transition: transform calc(var(--motion-slow) / 2) var(--motion-ease); }
+.d-playing[data-on] .d-eq[data-beat][data-hit] i { transform: scaleY(1); transition-duration: calc(var(--motion-slow) / 4); }
 .d-lists { display: grid; grid-template-columns: repeat(auto-fit, minmax(12em, 1fr)); gap: 1.6em 2.4em; margin-top: 1.3em; padding-top: 1.1em; border-top: 1px solid var(--line); align-items: start; }
 .d-list { list-style: none; counter-reset: place; margin: 0; padding: 0; font-size: 1.05em; }
 .d-list li { counter-increment: place; display: flex; align-items: baseline; gap: 0.7em; margin: 0 0 0.55em; animation: d-arrive calc(var(--motion-slow) * 2) var(--motion-ease) backwards; }
@@ -177,3 +181,12 @@ body.d-idle .d-controls:not(:focus-within) { opacity: 0.14; }
 
 /* rooms.vibe_pulse: the room's lean beside the hearts, plain words that name nobody */
 .d-vibe { font-variant-numeric: tabular-nums; }
+
+/* rooms.display_covers: the playing song's catalogue cover, large, in place of the colour tile */
+.d-cover { flex: none; width: 6em; height: 6em; object-fit: cover; border-radius: var(--radius); border: 1px solid var(--line); background: var(--surface-raised); animation: d-arrive calc(var(--motion-slow) * 2) var(--motion-ease) backwards; }
+/* rooms.screen_care (T-20261125-1b96): a TV left on for days. A five percent margin on every side
+   keeps the QR and the room code clear of an overscanning set, and a room with no music for ten
+   minutes dims, slowly, until a song plays again. */
+body.d-care main { padding: max(5dvh, 48px) max(5vw, 48px); }
+body.d-care .d-room { transition: opacity calc(var(--motion-slow) * 8) var(--motion-ease); }
+body.d-rest .d-room { opacity: 0.55; }

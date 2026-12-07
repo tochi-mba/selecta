@@ -29,6 +29,7 @@ from selecta.billing import plans, stripe_sync
 from selecta.flags import targeting
 from selecta.flags.matching import Context
 from selecta.flags.rules import RulesCache, user_preferences
+from selecta.identity import request_scope
 from selecta.persistence import db_now
 from selecta.rooms import first_free
 
@@ -72,6 +73,12 @@ class Reading:
         self._context, self._own, self._plan = _read(conn, principal, rules)
         self._with_room: dict | None = None
 
+    @property
+    def kept(self) -> tuple[Context, dict, plans.Plan]:
+        """This reading as `_read` returns it, for `request_scope.kept` to hold for the rest
+        of a request that only reads."""
+        return self._context, dict(self._own), self._plan
+
     def _room_inputs(self) -> dict:
         if self._with_room is None:
             entitled = _with_first_room(self._conn, self._context, self._plan, self._own)[0]
@@ -107,6 +114,12 @@ def _context(principal, plan: plans.Plan, now: float) -> Context:
 
 def _read(conn: Connection, principal, rules: RulesCache) -> tuple[Context, dict, plans.Plan]:
     """The account as the layers need it, with the plan's own flags as what it is entitled to."""
+    # The account middleware read this account moments ago in a request that only reads:
+    # nothing since can have changed its plan or choices, so reuse it (T-20261130-252a).
+    held = request_scope.account_read_for(principal)
+    if held is not None:
+        context, inputs, plan = held
+        return context, dict(inputs), plan
     # Reuse the request transaction. Opening a second connection here deadlocks a cold cache on
     # SQLite once the request has written, and needlessly spends another pooled connection on
     # PostgreSQL.
@@ -153,6 +166,13 @@ def _with_first_room(
         inputs["now"],
     )
     return plan.flags | extra, found
+
+
+def entitled_with_first_room(
+    conn: Connection, context: Context, plan: plans.Plan, inputs: dict
+) -> tuple[frozenset[str], first_free.FirstRoom | None]:
+    """`_with_first_room` for readers outside this module (the staff console's "why")."""
+    return _with_first_room(conn, context, plan, inputs)
 
 
 def _offered(context: Context, plan: plans.Plan, inputs: dict) -> bool:
@@ -213,6 +233,19 @@ def account_decisions(
         "first_free": found.state,
         "plan": None if with_rooms is None else with_rooms.id,
     }
+
+
+def gated_workspace(engine, principal_for, rules: RulesCache, request, claims,
+                    gate: str | None = None) -> str:
+    """The request's workspace (`X-Workspace-ID`) for `claims`, refused unless `gate` is on for
+    the account when a gate is named. The Rooms host and social routes both start here."""
+    found = principal_for(engine, claims, request.headers.get("x-workspace-id"))
+    if gate is not None:
+        from selecta.persistence import transaction
+
+        with transaction(engine, found.workspace.id) as conn:
+            require(conn, found, gate, rules)
+    return found.workspace.id
 
 
 def require(conn: Connection, principal, flag_id: str, rules: RulesCache) -> None:

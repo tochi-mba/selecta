@@ -28,6 +28,10 @@ export type LibraryPlacesChrome = {
   /** cloud.move_to_cloud: "Upload to your cloud library" for a selection, or "Upload all N
    * shown" for the On this device list; nothing when no song there can upload. */
   uploadSongs?: (songs: readonly LibrarySong[], kind: 'selected' | 'shown') => ReactNode;
+  /** cloud.library_downloads: download a cloud library song's original file */
+  downloadOriginal?: (assetId: string) => Promise<void>;
+  /** cloud.library_downloads: the finished mix files the account still keeps, under the list */
+  exports?: ReactNode;
 };
 
 /** The server's answer to a removal: per song, how many copies went and whether it is now

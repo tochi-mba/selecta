@@ -168,7 +168,7 @@ def test_progress_says_what_is_compared_measuring_and_never_measured(cloud):
     client, engine = cloud["client"], cloud["engine"]
     before = client.get("/api/harmonic-matches/progress", headers=_auth(ALICE)).json()
     assert before == {"songs": len(SEEDS), "swept": 0, "unreadable": 0, "measuring": 0,
-                      "unmeasured": 1, "found": 0, "waiting": 0}
+                      "failed": 0, "too_long": 0, "unmeasured": 1, "found": 0, "waiting": 0}
     _until_done(client)
     # the unmeasured song gets a copy in the cloud library: the studio is measuring it now
     from selecta.storage.keys import original_key
@@ -187,10 +187,35 @@ def test_progress_says_what_is_compared_measuring_and_never_measured(cloud):
     after = client.get("/api/harmonic-matches/progress", headers=_auth(ALICE)).json()
     assert after["swept"] == after["songs"] == len(SEEDS)
     assert after["measuring"] == 1 and after["unmeasured"] == 0
+    # T-20261130-ccb4: the studio gave up on it, so it is no longer said to be measuring
+    from selecta.hosted_render import analysis_hash
+    from selecta.work.schema import jobs
+
+    def progress() -> dict:
+        return client.get("/api/harmonic-matches/progress", headers=_auth(ALICE)).json()
+
+    with transaction(engine, workspace) as connection:
+        connection.execute(jobs.insert().values(
+            id="job-1", workspace_id=workspace, type="analyse.song", pool="cpu-heavy",
+            lane="standard", base_lane="standard", urgency=2, base_urgency=2, est_cost_s=40.0,
+            state="running", max_attempts=6, max_run_s=1200.0, input_ref={},
+            idempotency_key=analysis_hash(sha), created_at=20, updated_at=20, queued_at=20,
+        ))
+    assert (progress()["measuring"], progress()["failed"]) == (1, 0)
+    for state, counted in (("quarantined", 1), ("failed", 1), ("retry_scheduled", 0)):
+        with transaction(engine, workspace) as connection:
+            connection.execute(jobs.update().where(jobs.c.id == "job-1").values(state=state))
+        found = progress()
+        assert (found["failed"], found["measuring"]) == (counted, 1 - counted)
+    # one longer than the studio measures is said apart, whatever its job did
+    with transaction(engine, workspace) as connection:
+        connection.execute(assets.update().where(assets.c.id == "asset-1").values(duration_s=7200))
+    found = progress()
+    assert (found["too_long"], found["failed"], found["measuring"]) == (1, 0, 0)
     # Bob's account is his own: nothing of Alice's, and his sweep touches none of it
     assert client.get("/api/harmonic-matches/progress", headers=_auth(BOB)).json() == {
-        "songs": 0, "swept": 0, "unreadable": 0, "measuring": 0, "unmeasured": 0, "found": 0,
-        "waiting": 0}
+        "songs": 0, "swept": 0, "unreadable": 0, "measuring": 0, "failed": 0, "too_long": 0,
+        "unmeasured": 0, "found": 0, "waiting": 0}
     assert _sweep(client, BOB)["swept_now"] == 0
 
 

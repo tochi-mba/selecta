@@ -34,7 +34,6 @@ from typing import Any
 import sqlalchemy as sa
 from sqlalchemy.engine import Connection
 
-from selecta import flags
 from selecta.engine_store import EngineStore
 
 REVISION = "lib0007mixes"
@@ -176,19 +175,11 @@ class Rows:
 def store_path(conn: Any) -> EngineStore | None:
     """The store for `conn`'s library, or None for the old path: the flag off, `conn` already a
     store connection or holding writes of its own, or the file not past `REVISION`."""
-    if isinstance(conn, Rows) or not flags.on("core.engine_store"):
-        return None
-    if not isinstance(conn, sqlite3.Connection) or conn.in_transaction:
+    if isinstance(conn, Rows) or not isinstance(conn, sqlite3.Connection):
         return None
     from selecta.engine_store import library
 
-    try:
-        stamp = library.stamp_of(conn)
-        if stamp is None or not library.includes(stamp, REVISION):
-            return None
-        return library.store_of(conn)
-    except (library.LibraryNotReady, sqlite3.Error):
-        return None
+    return library.store_past(conn, REVISION)
 
 
 @contextlib.contextmanager

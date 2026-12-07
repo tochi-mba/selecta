@@ -151,6 +151,77 @@ def _voice_warp(a: SongInfo, b: SongInfo, p: MashupPlan, lead: float) -> Warp | 
     return Warp(np.array(outputs), np.array(sources))
 
 
+def _voice(
+    a: SongInfo, p: MashupPlan, warp: Warp, cut: float, voice_from: float, voice_until: float,
+    voice_end: float, fade_end: float,
+) -> Part:
+    """A's voice stem riding B's beats (a step of `script_for`): in at the cut, out by
+    `fade_end`, washed, and moved by the plan's key shift while it sings."""
+    a_window = p.a_window
+    voice_gain = Curve(
+        [
+            (voice_from - 1e-6, 0.0),
+            (cut + CROSSFADE, 1.0),
+            (voice_end, 1.0),
+            (fade_end, 0.0),
+        ]
+    )
+    voice = Part(
+        song=a,
+        warp=warp,
+        stem="vocals",
+        window_origin=a_window[0],
+        stem_seconds=a_window[1],
+        render_from=voice_from - 0.02,
+        render_until=voice_until,
+        gain=voice_gain,
+        highpass=Curve.constant(VOICE_HIGHPASS_HZ),
+        wash=VOICE_WASH,
+        wash_send=voice_gain,
+        key_move=KeyMove(float(p.shift), back=voice_until) if p.shift else None,
+    )
+    return voice
+
+
+def _b_band(
+    b: SongInfo, p: MashupPlan, b_warp: Warp, lead: float, b_voice_at: float, blended: bool,
+    swap_end: float, voice_end: float, fade_end: float, beat_out: float,
+) -> Part:
+    """B's band under A's voice (a step of `script_for`): its mids held down while the voice
+    sings, rising over the beat swap when the two bands blend, gone when B's own voice comes
+    back."""
+    b_window = p.b_window
+    rise = BAND_SWAP_FROM if blended else 1.0
+    b_band = Part(
+        song=b,
+        warp=b_warp,
+        stem="band",
+        window_origin=b_window[0],
+        stem_seconds=b_window[1],
+        render_until=b_voice_at + CROSSFADE + 0.02,
+        gain=Curve(
+            [
+                (lead - DECLICK, 0.0),
+                (lead, 1.0),
+                (b_voice_at - CROSSFADE, 1.0),
+                (b_voice_at + CROSSFADE, 0.0),
+            ]
+        ),
+        mid=Curve(
+            [
+                *([(lead, UNDER_VOICE_MID * rise)] if blended else []),
+                (swap_end if blended else lead, UNDER_VOICE_MID),
+                (voice_end, UNDER_VOICE_MID),
+                # back up after the voice; when B's voice comes back first the band has gone by then
+                (max(voice_end + 0.01, min(fade_end + beat_out, b_voice_at)), 1.0),
+            ]
+        ),
+        high=Curve([(lead, rise), (swap_end, 1.0)]) if blended else Curve.constant(1.0),
+        follows_b=True,
+    )
+    return b_band
+
+
 def script_for(a: SongInfo, b: SongInfo, p: MashupPlan) -> TransitionScript | None:
     """The mashup a plan describes (module notes)."""
     bpb = a.beats_per_bar
@@ -190,28 +261,7 @@ def script_for(a: SongInfo, b: SongInfo, p: MashupPlan) -> TransitionScript | No
     if start_b - DECLICK < b_window[0] or float(b.beats[hook]) > b_window[0] + b_window[1]:
         return None
 
-    voice_gain = Curve(
-        [
-            (voice_from - 1e-6, 0.0),
-            (cut + CROSSFADE, 1.0),
-            (voice_end, 1.0),
-            (fade_end, 0.0),
-        ]
-    )
-    voice = Part(
-        song=a,
-        warp=warp,
-        stem="vocals",
-        window_origin=a_window[0],
-        stem_seconds=a_window[1],
-        render_from=voice_from - 0.02,
-        render_until=voice_until,
-        gain=voice_gain,
-        highpass=Curve.constant(VOICE_HIGHPASS_HZ),
-        wash=VOICE_WASH,
-        wash_send=voice_gain,
-        key_move=KeyMove(float(p.shift), back=voice_until) if p.shift else None,
-    )
+    voice = _voice(a, p, warp, cut, voice_from, voice_until, voice_end, fade_end)
     a_full = Part(
         song=a,
         warp=Warp.identity(0.0, start_a - lead, cut + CROSSFADE + 0.05),
@@ -237,35 +287,9 @@ def script_for(a: SongInfo, b: SongInfo, p: MashupPlan) -> TransitionScript | No
                 low=Curve([(cut - CROSSFADE, 1.0), (cut + CROSSFADE, 0.0)]),
             )
         )
-    rise = BAND_SWAP_FROM if blended else 1.0
-    b_band = Part(
-        song=b,
-        warp=b_warp,
-        stem="band",
-        window_origin=b_window[0],
-        stem_seconds=b_window[1],
-        render_until=b_voice_at + CROSSFADE + 0.02,
-        gain=Curve(
-            [
-                (lead - DECLICK, 0.0),
-                (lead, 1.0),
-                (b_voice_at - CROSSFADE, 1.0),
-                (b_voice_at + CROSSFADE, 0.0),
-            ]
-        ),
-        mid=Curve(
-            [
-                *([(lead, UNDER_VOICE_MID * rise)] if blended else []),
-                (swap_end if blended else lead, UNDER_VOICE_MID),
-                (voice_end, UNDER_VOICE_MID),
-                # back up after the voice; when B's voice comes back first the band has gone by then
-                (max(voice_end + 0.01, min(fade_end + beat_out, b_voice_at)), 1.0),
-            ]
-        ),
-        high=Curve([(lead, rise), (swap_end, 1.0)]) if blended else Curve.constant(1.0),
-        follows_b=True,
+    extras.append(
+        _b_band(b, p, b_warp, lead, b_voice_at, blended, swap_end, voice_end, fade_end, beat_out)
     )
-    extras.append(b_band)
     b_full = Part(
         song=b,
         warp=b_warp,
@@ -294,7 +318,7 @@ def script_for(a: SongInfo, b: SongInfo, p: MashupPlan) -> TransitionScript | No
             # lead-in then its voice, and B's as its band then its full mix
             "stem_lanes": True,
             "vocal_gains": {
-                "a": voice_gain,
+                "a": voice.gain,
                 "b": Curve([(b_voice_at - CROSSFADE, 0.0), (b_voice_at + CROSSFADE, 1.0)]),
             },
             "mashup": {

@@ -15,7 +15,7 @@ from sqlalchemy.engine import Connection
 
 from selecta.business.errors import InvalidTimezone, NotFound
 from selecta.business.schema import venues, zones
-from selecta.persistence import new_id
+from selecta.persistence import new_id, row_by_id, update_in_workspace
 
 ARCHIVE_KEEP_SECONDS = 90 * 24 * 3600
 
@@ -47,6 +47,7 @@ def _name(name: str) -> str:
 
 
 def _venue(row) -> dict:
+    # a venue's own fields; zones._zone shares only the shape, for a zone's fields
     return {
         "id": row["id"],
         "workspace_id": row["workspace_id"],
@@ -89,15 +90,7 @@ def create(
 
 def get(conn: Connection, workspace_id: str, venue_id: str) -> dict:
     """The venue (archived ones included), or NotFound when missing or in another workspace."""
-    row = (
-        conn.execute(
-            sa.select(venues).where(
-                venues.c.workspace_id == workspace_id, venues.c.id == venue_id
-            )
-        )
-        .mappings()
-        .first()
-    )
+    row = row_by_id(conn, venues, venue_id, workspace_id)
     if row is None:
         raise NotFound("venue not found")
     return _venue(row)
@@ -113,11 +106,7 @@ def list_venues(conn: Connection, workspace_id: str, include_archived: bool = Fa
 
 def _update(conn: Connection, workspace_id: str, venue_id: str, **values) -> dict:
     get(conn, workspace_id, venue_id)
-    conn.execute(
-        venues.update()
-        .where(venues.c.workspace_id == workspace_id, venues.c.id == venue_id)
-        .values(**values)
-    )
+    update_in_workspace(conn, venues, workspace_id, venue_id, **values)
     return get(conn, workspace_id, venue_id)
 
 

@@ -183,7 +183,7 @@ export function mixFamily(store: RecipeStore, songs: () => Promise<PlayableSong[
       // account's current mix (GET /mix), not the last mix saved in this browser: on staging
       // 2026-11-29 the two differed, so every Play was refused as "the mix changed".
       const fromAccount = account && accountMixesOn() ? account.answer('GET', '/mix', '') as Promise<MixData> | undefined : undefined;
-      const existing = await (fromAccount ?? current()).catch(() => null);
+      const existing = await (fromAccount ?? current()).catch(() => null); // a mix that will not read cannot be checked, so the press goes ahead as asked
       if (existing && existing.mix.length > 0) {
         const liveOrder = existing.mix.map((item) => currentGrouping().primaryOf(item.song_id)).join(',');
         if (liveOrder !== expectedOrder) {
@@ -513,7 +513,7 @@ export function mixFamily(store: RecipeStore, songs: () => Promise<PlayableSong[
           if (id) {
             const expected = orderHeader(init);
             if (expected !== null) {
-              const recipe = await store.read(id).catch(() => null);
+              const recipe = await store.read(id).catch(() => null); // a mix that will not read cannot be checked, so the clear goes ahead as asked
               // T-20261124-0bde: the order the editor sent is of songs, not versions
               if (recipe && expected !== recipe.songs.map((song) => currentGrouping().primaryOf(song.song_id)).join(',')) {
                 throw refuse('The mix changed under this press, so nothing was cleared. It has been redrawn.', 'mix_changed', 409);

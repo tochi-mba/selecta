@@ -159,6 +159,22 @@ def test_the_spend_meter_charges_what_was_running_and_resets_each_day():
     assert meter.charge("gpu", next_day) == pytest.approx(0.1)
 
 
+def test_workers_still_running_are_charged_though_none_are_wanted(cloud_engine):
+    """A worker idles up to five minutes before it leaves, billed all the while: the meter
+    charges what is running when that is more than the leader wants (T-20261129-6848)."""
+    with transaction(cloud_engine) as conn:
+        for n in range(2):
+            conn.execute(workers.insert().values(
+                id=f"w{n}", pool="cpu-heavy", capabilities={}, registered_at=NOW,
+                last_seen_at=NOW,
+            ))
+    meter = autoscale_leader.SpendMeter()
+    pools = {"cpu-heavy": _pool("cpu-heavy")}
+    [decision] = autoscale_leader.tick(cloud_engine, pools, FakeLauncher(), meter, now=NOW)
+    assert decision.workers == 0
+    assert meter.charge("cpu-heavy", NOW + 1_800) == pytest.approx(1.0)  # 2 x $1/h x 0.5 h
+
+
 def test_the_spend_meter_never_charges_the_same_time_twice():
     # A failed scale skips `set`, so the next charge must still start where the last one ended.
     meter = autoscale_leader.SpendMeter()

@@ -27,16 +27,6 @@ export function EmptyState({ title, children, actions, className = '' }: { title
   );
 }
 
-export function LibraryEmpty() {
-  return (
-    <section className="empty-state" aria-labelledby="library-empty-title">
-      <h2 id="library-empty-title">Your library is empty</h2>
-      <p>Connect music from this device to begin. Your files stay where they are: SelectaDJ keeps only each song’s details, like its title, artist and length, and a fingerprint, never the audio.</p>
-      <a className="button primary" href="#connect-music-title">Connect music</a>
-    </section>
-  );
-}
-
 /** The three steps from nothing to a playing mix in a browser, with the one the member is on
  * marked. Drawn like local mode's getting-started steps (`.setup-steps`). */
 type Step = 'connect' | 'mix' | 'listen';

@@ -97,16 +97,17 @@ def _refused(error: song_facts.FactsRefused) -> HTTPException:
     return HTTPException(status_code=status, detail=error.detail())
 
 
-async def _body(request: Request) -> bytes:
-    """The body, refused with 413 past `MAX_FACTS_BYTES` before more than that is read."""
+async def capped_body(request: Request, limit: int, code: str) -> bytes:
+    """The body, refused with 413 `code` past `limit` bytes before more than that is read. The
+    facts and seam report routes both read their bodies so."""
     length = request.headers.get("content-length")
-    if length is not None and (not length.isdigit() or int(length) > MAX_FACTS_BYTES):
-        raise HTTPException(status_code=413, detail={"code": "facts_too_large"})
+    if length is not None and (not length.isdigit() or int(length) > limit):
+        raise HTTPException(status_code=413, detail={"code": code})
     kept = bytearray()
     async for chunk in request.stream():
         kept += chunk
-        if len(kept) > MAX_FACTS_BYTES:
-            raise HTTPException(status_code=413, detail={"code": "facts_too_large"})
+        if len(kept) > limit:
+            raise HTTPException(status_code=413, detail={"code": code})
     return bytes(kept)
 
 
@@ -219,7 +220,7 @@ def install(
         kind = request.headers.get("content-type", "").split(";", 1)[0].strip().casefold()
         if kind != "application/json":
             raise HTTPException(status_code=415, detail={"code": "json_only"})
-        raw = await _body(request)
+        raw = await capped_body(request, MAX_FACTS_BYTES, "facts_too_large")
         facts, sha, audio = await asyncio.to_thread(parse_facts, raw)
 
         def save() -> dict[str, Any]:

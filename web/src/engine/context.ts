@@ -158,7 +158,7 @@ export function createEngineContext(options: EngineContextOptions): EngineContex
       for (const sentinel of wakeLocks) sentinel.removeEventListener?.('release', onWakeRelease);
       wakeLocks.clear();
       context.onstatechange = null;
-      void context.close?.().catch(() => undefined);
+      void context.close?.().catch(() => undefined); // a context that will not close is already closed
     },
   };
 }

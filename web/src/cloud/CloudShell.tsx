@@ -57,6 +57,7 @@ import { plainMessage } from './resilientRequest';
 import { useAccountMix } from './useAccountMix';
 import { setTabBusy } from './accountTabs';
 import { useWhereToPlay } from '../devices/useWhereToPlay';
+import { useShellPreviews } from '../devices/useShellPreviews';
 import { footerWords } from './hosted/hostedWords';
 import { browserFlags } from './browserFlags';
 import { sendingOn } from './accountFacts';
@@ -235,6 +236,7 @@ export function CloudShell({ api, account, more, notices, accountNotices, feedba
   useEffect(() => {
     let live = true;
     setSavedMixes(null);
+    // an unknown count reads as none, as before a first mix is saved
     recipes.list().then((list) => { if (live) setSavedMixes(list.length); }).catch(() => undefined);
     return () => { live = false; };
   }, [recipes]);
@@ -544,9 +546,10 @@ export function CloudShell({ api, account, more, notices, accountNotices, feedba
     const programmeMove = ask.move && !ask.mix_id && remoteMix.length > 0;
     const wanted = programmeMove ? null : ask.mix_id ?? recipes.current() ?? (await newestMix(recipes))?.mix_id ?? null;
     if (wanted && recipes.current() !== wanted) recipes.setCurrent(wanted);
+    // a mix that will not load answers no_mix below
     const mix = programmeMove ? { ...data, mix: remoteMix } : await request<MixData>('/mix').catch(() => null);
     if (!mix?.mix.length) return 'no_mix';
-    const here = await sources.here?.().catch(() => null);
+    const here = await sources.here?.().catch(() => null); // places that will not read count as none; the cloud library is still asked below
     // cloud.catalogue_play: a mix with songs in the cloud library plays here without a folder
     const inCloud = cataloguePlay ? (cloudSongs ?? await request.cloudSongs().catch(() => null))?.ids : undefined;
     if (!mix.mix.some((item) => here?.get(item.song_id) === 'here' || inCloud?.has(item.song_id))) {
@@ -584,7 +587,7 @@ export function CloudShell({ api, account, more, notices, accountNotices, feedba
       if (!live) return;
       setNewest(found);
       if (!found) return;
-      const read = await recipes.read(found.mix_id).catch(() => null);
+      const read = await recipes.read(found.mix_id).catch(() => null); // without its songs the newest mix still shows, only not judged by songs held
       if (live && read) setNewest({ ...found, ids: read.songs.map((song) => song.song_id) });
     });
     return () => { live = false; };
@@ -608,6 +611,7 @@ export function CloudShell({ api, account, more, notices, accountNotices, feedba
     if (!remoteProgramme || !followsHere) { setHereSongs(0); return undefined; }
     let live = true;
     const ids = remoteProgramme.split(',').map(Number);
+    // the count stays at its last value; it only words the offer to play here
     void sources.here?.().then((held) => { if (live) setHereSongs(ids.filter((id) => held.get(id) === 'here').length); }).catch(() => undefined);
     return () => { live = false; };
   }, [remoteProgramme, followsHere, sources]);
@@ -685,7 +689,7 @@ export function CloudShell({ api, account, more, notices, accountNotices, feedba
       <button onClick={() => { const ask = askedToPlay; setAskedToPlay(null); void playOn.answer(ask, 'declined'); }}>Not now</button>
     </p>
   );
-  const requestsPlayback = useMemo(() => (remote ? { mix: remoteMix, player: remote.player, onMix: NOT_THIS_MIX } : { mix: data.mix, player: shellPlayer, onMix: setMixData }), [data.mix, remote?.player, remoteMix, setMixData, shellPlayer, !!remote]);
+  const requestsPlayback = useMemo(() => (remote ? { mix: remoteMix, player: remote.player, onMix: NOT_THIS_MIX } : { mix: data.mix, player: shellPlayer, onMix: setMixData, audible: true }), [data.mix, remote?.player, remoteMix, setMixData, shellPlayer, !!remote]);
   const songRequests = useRequests(requestsPlayback, notify, request);
   const [requesting, setRequesting] = useState(false);
   const [activityOpen, setActivityOpen] = useState(false);
@@ -772,6 +776,7 @@ export function CloudShell({ api, account, more, notices, accountNotices, feedba
   const openRoomNow = room?.id;
   useEffect(() => { if (requestsOn) void refreshRoomRequests.current?.(); }, [openRoomNow, requestsOn]);
   const gridOf = useMemo(
+    // a grid that will not load leaves the song without beat marks
     () => (on('cloud.listen_grid') ? (songId: number) => cloud<SongGrid>(`/song-facts/${songId}/grid`).catch(() => null) : undefined),
     [cloud, on],
   );
@@ -799,6 +804,8 @@ export function CloudShell({ api, account, more, notices, accountNotices, feedba
   const controls = useServerFreeControls({ places, player: shellPlayer, now, hasMix: data.mix.length > 0, hasNext: data.mix.length > now.position + 1 });
   const currentMix = useCallback(() => data.mix, [data.mix]);
   // F47: media keys and the lock screen belong to the tab making the sound, never another tab
+  // ADR-0475 F44: previews and the mix share one sound across this device's tabs (useShellPreviews.ts)
+  useShellPreviews({ player: shellPlayer, speaking: playback.isSpeaker, playing: playback.isSpeaker() && now.phase === 'playing' });
   useMediaKeys({ on: on('listen.media_keys') && !playback.otherTab && !playback.carryOn, player: shellPlayer, getMix: currentMix, mixName: data.name, now });
   // The spine must import into the same index instance this shell reads (memory mirror and
   // session files are per-instance), or freshly connected songs read as on another device
@@ -822,6 +829,7 @@ export function CloudShell({ api, account, more, notices, accountNotices, feedba
     offline: servedFrom !== null || offlineReadOnly, otherDevices: !!holdings.devices?.some((one) => one.device_id !== playback.device?.id),
     // cloud.move_to_cloud: a song's details offer "Upload to your cloud library"
     fromDevice: uploadsFromHere ? { request: media, openStore } : null,
+    downloads: on('cloud.library_downloads'),
   });
 
   // cloud.status_line: ongoing work as chips in the top bar, notices floating over the page (StatusNotes.tsx)

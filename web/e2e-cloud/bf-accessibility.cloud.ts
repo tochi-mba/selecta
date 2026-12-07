@@ -195,8 +195,12 @@ test('the staff console pages pass WCAG AA', async ({ page, request }) => {
   for (const [id, label] of [
     ['site.admin.overview', 'Overview'], ['site.admin.customers', 'Customers'], ['site.admin.billing', 'Billing'], ['site.admin.survey', 'Must-have survey'],
     ['site.admin.jobs', 'Jobs'], ['site.admin.workers', 'Workers'], ['site.admin.health', 'Service health'], ['site.admin.ai', 'AI'], ['site.admin.flags', 'Flags'], ['site.admin.content', 'Content'],
+    // library.art_lookup is on by default since 2026-12-01, so the Owner sees Catalogue covers (T-20261126-8456)
+    ['site.admin.covers', 'Catalogue covers'],
     ['site.admin.emergency', 'Emergency'], ['site.admin.security', 'Staff and security'],
     ['site.admin.communications', 'Communications'], ['site.admin.system', 'System'],
+    // admin.todo_page is on by default: the repo's to-do list, read only (T-20261124-6448)
+    ['site.admin.todo', 'To-do'],
   ] as const) {
     await nav.getByRole('link', { name: label, exact: true }).click();
     await expect(nav.getByRole('link', { name: label, exact: true })).toHaveAttribute('aria-current', 'page');

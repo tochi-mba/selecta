@@ -8,6 +8,7 @@ import { useState } from 'react';
 import { Skeleton } from '../../ui/controls';
 import { ConfirmDialog } from '../../ui/ConfirmDialog';
 import { CopyButton } from '../../ui/CopyButton';
+import { LoadFailed } from '../components/LoadFailed';
 import { useBusiness } from '../context';
 import { roleWords } from '../copy/venue';
 import { useLoad } from './useVenue';
@@ -72,7 +73,7 @@ export function PeoplePage({ venueId }: { venueId?: string }) {
   const members = (people.data?.members ?? []).filter((member) => !venueId || member.venue_ids === null || member.venue_ids.includes(venueId));
   return <section className="biz biz-stack"><h1>People</h1>
     {people.loading && !people.data && <Skeleton variant="rows" lines={3} label="Loading people" />}
-    {Boolean(people.error) && <p role="alert">Couldn't load people. <button type="button" onClick={() => { void people.reload(); }}>Retry</button></p>}
+    {Boolean(people.error) && <LoadFailed retry={people.reload}>Couldn't load people.</LoadFailed>}
     {seats && <p className="biz-quiet">Seats: {seats.held} used of {seats.included + seats.paid} ({seats.included} included, {seats.paid} paid)</p>}
     {seats && seatsFull && canBuySeats && <p>All seats are in use. <button type="button" disabled={working} onClick={() => { void addSeat(); }}>Add a paid seat</button> It is billed from today.</p>}
     {seats && seatsFull && !canBuySeats && invitableRoles(org.role).length > 0 && <p className="biz-quiet">All seats are in use. An owner or admin can add a paid seat.</p>}

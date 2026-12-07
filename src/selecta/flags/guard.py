@@ -14,10 +14,18 @@ from starlette.routing import Match
 
 from selecta import flags
 
+# Where one request keeps its route's owner, so the build guard, the account middleware and
+# the strict check walk the route list once between them (T-20261130-13d6). Starlette passes
+# the same scope dict through every middleware to the router.
+_SCOPE_KEY = "selecta.flag_route"
 
-def owner_of(app: FastAPI, scope: dict) -> str | None:
-    """The flag that owns the route this request is for, matched on the route's template so
-    `/api/memory` and `/api/lucy/memory` can't be mistaken for each other."""
+
+def _matched(app: FastAPI, scope: dict) -> tuple[APIRoute | None, str | None]:
+    """The API route this request matches and the flag that owns it, found once per request."""
+    held = scope.get(_SCOPE_KEY)
+    if held is not None and held[0] == (scope.get("method"), scope.get("path")):
+        return held[1], held[2]
+    found: tuple[APIRoute | None, str | None] = (None, None)
     owners = flags.route_owners()
     for route in app.router.routes:
         if not isinstance(route, APIRoute):
@@ -28,8 +36,16 @@ def owner_of(app: FastAPI, scope: dict) -> str | None:
             owner = owners.get(f"{method} {route.path}")
             if owner is None and method == "HEAD":
                 owner = owners.get(f"GET {route.path}")
-            return owner
-    return None
+            found = (route, owner)
+            break
+    scope[_SCOPE_KEY] = ((scope.get("method"), scope.get("path")), *found)
+    return found
+
+
+def owner_of(app: FastAPI, scope: dict) -> str | None:
+    """The flag that owns the route this request is for, matched on the route's template so
+    `/api/memory` and `/api/lucy/memory` can't be mistaken for each other."""
+    return _matched(app, scope)[1]
 
 
 def refusal(flag_id: str) -> JSONResponse:
@@ -72,15 +88,9 @@ def install(app: FastAPI, *, strict: bool = False) -> None:
     @app.middleware("http")
     async def feature_flags(request, call_next):
         if request.url.path.startswith("/api/"):
-            flag_id = owner_of(request.app, request.scope)
+            route, flag_id = _matched(request.app, request.scope)
             if flag_id is None and strict:
-                matched_api_route = any(
-                    isinstance(route, APIRoute)
-                    and route.path.startswith("/api/")
-                    and route.matches(request.scope)[0] is Match.FULL
-                    for route in request.app.router.routes
-                )
-                if matched_api_route:
+                if route is not None and route.path.startswith("/api/"):
                     return JSONResponse(
                         {
                             "code": "feature_flag_owner_missing",

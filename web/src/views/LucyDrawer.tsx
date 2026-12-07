@@ -85,7 +85,7 @@ export function LucyDrawer() {
             {phone && talking ? null : on('lucy.character') ? (
               <LucyFace size={phone ? 'pill' : 'card'} mood={drawerMood} awake beatHalo interactive />
             ) : (
-              <Icon name="thread" size={phone ? 'compact' : 'hero'} />
+              phone ? <Icon name="thread" size="compact" /> : <Icon name="thread" size="hero" />
             )}
             <div className="lucy-drawer-meta">
               <p className="lucy-drawer-status">{MOOD_TEXT[drawerMood]}</p>

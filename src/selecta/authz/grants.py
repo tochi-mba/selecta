@@ -20,7 +20,7 @@ from selecta.authz.check import AccessGrant, Actor, authorize
 from selecta.authz.errors import ActionNotFound
 from selecta.authz.schema import access_grants
 from selecta.authz.scopes import ResourceRef
-from selecta.persistence import db_now, new_id
+from selecta.persistence import db_now, new_id, row_by_id
 
 DEFAULT_MINUTES = 60
 MAX_MINUTES = 240
@@ -122,11 +122,7 @@ def issue_grant(conn: Connection, action: delayed.DangerousAction) -> AccessGran
 
 
 def get_grant(conn: Connection, grant_id: str) -> AccessGrant:
-    row = (
-        conn.execute(sa.select(access_grants).where(access_grants.c.id == grant_id))
-        .mappings()
-        .first()
-    )
+    row = row_by_id(conn, access_grants, grant_id)
     if row is None:
         raise ActionNotFound(f"no access grant {grant_id}")
     return AccessGrant.from_row(row)

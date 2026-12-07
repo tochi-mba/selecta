@@ -338,11 +338,6 @@ def runtime(app: Any = None):
     return bundle().runtime(store=results(app), limits=STEP_LIMITS)
 
 
-def build_runtime():
-    """A runtime with a result store of its own, for a caller that keeps nothing."""
-    return runtime()
-
-
 def session_id(app: Any, conversation: str) -> str:
     from selecta.lucy.ids import content_hash
 

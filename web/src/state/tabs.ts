@@ -10,15 +10,19 @@ function open(): BroadcastChannel | null {
   return channel;
 }
 
-export function sayThisTabIsPlaying() {
-  open()?.postMessage({ playing: tab });
+/** `kind` (ADR-0475 F44): the mix, or a preview; a preview pauses the mix in every other tab, a
+ * mix start in the Cloud shell only stops previews (which tab plays the mix is audioTab.ts's). */
+export type TabSound = 'mix' | 'preview';
+
+export function sayThisTabIsPlaying(kind: TabSound = 'mix') {
+  open()?.postMessage({ playing: tab, kind });
 }
 
-export function whenAnotherTabPlays(handle: () => void): () => void {
+export function whenAnotherTabPlays(handle: (kind: TabSound) => void): () => void {
   const line = open();
   if (!line) return () => {};
   const listen = (event: MessageEvent) => {
-    if (event.data?.playing && event.data.playing !== tab) handle();
+    if (event.data?.playing && event.data.playing !== tab) handle(event.data.kind === 'preview' ? 'preview' : 'mix');
   };
   line.addEventListener('message', listen);
   return () => line.removeEventListener('message', listen);

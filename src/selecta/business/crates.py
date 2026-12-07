@@ -19,7 +19,7 @@ from sqlalchemy.engine import Connection
 from selecta.business import venues as venue_store
 from selecta.business.errors import CrateInUse, NotFound
 from selecta.business.schema import crate_songs, crates
-from selecta.persistence import new_id
+from selecta.persistence import new_id, row_by_id, update_in_workspace
 
 UseFinder = Callable[[Connection, str, str], "list[str]"]
 _USE_FINDERS: list[UseFinder] = []
@@ -120,13 +120,7 @@ def get(
 ) -> dict:
     """The crate with its effective `song_ids`. With `venue_id`, a crate owned by a different
     venue is NotFound, exactly like a missing one."""
-    row = (
-        conn.execute(
-            sa.select(crates).where(crates.c.workspace_id == workspace_id, crates.c.id == crate_id)
-        )
-        .mappings()
-        .first()
-    )
+    row = row_by_id(conn, crates, crate_id, workspace_id)
     if row is None:
         raise NotFound("crate not found")
     if venue_id is not None and row["venue_id"] is not None and row["venue_id"] != venue_id:
@@ -209,11 +203,7 @@ def tombstone_song(conn: Connection, workspace_id: str, song_id: str, *, now: in
 
 
 def _update(conn: Connection, workspace_id: str, crate_id: str, **values) -> dict:
-    conn.execute(
-        crates.update()
-        .where(crates.c.workspace_id == workspace_id, crates.c.id == crate_id)
-        .values(**values)
-    )
+    update_in_workspace(conn, crates, workspace_id, crate_id, **values)
     return get(conn, workspace_id, crate_id)
 
 

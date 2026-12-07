@@ -64,6 +64,11 @@ def _upsert_statement(names: tuple[str, ...]) -> Any:
             songs.c.size.is_not(statement.excluded.size),
             songs.c.mtime.is_not(statement.excluded.mtime),
         )
+        if "audio_id" not in names and "audio_id_was" not in names:
+            # the audio id the changed file had, for the hash job to compare (lib0013audiowas);
+            # SQLite reads every value here from the row as it was before this update
+            earlier = sa.func.coalesce(sa.func.nullif(songs.c.audio_id, ""), songs.c.audio_id_was)
+            changing["audio_id_was"] = sa.case((moved, earlier), else_=songs.c.audio_id_was)
         for column in sorted(set(HASHES) - set(names)):
             changing[column] = sa.case((moved, sa.null()), else_=songs.c[column])
     return statement.on_conflict_do_update(index_elements=["path"], set_=changing)
@@ -128,6 +133,51 @@ def save_scanned(
             for song in batch:
                 settle(song, overrides.get(song["path"]))
                 _upsert_song(connection, store, song)
+
+
+def save_moved(
+    store: EngineStore,
+    records: Sequence[dict[str, Any]],
+    moves: Mapping[str, Any],
+    settle: Callable[[dict[str, Any], int | None], None],
+) -> set[str]:
+    """Songs whose file moved (`library.moved_files`): each row takes its new path in the same
+    write that saves the new file's record onto it, `SCAN_BATCH` per write. A row this scan already
+    saved for the new file goes first; when something points at it, or the song's row changed
+    since the move was found, that move is not made and the record is saved as a new song.
+    Returns the old paths moved, which the scan then doesn't forget."""
+    moved: set[str] = set()
+    for start in range(0, len(records), SCAN_BATCH):
+        batch = records[start : start + SCAN_BATCH]
+        with library_rows.write(store) as connection:
+            for record in batch:
+                move = moves[record["path"]]
+                if _repoint(connection, store, record["path"], move):
+                    moved.add(move.old)
+            overrides = music_overrides(connection, store, [song["path"] for song in batch])
+            for record in batch:
+                settle(record, overrides.get(record["path"]))
+                _upsert_song(connection, store, record)
+    return moved
+
+
+def _repoint(connection: Connection, store: EngineStore, new: str, move: Any) -> bool:
+    try:
+        with connection.begin_nested():
+            connection.execute(
+                sa.delete(songs).where(
+                    store.mine(songs), songs.c.path == new, songs.c.id != move.song_id
+                )
+            )
+    except sa.exc.IntegrityError:
+        return False
+    return bool(
+        connection.execute(
+            sa.update(songs)
+            .where(store.mine(songs), songs.c.id == move.song_id, songs.c.path == move.old)
+            .values(path=new)
+        ).rowcount
+    )
 
 
 def _forget(connection: Connection, store: EngineStore, path: str) -> None:
@@ -226,7 +276,8 @@ def save_analysis(
             content_hash, audio_id = hashes
             change: dict[str, Any] = {"content_hash": content_hash}
             if audio_id is not None:
-                change["audio_id"] = audio_id
+                # measured from this audio now, so the earlier id has nothing left to compare
+                change.update(audio_id=audio_id, audio_id_was=None)
             connection.execute(
                 sa.update(songs).where(store.mine(songs), songs.c.id == song_id).values(**change)
             )
@@ -392,6 +443,7 @@ __all__ = [
     "put_preference",
     "save_analysis",
     "save_lyrics",
+    "save_moved",
     "save_scanned",
     "scanned_rows",
     "set_preference",

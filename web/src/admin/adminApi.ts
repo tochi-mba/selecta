@@ -62,7 +62,7 @@ async function send<T>(path: string, init: RequestInit, token: TokenSource, sess
     throw error;
   }
   const type = response.headers.get('content-type') ?? '';
-  const payload = type.includes('json') ? await response.json().catch(() => null) : await response.text();
+  const payload = type.includes('json') ? await response.json().catch(() => null) : await response.text(); // a body that is not JSON reads as empty; the status below decides
   if (!response.ok) {
     const detail = payload && typeof payload === 'object' && 'detail' in payload ? (payload as { detail: unknown }).detail : payload;
     const record = detail && typeof detail === 'object' ? detail as Record<string, unknown> : {};

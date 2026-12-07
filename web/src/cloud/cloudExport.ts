@@ -68,10 +68,11 @@ export async function cloudExportParts(items: readonly MixSong[], deps: CloudExp
     try {
       context = variety ? mixSoFar(index, pairs, await Promise.all(before)) : earlierMoves(index, pairs, () => null);
       const leave = { end: async () => (index > 0 ? (await answers[index - 1]).end : null), asked: (again: MixVariety) => { context = again; } };
+      // a pair the planner cannot answer joins without a clip, as a declined one does
       const asked = await askPair(pair, 'standard', ask, signal, (answer) => { latest = answer; }, context, leave).catch(() => null);
       settle(settledOf(latest, pair) ?? STRAIGHT);
       if (!asked || 'declined' in asked) return null;
-      const audio = await deps.decode(asked.bytes).catch(() => null);
+      const audio = await deps.decode(asked.bytes).catch(() => null); // a clip that will not decode joins without one
       const clip = audio ? clipFrom(audio, asked.ready) : null;
       return clip ? { index, pair, clip, answer: asked.ready as SeamAnswer, at: now(), context } : null;
     } finally {

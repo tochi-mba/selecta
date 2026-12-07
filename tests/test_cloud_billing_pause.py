@@ -264,3 +264,57 @@ def test_checkout_opens_again_once_the_paused_plan_is_cancelled(client, stripe, 
     store(cloud_engine, paused(), now=time.time() - DAY)
     store(cloud_engine, subscription(status="canceled", period_end=END), now=time.time())
     assert checkout(client).status_code == 200
+
+
+# A pause chosen but not started (T-20261129-3f80) ------------------------------------------
+
+
+def with_pause(pause_at, resume_at=None, state="scheduled", as_object=False):
+    """The subscription with its schedule expanded, as the portal leaves it after a pause is
+    chosen (Stripe's "Pause and resume subscriptions" guide): the dates are Unix seconds."""
+    entry = {"key": "ps_1", "pause": {"pause_at": pause_at, "status": {"type": state}}}
+    if resume_at is not None:
+        entry["resume"] = {"resume_at": {"timestamp": resume_at} if as_object else resume_at,
+                           "status": {"type": "scheduled"}}
+    schedule = {"id": "sub_sched_1", "object": "subscription_schedule", "status": "active",
+                "subscription": "sub_1", "pause_schedules": [entry]}
+    return subscription(period_end=END, schedule=schedule)
+
+
+def test_a_pause_chosen_in_the_portal_is_said_before_it_starts(cloud_engine):
+    store(cloud_engine, with_pause(END, END + 30 * DAY))
+    found = told(cloud_engine)
+    assert (found["state"], found["plan_label"], found["at"], found["resumes_at"]) == (
+        "pausing", "Standard", round(END), round(END + 30 * DAY))
+    with transaction(cloud_engine) as conn:
+        assert effective_entitlement(conn, "w1", NOW).plan_id == "standard"  # nothing changes yet
+    # a date given as {"timestamp": ...}, or a pause with no date to start again, is read too
+    store(cloud_engine, with_pause(END, END + 30 * DAY, as_object=True))
+    assert told(cloud_engine)["resumes_at"] == round(END + 30 * DAY)
+    store(cloud_engine, with_pause(END))
+    assert told(cloud_engine)["resumes_at"] is None
+
+
+def test_a_removed_started_or_failed_pause_is_not_said_as_coming(cloud_engine):
+    store(cloud_engine, with_pause(END, END + 30 * DAY, state="error"))
+    assert told(cloud_engine) is None
+    store(cloud_engine, subscription(period_end=END, schedule="sub_sched_1"))  # not expanded
+    assert told(cloud_engine) is None
+    store(cloud_engine, with_pause(END, END + 30 * DAY))
+    assert told(cloud_engine, END + 1) is None  # its date has passed
+    with flags.bound({"billing.pause": False}):
+        assert told(cloud_engine) is None
+
+
+def test_the_schedule_events_fetch_the_subscription_again():
+    from selecta.billing.webhooks import HANDLED_TYPES, event_refs
+
+    assert {"subscription_schedule.created", "subscription_schedule.updated",
+            "subscription_schedule.released"} <= HANDLED_TYPES
+    made = {"data": {"object": {"object": "subscription_schedule", "id": "sub_sched_1",
+                                "subscription": "sub_1", "customer": "cus_1"}}}
+    assert event_refs(made) == {"object": "subscription_schedule", "subscription": "sub_1",
+                                "customer": "cus_1"}
+    released = {"data": {"object": {"object": "subscription_schedule", "id": "sub_sched_1",
+                                    "subscription": None, "released_subscription": "sub_1"}}}
+    assert event_refs(released)["subscription"] == "sub_1"

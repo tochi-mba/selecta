@@ -158,6 +158,20 @@ export const PAIR_COPY = {
   tvBox: 'Android TV box',
   tablet: 'Tablet',
   noZones: 'Add a zone first, so the player knows where it plays.',
+  // T-20261129-50ea: the code the player showed has run out, or another phone used it first
+  expired: 'That code has run out or was already used. The player shows a new one every 10 minutes: type the one on its screen now.',
+  fromPlayer: 'The code from the player is filled in. Choose the zone, then pair.',
+} as const;
+
+/** T-20261129-50ea: the page a player's QR opens (/pair?code=), which finds the venue to pair at. */
+export const PAIR_START_COPY = {
+  title: 'Pair a player',
+  finding: 'Finding your venues…',
+  choose: 'Which venue is this player for?',
+  none: 'None of your organisations has a venue to pair a player at. Add a venue first, or ask an owner or manager to pair it.',
+  failed: 'Your venues could not be read just now. Check your connection and try again.',
+  badCode: 'The code in this link is not a whole player code. Type the code shown on the player instead.',
+  home: 'Go to your own SelectaDJ',
 } as const;
 
 export const KIOSK_GUIDE_URL = '/help/kiosk-setup';

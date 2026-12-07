@@ -4,14 +4,18 @@ Totals only. Nothing here names a guest, shows a nickname or says what one perso
 fewer than three guests the "most loved" lines are left out, because a count of one or two is
 one or two people's taps. A room nobody joined has no recap at all.
 
+A room that ran wholly in daylight hours is called "The party in numbers" (`title`).
+
 `build` turns plain counts into the stored recap; a figure with nothing behind it is left out,
 so every reader shows only lines that are true of this room.
 """
 
 from __future__ import annotations
 
+import datetime as dt
 from collections.abc import Mapping, Sequence
 from typing import Any
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 MIN_GUESTS_FOR_LOVED = 3
 MIN_LOVES = 2
@@ -33,6 +37,7 @@ def build(
     blend: Mapping[str, Any] | None = None,
     rounds: int = 0,
     landslide: Mapping[str, Any] | None = None,
+    timezone: str | None = None,
 ) -> dict[str, Any] | None:
     """The recap to keep, or None for a room nobody joined.
 
@@ -47,6 +52,8 @@ def build(
         "minutes": max(1, round((ended_at - started_at) / 60.0)),
         "guests": guests,
     }
+    if daytime(started_at, ended_at, timezone):
+        recap["daytime"] = True
     for key, value in (
         ("songs_played", songs_played),
         ("requests_asked", requests_asked),
@@ -67,6 +74,33 @@ def build(
     return recap
 
 
+# T-20261125-6260 (owner decision delegated 2026-12-06): a room that ran in daylight hours is
+# "The party in numbers"; every other room keeps "Tonight in numbers".
+DAY_STARTS_HOUR = 6
+DAY_ENDS_HOUR = 18
+
+
+def daytime(started_at: float, ended_at: float, timezone: str | None) -> bool:
+    """Whether the room ran wholly between 06:00 and 18:00 on one day, in the host's (or the
+    venue's) own time zone. An unknown zone reads as UTC."""
+    try:
+        zone = ZoneInfo(timezone or "UTC")
+    except (ZoneInfoNotFoundError, ValueError):
+        zone = ZoneInfo("UTC")
+    start = dt.datetime.fromtimestamp(started_at, zone)
+    end = dt.datetime.fromtimestamp(ended_at, zone)
+    if start.date() != end.date():
+        return False
+    day_start = start.replace(hour=DAY_STARTS_HOUR, minute=0, second=0, microsecond=0)
+    day_end = start.replace(hour=DAY_ENDS_HOUR, minute=0, second=0, microsecond=0)
+    return day_start <= start and end <= day_end
+
+
+def title(recap: Mapping[str, Any]) -> str:
+    """The recap's name: "The party in numbers" for a daytime room, else "Tonight in numbers"."""
+    return "The party in numbers" if recap.get("daytime") else "Tonight in numbers"
+
+
 def _count(number: int, one: str, many: str) -> str:
     return f"{number} {one if number == 1 else many}"
 
@@ -81,7 +115,7 @@ def _length(minutes: int) -> str:
 def lines(recap: Mapping[str, Any]) -> list[str]:
     """The recap as plain lines, for copying and for a reader that wants words."""
     said = [
-        f"{recap['name']}: tonight in numbers",
+        f"{recap['name']}: {title(recap)[0].lower()}{title(recap)[1:]}",
         f"{_length(recap['minutes'])}, {_count(recap['guests'], 'guest', 'guests')}",
     ]
     if "songs_played" in recap:
@@ -105,4 +139,6 @@ def lines(recap: Mapping[str, Any]) -> list[str]:
     return said
 
 
-__all__ = ["MIN_GUESTS_FOR_LOVED", "MIN_LOVES", "SCREEN_SECONDS", "build", "lines"]
+__all__ = [
+    "MIN_GUESTS_FOR_LOVED", "MIN_LOVES", "SCREEN_SECONDS", "build", "daytime", "lines", "title",
+]

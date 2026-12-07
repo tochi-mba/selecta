@@ -113,6 +113,15 @@ describe('one audio tab per browser', () => {
     expect(second.holds()).toBe(true);
   });
 
+  it('a lock the browser refuses answers as a browser without Web Locks does', async () => {
+    const refusing = { request: () => Promise.reject(new DOMException('no locks here', 'SecurityError')) } as unknown as Parameters<typeof houseTab>[1];
+    const tab = houseTab('ws', refusing);
+    await settle();
+    expect(tab.holds()).toBe(true);
+    tab.close();
+    expect(tab.holds()).toBe(false);
+  });
+
   // T-20261125-ade0: the hosted mix and the browser mix are one sound per browser
   it('the hosted mix in one tab and the browser mix in another contend for one lock: either press stops the other', async () => {
     const locks = fakeLocks();

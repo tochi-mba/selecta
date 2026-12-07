@@ -11,7 +11,8 @@ import { serverArtUrl } from './serverArt';
 
 /** A cover found on the ladder. `sha` is set for a picture kept on this device, whose `blob:` URL
  * the page's small cache may later revoke; any other address stays good. */
-export type LadderCover = { src: string; type?: string; sha?: string; hue: number | null };
+/** `catalog`: the cover came from SelectaDJ's catalogue, so staff may hide it later (T-20261125-cb9d). */
+export type LadderCover = { src: string; type?: string; sha?: string; hue: number | null; catalog?: true };
 
 /** Decode a picture fully before it is trusted. A song with no picture of its own makes the local
  * server answer with no content, which never decodes, so it counts as no picture. */
@@ -56,16 +57,16 @@ export function measuredHue(image: CanvasImageSource): number | null {
 }
 
 async function deviceCover(songId: number, withImage: boolean): Promise<LadderCover | null> {
-  const sha = await songKeyFor(songId).catch(() => null);
+  const sha = await songKeyFor(songId).catch(() => null); // no key: the next rung of the ladder is tried
   if (!sha) return null;
   if (!withImage) {
-    const hue = await getArtHue(sha).catch(() => null);
+    const hue = await getArtHue(sha).catch(() => null); // no hue: the next rung of the ladder is tried
     // only a picture that is really kept has a hue worth using
     return hue === null ? null : { src: '', sha, hue };
   }
-  const image = await getArtImage(sha, 'large').catch(() => null);
+  const image = await getArtImage(sha, 'large').catch(() => null); // no picture: the next rung of the ladder is tried
   if (!image) return null;
-  return { src: image.src, type: image.type, sha, hue: await getArtHue(sha).catch(() => null) };
+  return { src: image.src, type: image.type, sha, hue: await getArtHue(sha).catch(() => null) }; // the picture shows without its hue
 }
 
 async function servedCover(songId: number): Promise<LadderCover | null> {
@@ -84,7 +85,7 @@ export async function coverForSong(songId: number): Promise<LadderCover | null> 
   }
   if (flagOn('library.art_lookup')) {
     const catalog = await catalogCoverFor(songId);
-    if (catalog) return { src: catalog.url, hue: catalog.hue };
+    if (catalog) return { src: catalog.url, hue: catalog.hue, catalog: true };
   }
   return null;
 }

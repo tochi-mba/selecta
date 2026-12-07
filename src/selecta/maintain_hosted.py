@@ -17,6 +17,15 @@
 - `name_from_tags` (every 10 minutes): queues a `song.tags` job for each song uploaded before its
   tags were read, at most 200 a run, while `storage.name_from_tags` is on
   (`storage.name_from_tags`). Needs the R2 settings, where the originals are.
+- `price_drift` (every 5 minutes): a `billing.price_drift` platform alert once the plan price
+  drift line (`billing.live_prices.drift_line`) has stood for an hour, at most once a day
+  (`billing.price_drift`). Needs the Stripe key and `SELECTA_STRIPE_PRICES`.
+- `lucy_retention` (daily): Lucy conversations unused for 24 months, removed while
+  `lucy.conversation_retention` is on and only counted while it is off
+  (`lucy.conversation_retention`).
+- `catalog_lookups` (every 15 seconds): the `catalog.lookup` jobs, which need the database and
+  the server's storage and so are never a fleet worker's (`catalog.server_lookups`), a bounded
+  run in a thread of its own. Needs the R2 settings, where the covers are kept.
 """
 
 from __future__ import annotations
@@ -31,10 +40,7 @@ R2_ENV = ("SELECTA_R2_ACCOUNT_ID", "SELECTA_R2_ACCESS_KEY_ID", "SELECTA_R2_SECRE
 def _flag_on(flag_id: str) -> bool:
     from selecta import flags
 
-    try:
-        return flags.on(flag_id)
-    except KeyError:
-        return False
+    return flags.on_if_known(flag_id)
 
 
 def add_tasks(engine: Engine, env: Mapping[str, str], plan) -> None:
@@ -43,8 +49,20 @@ def add_tasks(engine: Engine, env: Mapping[str, str], plan) -> None:
 
     plan.tasks.append(operator_alerts.task(engine, env))
     plan.tasks.append(service_health_rules.task(engine))
+    from selecta.lucy import conversation_retention
+
+    plan.tasks.append(conversation_retention.task(engine))
+    from selecta.billing.stripe_sync import load_price_map
+
+    if env.get("SELECTA_STRIPE_SECRET_KEY", "").strip() and load_price_map():
+        from selecta.billing import price_drift
+
+        plan.tasks.append(price_drift.task(engine))
+    else:
+        plan.disabled["price_drift"] = "set SELECTA_STRIPE_SECRET_KEY and SELECTA_STRIPE_PRICES"
     if not all(env.get(name, "").strip() for name in R2_ENV):
-        for name in ("derived_gc", "upload_checks", "harmonic_sweep", "name_from_tags"):
+        for name in ("derived_gc", "upload_checks", "harmonic_sweep", "name_from_tags",
+                     "catalog_lookups"):
             plan.disabled[name] = "set " + ", ".join(R2_ENV)
         return
     from selecta.engine_store import harmonic_background
@@ -64,11 +82,14 @@ def add_tasks(engine: Engine, env: Mapping[str, str], plan) -> None:
         if not stores:
             from selecta.admin.state import DbWorkControls
             from selecta.business.weight import business_policy
-            from selecta.work.cloud_ports import CloudJobEntitlements
+            from selecta.flags.rules import RulesCache
+            from selecta.work.cloud_ports import CloudJobEntitlements, CloudJobFlags
             from selecta.work.store import JobStore
 
+            # the flag port also gives each claimed lookup its workspace's flag answers
             stores.append(JobStore(engine, business_policy(),
                                    entitlements=CloudJobEntitlements(engine),
+                                   flags=CloudJobFlags(engine, RulesCache(engine, max_age=30.0)),
                                    controls=DbWorkControls()))
         return stores[0]
 
@@ -90,6 +111,9 @@ def add_tasks(engine: Engine, env: Mapping[str, str], plan) -> None:
         name_from_tags.ask(engine, store()) if _flag_on(name_from_tags.FLAG) else 0)))
     plan.tasks.append(harmonic_background.task(
         engine, lambda: R2ArtifactStore(storage_api.r2_client(), storage_api.buckets())))
+    from selecta.catalog import server_lookups
+
+    plan.tasks.append(server_lookups.task(engine, store))
 
 
 __all__ = ["add_tasks"]

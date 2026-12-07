@@ -6,7 +6,7 @@ import { Command, Failure, Panel, useLoad } from './parts';
 import { FlagSwitch } from './ui';
 
 type Rule = { kind: string; params: Record<string, unknown>; enabled: boolean };
-type Flag = { id: string; area: string; label: string; about: string; core: boolean; targetable: boolean; build_on: boolean; kind: string; requires: string[]; rules: Rule[] };
+type Flag = { id: string; area: string; label: string; about: string; core: boolean; targetable: boolean; signed_out?: boolean; build_on: boolean; kind: string; requires: string[]; rules: Rule[] };
 type Counts = { total: number; changed: number; turned_on: number; turned_off: number };
 type Impact = { accounts: number; flags: Record<string, Counts & { by_plan: Record<string, Counts> }>; dependents: string[]; broad: boolean; rules: Rule[] };
 type Outcome = { applied: boolean; version: number | null; action_id: string | null; execute_after: number | null; warnings: string[] };
@@ -22,7 +22,9 @@ type Trace = {
     hosted_media_on: boolean;
     hosted_media_reason: string;
   };
-  flags: { flag_id: string; on: boolean; reason: string; steps: { layer: string; on: boolean | null; reason: string; detail: string }[] }[];
+  flags: { flag_id: string; on: boolean; reason: string; free_room?: string; steps: { layer: string; on: boolean | null; reason: string; detail: string }[] }[];
+  /** rooms.first_free: the plan has no Rooms but the account's free room grants them */
+  free_room?: { state: 'available' | 'in_use' | 'used'; room_id: string | null; ended_at: number | null; words: string } | null;
 };
 
 export type FlagAction = 'kill_switch' | 'off_for_tier' | 'off_for_users' | 'rollout' | 'schedule';
@@ -140,6 +142,7 @@ function FlagDetail({ api, flag, can, onChanged }: { api: AdminFetch; flag: Flag
   return (
     <Panel title={`${flag.label} (${flag.id})`}>
       <p>{flag.about}</p>
+      {flag.signed_out && <p className="admin-note" role="note">Visitors who aren’t signed in meet this on the landing page. There is no account for a rule to match, so only Off for everyone and a schedule with no conditions reach them, within seconds; a rule for accounts, tiers or a percentage reaches signed-in members only.</p>}
       {!flag.targetable ? <p className="admin-note">{flag.core ? 'This is a core feature, so it can’t be targeted.' : 'This flag runs the admin console or staff routes, so it can’t be targeted.'}</p> : <>
         <form className="admin-filters" aria-label="Flag change" onSubmit={(event) => void preview(event)}>
           <label>Action<select value={action} onChange={(event) => { setAction(event.target.value as FlagAction); setImpact(null); }}>
@@ -205,8 +208,9 @@ function Trace({ api }: { api: AdminFetch }) {
           <p><b>Music on their devices (cloud.local_first):</b> {trace.browser_first_experience.local_first_on ? 'On' : 'Off'}: {trace.browser_first_experience.local_first_reason}</p>
           <p><b>Cloud library (cloud.hosted_media):</b> {trace.browser_first_experience.hosted_media_on ? 'On' : 'Off'}: {trace.browser_first_experience.hosted_media_reason}</p>
         </section>}
+        {trace.free_room && <p className="admin-impact" aria-label="Their free room"><b>Rooms from their free room:</b> {trace.free_room.words}</p>}
         <DataTable stacked="auto" caption={`Decisions for ${trace.user_id} on ${trace.plan} (rules version ${trace.rule_version})`} rows={rows} rowKey={(f) => f.flag_id} empty="Every feature is on."
-          columns={[{ key: 'flag_id', label: 'Flag' }, { key: 'on', label: 'Decision', render: (f) => f.on ? 'On' : 'Off' }, { key: 'reason', label: 'Reason' },
+          columns={[{ key: 'flag_id', label: 'Flag' }, { key: 'on', label: 'Decision', render: (f) => f.on ? 'On' : 'Off' }, { key: 'reason', label: 'Reason', render: (f) => f.free_room ? `${f.reason}: free room` : f.reason },
             { key: 'steps', label: 'Each layer', render: (f) => f.steps.map((s) => `${s.layer}: ${s.on === null ? 'n/a' : s.on ? 'yes' : 'no'} (${s.reason})`).join(' · ') }]} />
       </>}
     </Panel>

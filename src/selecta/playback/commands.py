@@ -16,6 +16,11 @@ personal session keeps volume on each device, so the command is unavailable ther
 session stores each with its content hash (`playback.programme` resolves them) and the speaker
 resolves them locally. Every command's arguments are metadata only: anything that looks like
 audio, a URL or a path is refused here, before a row exists (`envelope.assert_metadata_only`).
+
+`set_sleep` (ADR-0475 G2 64, flag `devices.sleep_timer`) stores a deadline on the session:
+`minutes` from 1 to 240 from now, or none to clear it. The speaker fades out and pauses when the
+server clock passes it. Pausing or stopping clears it, so a timer never outlives the music it
+was set for.
 """
 
 from __future__ import annotations
@@ -48,6 +53,7 @@ class Command(StrEnum):
     SET_VOLUME = "set_volume"
     SET_PROGRAMME = "set_programme"
     STOP = "stop"
+    SET_SLEEP = "set_sleep"
 
 
 STEER_DIRECTIONS = ("bigger", "calmer", "something_else")
@@ -56,12 +62,13 @@ MIX_COMMANDS = frozenset({Command.STEER, Command.REORDER, Command.APPROVE_REQUES
 # delivered (or dropped) when it comes back (BF-0461-04); mix commands change the plan itself.
 SPEAKER_COMMANDS = frozenset({
     Command.PLAY, Command.PAUSE, Command.SKIP, Command.SEEK, Command.SET_VOLUME,
-    Command.SET_PROGRAMME, Command.STOP,
+    Command.SET_PROGRAMME, Command.STOP, Command.SET_SLEEP,
 })
 # ADR-0475 G2 (57): Stop ends the music and frees the speaker. The speaker has this long to hear
 # it and fade out; then the session has no speaker and any device may start the music again.
 STOP_GRACE_SECONDS = 5
 MAX_PROGRAMME = 1000
+MAX_SLEEP_MINUTES = 240
 
 
 def _whole(value: Any, name: str) -> int:
@@ -120,6 +127,13 @@ def validate(command: str, args: Mapping[str, Any] | None) -> tuple[Command, dic
             raise InvalidCommand("keep_position must be true or false")
         if keep:
             clean["keep_position"] = True
+    elif name is Command.SET_SLEEP:
+        minutes = raw.get("minutes")
+        if minutes is not None:
+            minutes = _whole(minutes, "minutes")
+            if not 1 <= minutes <= MAX_SLEEP_MINUTES:
+                raise InvalidCommand(f"minutes must be from 1 to {MAX_SLEEP_MINUTES}")
+        clean["minutes"] = minutes
     elif name is Command.APPROVE_REQUEST:
         request_id = raw.get("request_id")
         if isinstance(request_id, bool) or not isinstance(request_id, (str, int)):
@@ -154,11 +168,14 @@ def apply(
         # can set it; the speaker applies it with a short ramp
         cap = max(0, min(100, volume_cap))
         return replace(session, volume=min(args["volume"], cap))
+    if name is Command.SET_SLEEP:
+        minutes = args.get("minutes")
+        return replace(session, sleep_at=None if minutes is None else now + minutes * 60)
     if name is Command.PLAY:
         return replace(frozen(session, now), state=PlayState.PLAYING)
     if name is Command.STOP:
         # not a pause: the session ends here, and the lease lapses once the speaker has heard
-        stopped = replace(frozen(session, now), state=PlayState.STOPPED)
+        stopped = replace(frozen(session, now), state=PlayState.STOPPED, sleep_at=None)
         if stopped.lease_expires_at is not None:
             stopped = replace(
                 stopped, lease_expires_at=min(stopped.lease_expires_at, now + STOP_GRACE_SECONDS)
@@ -167,7 +184,7 @@ def apply(
     if name is Command.PAUSE:
         if session.state is PlayState.STOPPED:
             return session
-        return replace(frozen(session, now), state=PlayState.PAUSED)
+        return replace(frozen(session, now), state=PlayState.PAUSED, sleep_at=None)
     if name is Command.SKIP:
         target = args.get("song_index", session.song_index + 1)
         return replace(session, song_index=target, offset_ms=0, anchor_at=now)

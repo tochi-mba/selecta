@@ -425,7 +425,7 @@ export function Lucy({ conversation, setMixData, player, request, settingsPanel,
       confirmLabel="Clear conversation"
       working="Clearing…"
       onConfirm={async () => {
-        if (running) await lucy.stop(conversation).catch(() => undefined);
+        if (running) await lucy.stop(conversation).catch(() => undefined); // a stop that fails does not hold up the clear; the delete below reports its own failure
         await lucy.deleteConversation(conversation);
         setClearing(false);
         navigate('/mixes/lucy');

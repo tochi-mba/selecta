@@ -37,7 +37,7 @@ const defaultTimers: Timers = {
 };
 
 function settle(result: unknown): void {
-  if (result instanceof Promise) result.catch(() => {});
+  if (result instanceof Promise) result.catch(() => { /* a face animation that fails changes nothing the page relies on */ });
 }
 
 export function isAvatarUpgraded(element: HTMLElement | null): element is AvatarElement {

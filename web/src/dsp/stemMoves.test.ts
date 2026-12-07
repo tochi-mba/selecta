@@ -6,10 +6,8 @@ import {
   isRefusal,
   percentile,
   rideLengths,
-  seededRandom,
   singingSpans,
   stemArrange,
-  stemEvents,
   stemIntertwine,
   stemWeight,
   valueAt,
@@ -29,7 +27,9 @@ import {
   type StemSeamPlan,
   type StemWindow,
 } from './stemMoves';
+import { seededRandom } from '../random';
 import { MAX_WINDOW_SECONDS, type TrackTiming } from './seams';
+import { stemEvents } from './stemMoves/testEvents';
 
 const RATE = 8000;
 

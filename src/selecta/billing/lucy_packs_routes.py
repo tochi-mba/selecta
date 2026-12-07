@@ -59,6 +59,26 @@ class PackStripeClient(HttpStripeClient):
         cancel_url: str,
         idempotency_key: str,
     ) -> dict[str, Any]:
+        return self.payment_session(
+            kind=lucy_packs.KIND, workspace_id=workspace_id, customer_id=customer_id,
+            price_id=price_id, consent_version=consent_version, success_url=success_url,
+            cancel_url=cancel_url, idempotency_key=idempotency_key,
+        )
+
+    def payment_session(
+        self,
+        *,
+        kind: str,
+        workspace_id: str,
+        customer_id: str,
+        price_id: str,
+        consent_version: str,
+        success_url: str,
+        cancel_url: str,
+        idempotency_key: str,
+    ) -> dict[str, Any]:
+        """A Checkout Session in payment mode for one pack or one pass, marked with its `kind`
+        so the webhook credits the right one."""
         data = {
             "mode": "payment",
             "customer": customer_id,
@@ -74,11 +94,11 @@ class PackStripeClient(HttpStripeClient):
             "line_items[0][price]": price_id,
             "line_items[0][quantity]": "1",
             "metadata[workspace_id]": workspace_id,
-            "metadata[kind]": lucy_packs.KIND,
+            "metadata[kind]": kind,
             "metadata[price_id]": price_id,
             "metadata[consent_version]": consent_version,
             "payment_intent_data[metadata][workspace_id]": workspace_id,
-            "payment_intent_data[metadata][kind]": lucy_packs.KIND,
+            "payment_intent_data[metadata][kind]": kind,
             "locale": "auto",
             "success_url": success_url,
             "cancel_url": cancel_url,
@@ -91,6 +111,14 @@ class PackStripeClient(HttpStripeClient):
 
 def _stripe_key() -> str:
     return os.environ.get("SELECTA_STRIPE_SECRET_KEY", "").strip()
+
+
+def _pack_price(label: str) -> int | None:
+    """A pack's price in pence for Plan and billing, by its label (`offers.LUCY_PACK_OFFERS`)."""
+    from selecta.billing import live_prices
+
+    key = live_prices.pack_key(label)
+    return None if key is None else live_prices.extra_now(key)
 
 
 def _refuse(status: int, code: str, message: str) -> HTTPException:
@@ -139,7 +167,10 @@ def install_routes(
                 "reason": reason,
                 "consent_version": lucy_packs.consent_version(),
                 "catalogue": [
-                    {"price_id": pack.price_id, "units": pack.units, "label": pack.label}
+                    {"price_id": pack.price_id, "units": pack.units, "label": pack.label,
+                     # Stripe's amount once read (billing.live_prices), else the built-in one;
+                     # None for a pack this build has no amount for
+                     "price": _pack_price(pack.label)}
                     for pack in lucy_packs.catalogue().values()
                 ],
                 "month": {

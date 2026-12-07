@@ -98,8 +98,18 @@ jobs:
           API: ${{ vars.SELECTA_STAGING_API_URL || 'https://api.staging.selectadj.app' }}
           GATEWAY: ${{ vars.SELECTA_STAGING_GATEWAY_URL || 'https://gateway.staging.selectadj.app' }}
         run: bash infra/deploy/staging_hooks.sh wait
+      # The workers deploy from the image's own commit, also when only they are behind because
+      # an earlier Modal deploy failed (workers_tag; scripts/cloud_power.py wake). The step's
+      # name is what the script looks for to know the workers deployed: keep it.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.power.outputs.workers_tag != ''
+        with:
+          ref: ${{ steps.power.outputs.workers_tag }}
+          path: workers-build
+          persist-credentials: false
       - name: Modal workers from the same commit
-        if: steps.power.outputs.deploy_tag != ''
+        if: steps.power.outputs.workers_tag != ''
+        working-directory: workers-build
         env:
           SELECTA_ENVIRONMENT: staging
           PYTHONIOENCODING: utf-8

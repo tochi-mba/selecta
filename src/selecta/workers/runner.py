@@ -143,12 +143,15 @@ class WorkerRunner:
         self.live: dict[str, AttemptSignals] = {}
         """The attempt this runner is working on, by id, so a local runner can stop it at once."""
 
-    def _flag_answers(self, job: Job) -> Mapping[str, bool] | None:
-        """The job's workspace's flag answers, with `core.engine_store` on and a store that can
-        decide them (the Cloud's database-backed one). Otherwise None: the handler reads this
+    def _flag_answers(self, claim: Claim, job: Job) -> Mapping[str, bool] | None:
+        """The job's workspace's flag answers, with `core.engine_store` on: the ones its claim
+        carries (a fleet worker's, from the worker gateway), else from a store that can decide
+        them (the Cloud's database-backed one). Otherwise None: the handler reads this
         process's flags, as it always has."""
         if not flags.on("core.engine_store"):
             return None
+        if claim.flag_answers is not None:
+            return claim.flag_answers
         decide = getattr(self.store, "flag_answers", None)
         return None if decide is None else decide(job.workspace_id)
 
@@ -226,7 +229,8 @@ class WorkerRunner:
             heartbeat.start()
             try:
                 # the job's own workspace's flags, for the handler's thread (ADR-0479)
-                with GIVE_WAY.watching(context.should_stop), flags.bound(self._flag_answers(job)):
+                answers = self._flag_answers(claim, job)
+                with GIVE_WAY.watching(context.should_stop), flags.bound(answers):
                     value = handler(job, context)
                 context.check_in()
             except engine_jobs.Interrupted:

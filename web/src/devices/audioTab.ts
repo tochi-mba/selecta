@@ -134,9 +134,11 @@ export function audioTab(workspaceId: string, deps: { locks?: Locks | null; chan
  * closes. Without Web Locks every tab answers, as before. */
 export function houseTab(workspaceId: string, locks: Locks | null = typeof navigator !== 'undefined' && 'locks' in navigator ? (navigator as unknown as { locks: Locks }).locks : null) {
   let mine = !locks;
+  let closed = false;
   let letGo: (() => void) | null = null;
   if (locks) {
-    void locks.request(`selecta-house:${workspaceId}`, {}, () => new Promise<void>((free) => { mine = true; letGo = free; })).catch(() => undefined);
+    // a lock the browser refuses (locks unusable here) answers as a browser without Web Locks does
+    void locks.request(`selecta-house:${workspaceId}`, {}, () => new Promise<void>((free) => { mine = true; letGo = free; })).catch(() => { if (!closed) mine = true; });
   }
-  return { holds: () => mine, close: () => { mine = false; letGo?.(); } };
+  return { holds: () => mine, close: () => { closed = true; mine = false; letGo?.(); } };
 }

@@ -22,7 +22,7 @@ from selecta.admin import pages, safety
 from selecta.admin.commands import _account_resource, _not_own_account, account_version
 from selecta.admin.schema import staff_notes
 from selecta.authz import delayed
-from selecta.authz.check import Actor, authorize
+from selecta.authz.check import Actor
 from selecta.authz.schema import audit_events, dangerous_actions
 from selecta.authz.scopes import ResourceRef
 from selecta.billing.schema import stripe_events, subscriptions
@@ -256,10 +256,6 @@ def execute_deletion(conn: Connection, action: delayed.DangerousAction) -> dict[
     accounts.start_account_deletion(conn, user_id, requested_by=action.proposer_id,
                                     reason=f"staff: {action.reason}")
     return {"user_id": user_id}
-
-
-def check_read(conn: Connection, actor: Actor) -> None:
-    authorize(conn, actor, "accounts.list")
 
 
 __all__ = ["add_note", "execute_deletion", "propose_deletion", "record", "sign_out_everywhere"]

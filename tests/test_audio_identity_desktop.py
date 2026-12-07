@@ -23,7 +23,7 @@ import pytest
 from selecta import db, flags
 from selecta.analysis.pipeline import features_path, load_features
 from selecta.config import ANALYSIS_VERSION, Settings
-from selecta.engine_store import library, song_hashes
+from selecta.engine_store import library, library_writes, song_hashes
 from selecta.engine_store import songs as stored
 
 FIXTURES = Path(__file__).parent / "fixtures" / "audio_identity"
@@ -53,7 +53,7 @@ def home(tmp_path, monkeypatch):
 
 def _song(settings: Settings, fixture: str, song_id: int = 1) -> Path:
     """A library with one analysed, corrected song whose file is a copy of `fixture`."""
-    flags.use("")
+    flags.use("-core.engine_store")
     settings.features_dir.mkdir(parents=True, exist_ok=True)
     music = settings.home / "music"
     music.mkdir(exist_ok=True)
@@ -199,8 +199,9 @@ def test_a_read_error_skips_the_song_without_stopping_the_pass(home, monkeypatch
     assert _row(home, 2)["audio_id"] == MANIFEST["flac-a-tagged.flac"]["audio_id"]
 
 
-def _retag(settings: Settings, file: Path, fixture: str) -> None:
-    """What a scan does when another player re-tagged the file: new bytes, tags, size and time."""
+def _retag(settings: Settings, file: Path, fixture: str, through: str = "db") -> None:
+    """What a scan does when another player re-tagged the file: new bytes, tags, size and time.
+    `through` "store" saves it as a scan with the engine store does (`library_writes`)."""
     file.write_bytes(_fixture_bytes(fixture))
     facts = file.stat()
     conn = db.connect(settings.db_path)
@@ -209,9 +210,13 @@ def _retag(settings: Settings, file: Path, fixture: str) -> None:
         record = {
             key: value
             for key, value in row.items()
-            if key not in {"id", "duplicate_of", "content_hash", "audio_id"}
+            if key not in {"id", "duplicate_of", "content_hash", "audio_id", "audio_id_was"}
         }
         record.update(size=facts.st_size, mtime=facts.st_mtime, title="New")
+        if through == "store":
+            conn.close()
+            library_writes.upsert_songs(library.store_for(settings.db_path), [record])
+            return
         db.upsert_song(conn, record)
         conn.commit()
     finally:
@@ -247,26 +252,129 @@ def test_a_retagged_file_keeps_its_analysis_and_finds_its_features(home):
     cleared = _row(home)
     assert cleared["title"] == "New" and cleared["id"] == 1
     assert cleared["content_hash"] is None and cleared["audio_id"] is None
+    assert cleared["audio_id_was"] == before["audio_id"]
     assert _kept(home) == ({"bpm": 120.0, "camelot": "8A"}, {"bpm": 124.0, "camelot": "9A"}, [])
     assert song_hashes.fill_all(store) == 1
     after = _row(home)
-    assert after["audio_id"] == before["audio_id"]
+    assert after["audio_id"] == before["audio_id"] and after["audio_id_was"] is None
     assert after["content_hash"] != before["content_hash"]
+    assert _kept(home) == ({"bpm": 120.0, "camelot": "8A"}, {"bpm": 124.0, "camelot": "9A"}, [])
     features_path(home, 1).unlink()  # only the artifact under the audio key is left
     assert np.array_equal(load_features(home, 1, ("peaks",))["peaks"], np.arange(5))
 
 
-@pytest.mark.parametrize("asked", ["", NO_AUDIO])
+@pytest.mark.parametrize("asked", ["-core.engine_store", NO_AUDIO])
 def test_with_either_flag_off_a_retag_is_as_before(home, asked):
     file = _song(home, "mp3-a-id3.mp3")
     flags.use(asked)
     _start(home)
-    if asked:
+    if asked == NO_AUDIO:
         assert song_hashes.fill_all(library.store_for(home.db_path)) == 1
         assert _row(home)["audio_id"] is None
     _retag(home, file, "mp3-a-retitled.mp3")
     row = _row(home)
     assert row["title"] == "New" and row.get("audio_id") is None
     assert _kept(home) == ({"bpm": 120.0, "camelot": "8A"}, {"bpm": 124.0, "camelot": "9A"}, [])
-    if not asked:
+    if asked != NO_AUDIO:
         assert "audio_id" not in row and "content_hash" not in row
+
+
+def _analysis_rows(settings: Settings) -> int:
+    conn = sqlite3.connect(settings.db_path)
+    try:
+        return conn.execute("SELECT count(*) FROM analysis").fetchone()[0]
+    finally:
+        conn.close()
+
+
+@pytest.mark.parametrize("through", ["db", "store"])
+def test_a_file_replaced_with_other_audio_is_analysed_again(home, through):
+    file = _song(home, "mp3-a-id3.mp3")
+    flags.use(BOTH)
+    _start(home)
+    store = library.store_for(home.db_path)
+    assert library.includes(library.bring_forward(home.db_path), "lib0013audiowas")
+    song_hashes.fill_all(store)
+    first = _row(home)["audio_id"]
+    _retag(home, file, "flac-a-tagged.flac", through)
+    assert _row(home)["audio_id_was"] == first
+    # until the job reads the file, the scan alone can't tell new audio from a tag edit
+    assert _kept(home)[2] == []
+    assert song_hashes.fill_all(store) == 1
+    row = _row(home)
+    assert row["audio_id"] == MANIFEST["flac-a-tagged.flac"]["audio_id"] != first
+    assert row["audio_id_was"] is None
+    assert _analysis_rows(home) == 0
+    conn = sqlite3.connect(home.db_path)
+    try:
+        correction = conn.execute("SELECT bpm, camelot FROM song_overrides").fetchone()
+    finally:
+        conn.close()
+    assert tuple(correction) == (124.0, "9A")
+    conn = db.connect(home.db_path)
+    try:
+        waiting = [row["id"] for row in db.songs_needing_analysis(conn, ANALYSIS_VERSION)]
+    finally:
+        conn.close()
+    assert waiting == [1]
+
+
+def test_two_changes_before_the_job_compare_with_the_first_audio(home):
+    file = _song(home, "mp3-a-id3.mp3")
+    flags.use(BOTH)
+    _start(home)
+    store = library.store_for(home.db_path)
+    song_hashes.fill_all(store)
+    first = _row(home)["audio_id"]
+    _retag(home, file, "mp3-a-retitled.mp3")
+    _retag(home, file, "mp3-a-artwork.mp3", "store")
+    assert _row(home)["audio_id_was"] == first
+    assert song_hashes.fill_all(store) == 1
+    assert _row(home)["audio_id_was"] is None and _analysis_rows(home) == 1
+
+
+def test_a_file_with_no_audio_id_now_keeps_its_analysis(home):
+    file = _song(home, "mp3-a-id3.mp3")
+    flags.use(BOTH)
+    _start(home)
+    store = library.store_for(home.db_path)
+    song_hashes.fill_all(store)
+    _retag(home, file, "mp3-bad-no-frame.mp3")
+    assert song_hashes.fill_all(store) == 1
+    row = _row(home)
+    # "" says nothing about the audio, so nothing is thrown away on it
+    assert row["audio_id"] == "" and row["audio_id_was"] is None
+    assert _analysis_rows(home) == 1
+
+
+def test_with_audio_ids_off_the_job_leaves_the_earlier_id_for_later(home):
+    file = _song(home, "mp3-a-id3.mp3")
+    flags.use(BOTH)
+    _start(home)
+    store = library.store_for(home.db_path)
+    song_hashes.fill_all(store)
+    first = _row(home)["audio_id"]
+    _retag(home, file, "flac-a-tagged.flac")
+    flags.use(NO_AUDIO)
+    assert song_hashes.fill_all(store) == 1
+    assert _row(home)["audio_id_was"] == first and _analysis_rows(home) == 1
+    flags.use(BOTH)
+    assert song_hashes.fill_all(store) == 1
+    assert _row(home)["audio_id_was"] is None and _analysis_rows(home) == 0
+
+
+def test_analysis_of_the_new_audio_forgets_the_earlier_id(home):
+    file = _song(home, "mp3-a-id3.mp3")
+    flags.use(BOTH)
+    _start(home)
+    store = library.store_for(home.db_path)
+    song_hashes.fill_all(store)
+    _retag(home, file, "flac-a-tagged.flac")
+    new = MANIFEST["flac-a-tagged.flac"]["audio_id"]
+    library_writes.save_analysis(
+        store, 1, {"version": ANALYSIS_VERSION, "bpm": 98.0}, ("0" * 64, new)
+    )
+    row = _row(home)
+    assert row["audio_id"] == new and row["audio_id_was"] is None
+    assert song_hashes.fill_all(store) == 0
+    assert _analysis_rows(home) == 1

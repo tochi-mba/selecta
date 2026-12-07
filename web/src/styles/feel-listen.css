@@ -271,8 +271,9 @@
 }
 .build-moment.is-exiting .build-moment-node:not(.is-lead) {
   opacity: 0;
-  transform: translate(-50%, -50%) translateY(var(--space-4)) scale(0.88);
-  transition: opacity var(--motion-reveal) var(--motion-ease), transform var(--motion-spring-glide) var(--spring-gentle);
+  translate: -50% calc(-50% + var(--space-4));
+  scale: 0.88;
+  transition: opacity var(--motion-reveal) var(--motion-ease), translate var(--motion-spring-glide) var(--spring-gentle), scale var(--motion-spring-glide) var(--spring-gentle);
 }
 .build-moment-head {
   display: flex;
@@ -386,9 +387,12 @@
   border-color: color-mix(in srgb, var(--warn) 60%, var(--border));
   color: var(--warn);
 }
+/* Placed with the individual translate property, never transform: the pressed-button reset in
+   polish.css (button:active { transform: none }) would otherwise drop the centring while the
+   song is held, jumping it half its size so a release near its edge missed it (T-20261206-66fc). */
 .build-moment-node {
   position: absolute;
-  transform: translate(-50%, -50%);
+  translate: -50% -50%;
   display: grid;
   justify-items: center;
   gap: var(--space-1);
@@ -464,8 +468,8 @@ button.build-moment-node:focus-visible .build-moment-cover {
   100% { opacity: 0; }
 }
 @keyframes bm-node-in {
-  from { opacity: 0; transform: translate(-50%, -35%) scale(0.86); }
-  to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  from { opacity: 0; translate: -50% -35%; scale: 0.86; }
+  to { opacity: 1; translate: -50% -50%; scale: 1; }
 }
 @keyframes bm-node-ignite {
   0% { transform: scale(1); }
@@ -544,39 +548,6 @@ button.build-moment-node:focus-visible .build-moment-cover {
 /* ---------- The current mix's playing bars (views/CurrentMix.tsx) ---------- */
 :where(:root[data-feel~='music']) .carry-on .eyebrow > [data-playing-bars] {
   margin-inline-start: var(--space-2);
-}
-
-/* ---------- Dock transport (views/DockTransport.tsx) ---------- */
-:where(:root[data-feel~='depth']) .dock-transport {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  flex: 1 1 auto;
-  min-inline-size: 0;
-  max-inline-size: calc(var(--space-6) * 15);
-}
-:where(:root[data-feel~='depth']) .dock-transport-play {
-  display: inline-grid;
-  place-items: center;
-  flex: none;
-  inline-size: var(--control-height);
-  block-size: var(--control-height);
-  padding: 0;
-  border-radius: var(--radius-pill);
-}
-:where(:root[data-feel~='depth']) .dock-transport-play .play-morph {
-  margin: 0;
-}
-:where(:root[data-feel~='depth']) .dock-transport-seek {
-  flex: 1 1 auto;
-  min-inline-size: 0;
-  accent-color: var(--playing);
-}
-:where(:root[data-feel~='depth']) .dock-transport-time {
-  flex: none;
-  color: var(--text-soft);
-  font: var(--type-counter);
-  white-space: nowrap;
 }
 
 /* ---------- Stage: the hero fills the screen (views/stageTravel.ts) ----------

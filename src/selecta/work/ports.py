@@ -63,7 +63,7 @@ class ProcessFlags:
 
         try:
             return flags.on(flag_id)
-        except KeyError:
+        except KeyError:  # unknown means on here, not off as in flags.on_if_known
             return True
 
 

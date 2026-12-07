@@ -7,13 +7,20 @@ service says these few answers on `GET /api/status`, which is already open to ev
 landing page (`web/src/cloud/welcome/landingFlags.ts`) reads them from there. Until it has heard,
 the page draws none of them, so a feature that is off never shows.
 
-Only the flags named here are said. Staff targeting rules do not reach a visitor: there is no
-account for a rule to match, and `/api/status` must answer without the database.
+Only the flags named here are said. Most staff targeting rules can't reach a visitor: there is
+no account for them to match. The two that name no one do (T-20261129-b463): a kill switch (Off
+for everyone) and a schedule with no segment conditions both switch a landing feature off for
+visitors too, within seconds. `/api/status` must answer without the database, so it decides from
+the process's rules snapshot as it holds it (`RulesCache.held`), and refreshes that snapshot in
+the background. Rules only ever switch a feature off here: one the build leaves off stays off.
 """
 
 from __future__ import annotations
 
+import time
+
 from selecta import flags
+from selecta.flags.matching import SEGMENT_KEYS, Context, RuleKind, RuleSnapshot
 
 SIGNED_OUT: tuple[str, ...] = (
     "cloud.welcome_jobs",
@@ -34,9 +41,43 @@ SIGNED_OUT: tuple[str, ...] = (
 )
 
 
-def answers() -> dict[str, bool]:
-    """Each signed-out feature and whether this build has it on."""
-    return {flag_id: flags.on(flag_id) for flag_id in SIGNED_OUT}
+# Who a visitor is to a rule: no account, no plan, no workspace.
+VISITOR = Context(mode="cloud")
 
 
-__all__ = ["SIGNED_OUT", "answers"]
+def visitor_rule(flag_id: str, snapshot: RuleSnapshot, now: float) -> bool | None:
+    """What the staff rules that name no one say for this flag now: False under an enabled kill
+    switch, a schedule's answer when the first one with no segment conditions speaks, else None.
+    Rules naming accounts, workspaces, plans or a percentage of accounts are left out: a visitor
+    is none of those."""
+    rules = [rule for rule in snapshot.for_flag(flag_id) if rule.enabled]
+    if any(rule.kind == RuleKind.KILL_SWITCH for rule in rules):
+        return False
+    flag = flags.registry().get(flag_id)
+    if flag is None:
+        return None
+    for rule in rules:
+        if rule.matcher is None or rule.kind != RuleKind.SCHEDULE:
+            continue
+        if SEGMENT_KEYS & set(rule.params):
+            continue
+        verdict = rule.matcher(flag, VISITOR, now)
+        if verdict is not None:
+            return verdict
+    return None
+
+
+def answers(snapshot: RuleSnapshot | None = None, now: float | None = None) -> dict[str, bool]:
+    """Each signed-out feature and whether a visitor gets it: on in this build, and not switched
+    off by a rule that names no one (`snapshot`, when the process holds one)."""
+    now = time.time() if now is None else now
+    out: dict[str, bool] = {}
+    for flag_id in SIGNED_OUT:
+        on = flags.on(flag_id)
+        if on and snapshot is not None and visitor_rule(flag_id, snapshot, now) is False:
+            on = False
+        out[flag_id] = on
+    return out
+
+
+__all__ = ["SIGNED_OUT", "VISITOR", "answers", "visitor_rule"]

@@ -9,10 +9,11 @@ decide the same way. Everything here has a JSON form for that browser port.
 
 from __future__ import annotations
 
-import math
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
+
+from selecta.planner_core.json_floats import number, read_number
 
 MAX_REPAIRS = 4
 """Renders after the first before giving up to the fallback cut."""
@@ -33,20 +34,6 @@ KEEP = "keep"
 FALLBACK = "fallback"
 
 RULE_SCHEMA = 1
-_TAG = "$type"
-
-
-def _number(value: float) -> float | dict:
-    value = float(value)
-    if math.isfinite(value):
-        return value
-    return {_TAG: "float", "value": repr(value)}
-
-
-def _read_number(value: Any) -> float:
-    if isinstance(value, dict) and value.get(_TAG) == "float":
-        return float(value["value"])
-    return float(value)
 
 
 @dataclass(frozen=True)
@@ -62,8 +49,8 @@ class FailedCheck:
     def to_json(self) -> dict:
         return {
             "name": self.name,
-            "value": _number(self.value),
-            "limit": _number(self.limit),
+            "value": number(self.value),
+            "limit": number(self.limit),
             "fix": self.fix,
         }
 
@@ -71,8 +58,8 @@ class FailedCheck:
     def from_json(cls, data: dict) -> FailedCheck:
         return cls(
             str(data["name"]),
-            _read_number(data["value"]),
-            _read_number(data["limit"]),
+            read_number(data["value"]),
+            read_number(data["limit"]),
             data.get("fix"),
         )
 
@@ -97,12 +84,12 @@ class AuditFacts:
 
 def _cue_json(cue: tuple) -> list:
     bar, time, kind, quality, vocal_free_bars = cue
-    return [int(bar), _number(time), str(kind), _number(quality), int(vocal_free_bars)]
+    return [int(bar), number(time), str(kind), number(quality), int(vocal_free_bars)]
 
 
 def _read_cue(data: list) -> tuple:
     bar, time, kind, quality, vocal_free_bars = data
-    return (int(bar), _read_number(time), str(kind), _read_number(quality), int(vocal_free_bars))
+    return (int(bar), read_number(time), str(kind), read_number(quality), int(vocal_free_bars))
 
 
 @dataclass(frozen=True)

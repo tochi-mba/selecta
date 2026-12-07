@@ -282,19 +282,21 @@ def test_the_golden_duck_cases_render_as_staged_and_keep_the_low_end_clean():
         assert np.array_equal(staged["limited"], rendered.audio), name
         clash = next(c for c in audit(rendered).checks if c.name == "low end clash")
         assert clash.value <= 0.12, name  # both low ends share at most 12% of the overlap
-    # the 30 ms grid is past the nudge: the swap case trades the low end outright
+    # the 30 ms grid is past the narrow nudge (render.pocket_reach off, 20 ms), so there the swap
+    # case trades the low end outright; the wide search finds that pocket itself
     swapped = script_json.from_json(script_json.to_json(found["low-duck-swap"]["script"]))
     ducked = script_json.from_json(script_json.to_json(found["low-duck"]["script"]))
-    for script, outright in ((swapped, True), (ducked, False)):
-        cache = SongCache()
-        count = int(round(script.duration * SAMPLE_RATE))
-        source_a = engine._part_source(script.a, resolver, cache)
-        source_b = engine._part_source(script.b, resolver, cache)
-        placed_a, _ = engine._part_audio(script.a, source_a, count)
-        placed_b, _ = engine._part_audio(script.b, source_b, count)
-        nudged, nudge = engine._nudge_into_the_pocket(script, placed_a, placed_b)
-        low_a, low_b = engine._low_ends(script, placed_a, nudged, nudge)
-        assert (low_b is not None) is outright
+    with flags.bound({"render.pocket_reach": False}):
+        for script, outright in ((swapped, True), (ducked, False)):
+            cache = SongCache()
+            count = int(round(script.duration * SAMPLE_RATE))
+            source_a = engine._part_source(script.a, resolver, cache)
+            source_b = engine._part_source(script.b, resolver, cache)
+            placed_a, _ = engine._part_audio(script.a, source_a, count)
+            placed_b, _ = engine._part_audio(script.b, source_b, count)
+            nudged, nudge = engine._nudge_into_the_pocket(script, placed_a, placed_b)
+            low_a, low_b = engine._low_ends(script, placed_a, nudged, nudge)
+            assert (low_b is not None) is outright
 
 
 # --- the duck's variations (`vary.low_duck`) ---------------------------------------------------

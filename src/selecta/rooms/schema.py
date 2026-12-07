@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import sqlalchemy as sa
 
-from selecta.persistence import Epoch, Id, metadata
+from selecta.persistence import Epoch, Id, metadata, one_of
 
 ROOM_STATUSES = ("open", "locked", "ended")
 LIVE_ROOM_STATUSES = ("open", "locked")
@@ -23,10 +23,6 @@ WAITING_REQUEST_STATUSES = ("sent", "accepted", "unfit")  # still one per song
 REQUEST_SOURCES = ("guest", "round")
 
 Hash = sa.String(64)
-
-
-def _one_of(column: str, values: tuple[str, ...]) -> str:
-    return f"{column} IN ({', '.join(repr(value) for value in values)})"
 
 
 rooms = sa.Table(
@@ -44,7 +40,7 @@ rooms = sa.Table(
     sa.Column("ended_at", Epoch, nullable=True),
     sa.Column("end_reason", sa.String(16), nullable=True),
     sa.Column("last_speaker_seen_at", Epoch, nullable=True),
-    sa.CheckConstraint(_one_of("status", ROOM_STATUSES), name="status"),
+    sa.CheckConstraint(one_of("status", ROOM_STATUSES), name="status"),
     sa.Index("ix_rooms_status", "status"),
 )
 
@@ -70,7 +66,7 @@ room_guests = sa.Table(
     sa.Column("status", sa.String(8), nullable=False),
     sa.Column("joined_at", Epoch, nullable=False),
     sa.Column("last_seen_at", Epoch, nullable=False),
-    sa.CheckConstraint(_one_of("status", GUEST_STATUSES), name="status"),
+    sa.CheckConstraint(one_of("status", GUEST_STATUSES), name="status"),
 )
 
 room_requests = sa.Table(
@@ -106,8 +102,8 @@ room_requests = sa.Table(
     # was shown on, so it shows once.
     sa.Column("dedication", sa.String(24), nullable=True),
     sa.Column("dedication_play_id", Id, nullable=True),
-    sa.CheckConstraint(_one_of("status", REQUEST_STATUSES), name="status"),
-    sa.CheckConstraint(_one_of("source", REQUEST_SOURCES), name="source"),
+    sa.CheckConstraint(one_of("status", REQUEST_STATUSES), name="status"),
+    sa.CheckConstraint(one_of("source", REQUEST_SOURCES), name="source"),
     sa.Index("ix_room_requests_workspace_id_song_request_id", "workspace_id", "song_request_id"),
     sa.Index("ix_room_requests_guest_created", "guest_id", "created_at"),
 )

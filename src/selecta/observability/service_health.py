@@ -384,10 +384,7 @@ def sample_memory(recorder: Recorder = RECORDER) -> tuple[int | None, int | None
 def enabled() -> bool:
     from selecta import flags
 
-    try:
-        return flags.on(FLAG)
-    except KeyError:
-        return False
+    return flags.on_if_known(FLAG)
 
 
 __all__ = [

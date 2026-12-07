@@ -465,8 +465,10 @@ def test_the_listing_gives_the_catalogue_the_wording_version_and_an_empty_balanc
     assert (shown["available"], shown["reason"]) == (True, None)
     assert shown["consent_version"] == CONSENT
     assert shown["catalogue"] == [
-        {"price_id": "price_pack_small", "units": SMALL, "label": "Small pack"},
-        {"price_id": "price_pack_large", "units": 20_000_000, "label": "Large pack"},
+        # these labels name no built-in pack, so there is no amount to say (T-20261130-f0dc)
+        {"price_id": "price_pack_small", "units": SMALL, "label": "Small pack", "price": None},
+        {"price_id": "price_pack_large", "units": 20_000_000, "label": "Large pack",
+         "price": None},
     ]
     assert shown["balance"] == {"remaining_units": 0, "last_pack_units": None,
                                 "expires_at": None}

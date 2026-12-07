@@ -43,7 +43,7 @@ def test_since_reads_through_the_store_and_answers_as_the_old_path(home, monkeyp
     missing = events.since(conn, "cv_nothing", 0)
     assert reads, "the store was not read"
 
-    flags.use("")
+    flags.use("-core.engine_store")
     assert backing.store_of(conn) is None
     off = [events.since(conn, chat, after) for after in (0, 2, 4, 99)]
     assert on == off

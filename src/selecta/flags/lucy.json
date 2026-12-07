@@ -281,6 +281,25 @@
       "owner": "lucy",
       "cloud_surface_kind": "operations",
       "cloud_surface_reason": "A lookup in the staff console's AI page; members see nothing"
+    },
+    "lucy.conversation_retention": {
+      "label": "Remove Lucy conversations unused for 24 months",
+      "about": "The maintenance leader removes Lucy conversations nobody has used for 24 months, as the member's own Delete does (the conversation and everything said in it; mixes saved from it stay), at most 500 a day (lucy/conversation_retention.py, task lucy_retention). Ships off because it deletes data: off, the task runs dry and only logs how many it would remove, so the owner switches it on after reading that count.",
+      "default": false,
+      "modes": ["cloud"],
+      "kind": "ops",
+      "owner": "lucy",
+      "cloud_surface_kind": "headless",
+      "cloud_surface_reason": "A maintenance task; nothing on a Cloud screen changes"
+    },
+    "lucy.oidc": {
+      "label": "Lucy signs in to Anthropic with Render OIDC",
+      "about": "When ANTHROPIC_API_KEY is unset and the Anthropic federation ids are set on the service, Lucy reaches Anthropic with short-lived tokens Render's managed OIDC issues instead of a long-lived key (ai/federation.py). A set key still wins, so this changes nothing until the owner sets up the Claude Console and Render halves. Tested with fakes in tests/test_ai_federation.py; no real token exchange has run.",
+      "modes": ["cloud"],
+      "kind": "ops",
+      "owner": "lucy",
+      "cloud_surface_kind": "headless",
+      "cloud_surface_reason": "How the server signs in to Anthropic; nothing on a Cloud screen changes"
     }
   }
 }

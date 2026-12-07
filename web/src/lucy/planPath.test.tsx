@@ -40,7 +40,7 @@ describe('a recorded conversation on the plan path', () => {
     for (const kind of ['plan.started', 'step.queued', 'step.started', 'step.completed', 'step.failed', 'step.skipped', 'plan.completed', 'proposal.revision', 'message.completed']) {
       expect(kinds.has(kind), kind).toBe(true);
     }
-    const ended = events.filter((event) => event.type === 'plan.completed').map((event) => [event.payload.ok, event.payload.invalid]);
+    const ended = events.filter((event) => event.type === 'plan.completed').map((event) => [event.payload?.ok, event.payload?.invalid]);
     expect(ended).toEqual([[false, false], [false, true], [true, false]]);
   });
 

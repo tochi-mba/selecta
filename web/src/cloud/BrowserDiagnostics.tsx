@@ -101,12 +101,12 @@ export function BrowserDiagnostics({ openStore, playback }: { openStore: () => P
     // made inside the press, so the browser lets it start; closed again straight after
     const context = new AudioContext();
     try {
-      await context.resume().catch(() => undefined);
+      await context.resume().catch(() => undefined); // a refused resume is what the probe reads next
       setProbe(await probeCapability(context));
     } catch (problem) {
       setProbe({ ok: false, state: 'unsupported_here', reason: (problem as Error)?.message || 'unknown reason' });
     } finally {
-      void context.close().catch(() => undefined);
+      void context.close().catch(() => undefined); // a context that will not close is already closed
     }
   };
   if (!gathered) return <section className="ui-card" aria-label="Diagnostics"><Skeleton variant="rows" lines={3} label="Checking this browser" /></section>;

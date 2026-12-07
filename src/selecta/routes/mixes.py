@@ -9,7 +9,7 @@ from collections import deque
 from fastapi import HTTPException, Request
 from fastapi.responses import JSONResponse
 
-from selecta import db, flags, mix
+from selecta import db, flags, mix, route_answers
 from selecta.api_common import (
     SWAPS_REMEMBERED,
     VIBE_KEYS,
@@ -37,12 +37,7 @@ def add_routes(app, ctx) -> None:
     class ChangedWhileBuilding(Exception):
         pass
 
-    @app.exception_handler(ChangedWhileBuilding)
-    def changed_while_building(_request: Request, _problem: ChangedWhileBuilding) -> JSONResponse:
-        return JSONResponse(
-            {"detail": "This mix has just changed, so nothing was done.", "code": "mix_changed"},
-            status_code=409,
-        )
+    app.add_exception_handler(ChangedWhileBuilding, route_answers.mix_changed)
 
     @app.post("/api/playback/skip")
     def playback_skip(body: SkipFeedback) -> dict:

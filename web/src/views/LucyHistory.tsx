@@ -10,6 +10,7 @@ import { Action, Menu, Problem, Skeleton } from '../ui/controls';
 import { Icon } from '../ui/Icon';
 import { SearchField } from '../ui/primitives';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
+import { showProblem } from '../ui/toasts';
 
 /** Earlier conversations with Lucy: open one, start a new one, rename, archive or delete. Deleting a
  * conversation never touches a draft that was already saved from it. */
@@ -130,7 +131,7 @@ export function LucyHistory({ currentId, refreshKey, onPicked, levels }: {
               <li key={conversation.id} data-conv-id={conversation.id} className={`${conversation.id === currentId ? 'is-current' : ''}${going ? ' feel-collapse-out' : ''}`} data-lift="row"
                 style={{ '--i': index } as CSSProperties} onAnimationEnd={going ? (event) => { if (event.target === event.currentTarget) left(conversation.id); } : undefined}>
                 {renaming?.id === conversation.id ? (
-                  <form className="lucy-rename" onSubmit={(event) => void rename(event).catch(() => {})}>
+                  <form className="lucy-rename" onSubmit={(event) => void rename(event).catch((error: Error) => showProblem(error.message || 'That name wasn’t saved. Try again.'))}>
                     <input autoFocus aria-label={`New name for ${title}`} value={renaming.title} maxLength={120}
                       onChange={(event) => setRenaming({ id: conversation.id, title: event.target.value })}
                       onKeyDown={(event) => { if (event.key === 'Escape') { event.stopPropagation(); stopRename(conversation.id); } }} />

@@ -274,6 +274,7 @@ class RemoteWorkerClient:
                 boosted=bool(info.get("boosted", False)),
                 input_urls=tuple(dict(item) for item in info.get("input_urls", [])),
                 output_prefix=info.get("output_prefix"),
+                flag_answers=_flag_answers(info.get("flag_answers")),
             )
         except (KeyError, TypeError, ValueError) as error:
             raise RemoteGatewayError(502, "invalid_claim_response") from error
@@ -584,6 +585,18 @@ class RemoteWorkerClient:
             or not allowed
         ):
             raise RemoteGatewayError(502, "untrusted_signed_storage_url")
+
+
+def _flag_answers(sent: Any) -> Mapping[str, bool] | None:
+    """The flag answers a claim carries: a map of flag id to on or off, or None. Anything
+    else is a gateway this worker does not understand, so the claim is refused."""
+    if sent is None:
+        return None
+    if not isinstance(sent, dict) or not all(
+        isinstance(key, str) and isinstance(value, bool) for key, value in sent.items()
+    ):
+        raise TypeError("flag_answers must map flag ids to booleans")
+    return dict(sent)
 
 
 def _job_id(context) -> str:

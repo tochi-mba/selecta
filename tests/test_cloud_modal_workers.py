@@ -226,19 +226,16 @@ def test_a_pool_the_licence_register_blocks_is_never_touched(monkeypatch):
     assert fake.lookups == [] and fake.calls == {}
 
 
-def test_an_allowed_gpu_pool_starts_its_own_function_and_reports_no_capacity():
+def test_an_allowed_gpu_pool_starts_its_cpu_function_and_has_no_fallback():
+    """The gpu pool runs Spleeter on CPU (T-20261201-de83): its one function starts, and there
+    is no T4 whose first start fails and reads as no capacity."""
     fake = FakeModal()
     launcher = _launcher(fake, blocked={})
-    launcher.scale("gpu", 1, SLOW_CPU, fallback=True, live=0)
-    assert fake.started("gpu_stems_fallback") == 1 and fake.started("gpu_stems") == 0
-    assert launcher.has_capacity("gpu", T4)
-    fake.fail = RuntimeError("no capacity")
-    with pytest.raises(RuntimeError, match="Modal can't start gpu_stems .*no capacity"):
-        launcher.scale("gpu", 1, T4, fallback=False, live=0)
-    assert not launcher.has_capacity("gpu", T4)
-    fake.fail = None
-    launcher.scale("gpu", 1, T4, fallback=False, live=0)
-    assert launcher.has_capacity("gpu", T4)
+    launcher.scale("gpu", 1, SLOW_CPU, fallback=False, live=0)
+    assert fake.started("gpu_stems") == 1
+    assert launcher.has_capacity("gpu", SLOW_CPU)
+    with pytest.raises(RuntimeError, match="No Modal function deploys the gpu pool fallback"):
+        launcher.scale("gpu", 1, SLOW_CPU, fallback=True, live=0)
 
 
 def test_a_pool_without_a_modal_function_fails_loudly():

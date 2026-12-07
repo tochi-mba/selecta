@@ -74,7 +74,7 @@ export function MixSwitcher({ draftId, openDraft, closeDraft }: { draftId: numbe
   const [list, setList] = useState<DraftNames | null>(null);
   const drafts = useFlag('drafts');
   useEffect(() => {
-    if (drafts) getDraftNames().then(setList).catch(() => {});
+    if (drafts) getDraftNames().then(setList).catch(() => { /* no names: the drafts menu shows without them */ });
   }, [draftId, drafts]);
   if (!drafts || !list || !list.drafts.length) return null;
   return (
@@ -115,8 +115,11 @@ export function EditorHeader(props: {
   viewName?: string;
   /** a moved song is on its way to the server */
   saving?: boolean;
+  /** T-20261125-1935 (plan 3.7): the draft's name field while it is being renamed, shown in the
+   * name's own place and type; Mix.tsx owns the form and its save */
+  renaming?: ReactNode;
 }) {
-  const { draftId, mix, mixName, mixEta, draftPlace, currentMixName, readiness, totalSeconds, switcher, actions, view, viewName, saving = false } = props;
+  const { draftId, mix, mixName, mixEta, draftPlace, currentMixName, readiness, totalSeconds, switcher, actions, view, viewName, saving = false, renaming = null } = props;
   const saves = useSavedTicks(saving, orderOf(mix));
   const inDraft = draftId !== null;
   const live = useContext(TransitionsWorkedOutLive);
@@ -157,7 +160,7 @@ export function EditorHeader(props: {
           {switcher}
           {feel && <MixArt seed={mixName} songs={mix} travels />}
           <p className="eyebrow">{inDraft ? 'Draft · saved as you edit' : 'Current mix'}{inDraft && saves > 0 && !saving && <DrawnTick key={saves} size="compact" className="editor-save-tick" />}</p>
-          <h1 className="display small">{mixName}</h1>
+          {renaming ? <div className="editor-rename">{renaming}</div> : <h1 className="display small">{mixName}</h1>}
           <p className="lede">
             {mix.length} {mix.length === 1 ? 'song' : 'songs'}, about {length(totalSeconds)}.
             {seams > 0 && (live ? ' Each transition is worked out in your browser as the mix plays.' : ` ${ready} of ${seams} transitions are ready.`)}

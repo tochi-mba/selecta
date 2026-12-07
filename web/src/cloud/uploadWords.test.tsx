@@ -1,9 +1,8 @@
 import { render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { copy, MUSIC_HOME_START, setCopyPlace, setMusicHome, setUploadsFromDevice, UPLOADING_FROM_DEVICE, UPLOADING_FROM_DEVICE_PRIVACY, words } from '../copy';
+import { copy, setCopyPlace, setMusicHome, setUploadsFromDevice, UPLOADING_FROM_DEVICE, words } from '../copy';
 import { setAccountFeatures } from '../flags';
 import type { MediaStore } from '../media';
-import { musicHomeCopy } from './api';
 import { footerWords } from './hosted/hostedWords';
 
 // Plan "two places" 6e (cloud.move_to_cloud, ADR-0489): only an account that can upload songs
@@ -26,8 +25,6 @@ afterEach(() => {
   setUploadsFromDevice(false);
   setAccountFeatures(null);
 });
-
-const BOTH = { local_first: true, hosted: true };
 
 describe('the Cloud copy layer', () => {
   it('keeps every word for an account that cannot upload from this device', () => {
@@ -58,17 +55,6 @@ describe('the Cloud copy layer', () => {
     expect(words().startAudioStays).toBe('Your audio stays on this device.');
     setCopyPlace('desktop');
     expect(words()).toBe(copy.desktop);
-  });
-});
-
-describe('the start card', () => {
-  it('adds that uploads are copies only when the account names cloud.move_to_cloud as on', () => {
-    expect(musicHomeCopy({ experience: BOTH }).privacy).toBe(MUSIC_HOME_START.both.privacy);
-    expect(musicHomeCopy({ experience: BOTH, features: { 'cloud.move_to_cloud': false } }).privacy).toBe(MUSIC_HOME_START.both.privacy);
-    expect(musicHomeCopy({ experience: BOTH, features: { 'cloud.move_to_cloud': true } }).privacy).toBe(UPLOADING_FROM_DEVICE_PRIVACY);
-    expect(UPLOADING_FROM_DEVICE_PRIVACY).toContain('Music you connect from this device stays on this device.');
-    // a cloud library alone, or device music alone, never changes
-    expect(musicHomeCopy({ experience: { local_first: true, hosted: false }, features: { 'cloud.move_to_cloud': true } }).privacy).toBe(MUSIC_HOME_START.device.privacy);
   });
 });
 

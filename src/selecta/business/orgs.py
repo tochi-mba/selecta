@@ -20,6 +20,7 @@ _KIND_ORDER = {"personal": 0}
 
 
 def _org(row) -> dict:
+    # an organisation's fields; mix._as_saved shares only the shape, for a saved mix's fields
     return {
         "id": row["id"],
         "name": row["name"],

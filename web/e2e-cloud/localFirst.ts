@@ -2,11 +2,10 @@ import { APIRequestContext, expect, Page } from '@playwright/test';
 
 // Shared by the local-first cloud specs (ADR-0462/0463).
 //
-// The product ships `cloud.local_first` on by default (src/selecta/flags/cloud.json). The e2e
-// test server starts with it off (`-cloud.local_first` in tests/e2e_cloud_server.py), and a
-// per-user rule can never grant what the build denies (ADR-0414), so these specs turn it on for
-// their one person by amending the account answer in the browser: the server's own decision is replaced only for the fields that
-// make a local-first member (`experience`, `features["cloud.local_first"]`). The e2e build
+// The product ships `cloud.local_first` on by default (src/selecta/flags/cloud.json), and so does
+// the e2e test server since T-20261129-ff64. A member is local-first only with the experience as
+// well, so these specs make their one person one by amending the account answer in the browser:
+// the server's own decision is replaced only for the fields that make a local-first member (`experience`, `features["cloud.local_first"]`). The e2e build
 // grandfathers every person into hosted media, so `experience.hosted` is set by the spec: false
 // for a new local-first member, true for a grandfathered one. Everything else, including the
 // catalogue songs and the catalogue routes (on in the e2e build), comes from the real e2e server.
@@ -26,12 +25,15 @@ export async function seeded(request: APIRequestContext, user: string, seed: See
 }
 
 /** Sign in as `user` with the local-first experience on, without opening a page yet. */
-export async function asLocalFirst(page: Page, user: string, { hosted = false, features = {} }: { hosted?: boolean; features?: Record<string, boolean> } = {}) {
+export async function asLocalFirst(page: Page, user: string, { hosted = false, features = {}, noStorage = false }: { hosted?: boolean; features?: Record<string, boolean>; noStorage?: boolean } = {}) {
   await page.route('**/api/account', async (route) => {
     try {
       const answer = await route.fetch();
       const account = await answer.json();
       account.experience = { ...(account.experience ?? {}), local_first: true, hosted };
+      // the e2e build grants every person cloud storage; `noStorage` is a member without it, whose
+      // storage mode (usage/meters.py) is none, which the page reads first (holdsHostedStorage)
+      if (noStorage && account.usage) account.usage = { ...account.usage, storage_mode: 'none' };
       // and the flags that need cloud.local_first, which the server decides off for that reason
       // alone (the offline shell, the workspace and the mix outbox, dd62cd5a, came after this),
       // with any a spec names itself
@@ -45,7 +47,7 @@ export async function asLocalFirst(page: Page, user: string, { hosted = false, f
 }
 
 /** Open `path` as `user`, with the local-first experience switched on for them. */
-export async function openLocalFirst(page: Page, user: string, path: string, options: { hosted?: boolean } = {}) {
+export async function openLocalFirst(page: Page, user: string, path: string, options: { hosted?: boolean; noStorage?: boolean } = {}) {
   await asLocalFirst(page, user, options);
   await page.goto(path);
 }

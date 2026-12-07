@@ -290,6 +290,7 @@ class Session:
     signing_salt: str | None = field(default=None, repr=False)
     programme: tuple[ProgrammeRef, ...] | None = None
     speaker_output: SpeakerOutput | None = None  # the lease holder's last output report
+    sleep_at: float | None = None  # ADR-0475 G2 (64): the sleep timer's deadline, server time
 
     @property
     def key(self) -> SessionKey:

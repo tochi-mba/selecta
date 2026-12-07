@@ -19,7 +19,7 @@ from __future__ import annotations
 import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 
-from selecta.persistence import Epoch, Id, metadata
+from selecta.persistence import Epoch, Id, cascade_id, metadata, one_of
 
 JSONColumn = sa.JSON().with_variant(postgresql.JSONB(), "postgresql")
 
@@ -27,25 +27,11 @@ VENUE_STATUSES = ("active", "paused", "archived")
 ZONE_STATUSES = ("active", "paused", "archived")
 
 
-def _one_of(column: str, values: tuple[str, ...]) -> str:
-    return f"{column} IN ({', '.join(repr(value) for value in values)})"
-
-
-def _workspace() -> sa.Column:
-    return sa.Column(
-        "workspace_id",
-        Id,
-        sa.ForeignKey("workspaces.id", ondelete="CASCADE"),
-        nullable=False,
-        index=True,
-    )
-
-
 venues = sa.Table(
     "venues",
     metadata,
     sa.Column("id", Id, primary_key=True),
-    _workspace(),
+    cascade_id("workspace_id", "workspaces.id"),
     sa.Column("name", sa.String(200), nullable=False),
     sa.Column("address_json", JSONColumn),
     sa.Column("country", sa.String(2), nullable=False),
@@ -54,14 +40,14 @@ venues = sa.Table(
     sa.Column("created_at", Epoch, nullable=False),
     sa.Column("archived_at", Epoch),
     sa.Column("purge_after", Epoch),
-    sa.CheckConstraint(_one_of("status", VENUE_STATUSES), name="status"),
+    sa.CheckConstraint(one_of("status", VENUE_STATUSES), name="status"),
 )
 
 zones = sa.Table(
     "zones",
     metadata,
     sa.Column("id", Id, primary_key=True),
-    _workspace(),
+    cascade_id("workspace_id", "workspaces.id"),
     sa.Column(
         "venue_id", Id, sa.ForeignKey("venues.id", ondelete="CASCADE"), nullable=False, index=True
     ),
@@ -73,7 +59,7 @@ zones = sa.Table(
     sa.Column("standby_device_id", Id),
     sa.Column("created_at", Epoch, nullable=False),
     sa.Column("archived_at", Epoch),
-    sa.CheckConstraint(_one_of("status", ZONE_STATUSES), name="status"),
+    sa.CheckConstraint(one_of("status", ZONE_STATUSES), name="status"),
 )
 # Names are unique within a venue ignoring case; an expression index works on both databases.
 sa.Index("uq_zones_venue_id_lower_name", zones.c.venue_id, sa.func.lower(zones.c.name), unique=True)
@@ -82,7 +68,7 @@ crates = sa.Table(
     "crates",
     metadata,
     sa.Column("id", Id, primary_key=True),
-    _workspace(),
+    cascade_id("workspace_id", "workspaces.id"),
     # Empty: an organisation-wide crate every venue may use.
     sa.Column(
         "venue_id", Id, sa.ForeignKey("venues.id", ondelete="CASCADE"), nullable=True, index=True
@@ -100,7 +86,7 @@ crate_songs = sa.Table(
         "crate_id", Id, sa.ForeignKey("crates.id", ondelete="CASCADE"), primary_key=True
     ),
     sa.Column("song_id", Id, primary_key=True),
-    _workspace(),
+    cascade_id("workspace_id", "workspaces.id"),
     sa.Column("position", sa.Integer, nullable=False),
     sa.Column("removed_at", Epoch),
     sa.Index("ix_crate_songs_workspace_id_song_id", "workspace_id", "song_id"),

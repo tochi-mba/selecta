@@ -46,11 +46,15 @@ export type SocialSettings = {
   keeps: boolean; reactions: boolean; rounds: boolean; round_seconds: number; round_every_songs: number;
   dedications: boolean; dedications_hidden: string[]; recap: boolean;
   screen_rounds: boolean; screen_reactions: boolean; screen_dedications: boolean; screen_recap: boolean;
+  /** T-20261125-1b96: catalogue covers on the patron screen; off until the venue turns it on. */
+  screen_covers?: boolean;
 };
 export type SocialScreen = { id: string; label: string; online: boolean };
 export type SocialView = {
   zone_id: string; settings: SocialSettings; on: Record<'keeps' | 'reactions' | 'rounds' | 'dedications' | 'recap', boolean>;
   lines: { id: string; words: string }[]; screens: SocialScreen[]; display_on: boolean;
+  /** `rooms.display_covers`: whether the venue may choose covers on its screen at all. */
+  covers_on?: boolean;
 };
 export type RoundView = { round_id: string; state: string };
 

@@ -89,7 +89,7 @@ def _grades_from_store(home: Path) -> list[dict]:
     try:
         with library.engine_for(library_file).connect() as connection:
             stamp = connection.execute(
-                sa.text(f"SELECT version_num FROM {library.VERSION_TABLE}")  # noqa: S608
+                sa.text(f"SELECT version_num FROM {library.VERSION_TABLE}")  # noqa: S608 - a constant
             ).scalar()
         if stamp is None or not library.includes(stamp, "lib0010listening"):
             return []

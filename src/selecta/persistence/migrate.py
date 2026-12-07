@@ -31,14 +31,21 @@ from selecta.persistence.registry import include_object, load_all_tables
 HERE = Path(__file__).parent / "migrations"
 
 
-def _config(connection=None) -> Config:
+def alembic_config(folder: Path, connection=None) -> Config:
+    """Alembic's settings for the migration chain in `folder` (its `versions` beside it), run on
+    `connection` when given. The cloud chain here and the library chain
+    (`engine_store.library`) both use it."""
     config = Config()
-    config.set_main_option("script_location", str(HERE))
-    config.set_main_option("version_locations", str(HERE / "versions"))
+    config.set_main_option("script_location", str(folder))
+    config.set_main_option("version_locations", str(folder / "versions"))
     config.set_main_option("path_separator", "os")
     if connection is not None:
         config.attributes["connection"] = connection
     return config
+
+
+def _config(connection=None) -> Config:
+    return alembic_config(HERE, connection)
 
 
 @functools.cache
@@ -58,8 +65,11 @@ def head() -> str | None:
 
 
 def current(engine: Engine) -> str | None:
-    """The migration a database is at, or None before the first one."""
-    with engine.connect() as connection:
+    """The migration a database is at, or None before the first one. A deferred read on SQLite,
+    so Render's health check never queues for the write lock behind a busy import."""
+    from selecta.persistence import DEFERRED_READ
+
+    with engine.execution_options(**{DEFERRED_READ: True}).connect() as connection:
         return MigrationContext.configure(connection).get_current_revision()
 
 

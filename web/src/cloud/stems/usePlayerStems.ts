@@ -12,8 +12,16 @@ import {
   type StemSeparator,
 } from '../../dsp/stems';
 import { flagOn } from '../../flags';
-import type { MediaResolver } from '../../media';
+import type { MediaResolver, ResolvedTrack } from '../../media';
 import { stemsFlagOn, stemsLicenceHold } from './flag';
+
+/** The content hash of the song's own file on this device, when that is what answered: never a
+ * hosted copy, nor another version's file. `proven` also asks that the workspace has proven the
+ * hash already, before the bytes are read. */
+export function ownFileSha(track: ResolvedTrack | null, songId: number, proven: boolean): string | null {
+  if (!track || (track.source ?? 'device') !== 'device' || track.held?.songId !== songId) return null;
+  return proven && !track.held.proven ? null : track.held.sha;
+}
 
 /** The player's stem prefetcher (cloud.browser_stems): splits the windows the next transitions
  * need while each song plays. Only with the flag on, the stem model's licence cleared and a model
@@ -52,9 +60,18 @@ export function usePlayerStems({ workspaceId, resolver, mix, position }: {
       getAudio: async (songId) => {
         const track = await (await resolver())?.(songId);
         if (!track || typeof OfflineAudioContext === 'undefined') return null;
-        return new OfflineAudioContext(2, 1, 44100).decodeAudioData(await track.data());
+        const audio = await new OfflineAudioContext(2, 1, 44100).decodeAudioData(await track.data());
+        // the bytes just read are proven to be this file (checked against its hash, or hashed by
+        // this visit's import); a hosted copy never is
+        return { audio, sha: flagOn('cloud.shared_stems') ? ownFileSha(track, songId, false) : null };
       },
       scope: () => ({ workspaceId, shared: flagOn('cloud.content_cache') }),
+      // cloud.shared_stems: stems another account on this browser split for the same file are
+      // read by its hash, only once this workspace has proven it holds that file (ADR-0469)
+      provenHash: async (songId) => {
+        if (!flagOn('cloud.shared_stems')) return null;
+        return ownFileSha(await (await resolver())?.(songId).catch(() => null) ?? null, songId, true); // a song that will not resolve has no proven hash
+      },
       guard: { arm: () => armCrashGuard(), disarm: () => disarmCrashGuard() },
     });
   }, [separate, workspaceId, resolver]);

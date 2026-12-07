@@ -162,6 +162,21 @@ describe('the words, for each kind of account', () => {
     ]);
   });
 
+  it('says apart the songs the cloud studio could not measure, and where to try them again', async () => {
+    expect(accountWords(sweep({ measuring: 2, failed: 3, too_long: 1 }), 0)).toEqual([
+      '2 songs in your cloud library are still being measured. Matches with them turn up as each one finishes.',
+      '3 songs in your cloud library couldn’t be measured, so they aren’t compared until they are tried again.',
+      '1 song in your cloud library is longer than the cloud studio measures, so it isn’t compared.',
+      'All 750 measured songs compared with each other.',
+    ]);
+    // nothing more is on its way once the rest are compared: failed ones are not "still going"
+    expect(emptyWords({ whole: true, account: sweep({ failed: 3, found: 0, waiting: 0 }), deviceSongs: 0, deviceDone: true })).toMatch(/No two of your songs/);
+    fakeBackend({ 'GET /discoveries': [], 'GET /discoveries/progress': { ...nothingHere, account: sweep({ failed: 1, found: 0, waiting: 0 }) } });
+    render(<BrowserHarmonicMatches resolveTrack={async () => null} home="cloud_library" upload={{ path: '/cloud/upload', label: 'Upload music' }} />);
+    expect(await screen.findByText('1 song in your cloud library couldn’t be measured, so it isn’t compared until it is tried again.')).toBeVisible();
+    expect(screen.getByRole('link', { name: 'See why and try again on Upload music' })).toHaveAttribute('href', '/cloud/upload');
+  });
+
   it('says why the list is empty', () => {
     expect(emptyWords({ whole: true, account: sweep({ found: 0, waiting: 0 }), deviceSongs: 0, deviceDone: true })).toBe('No two of your songs share a run of chords closely enough yet. More can turn up as you add music.');
     expect(emptyWords({ whole: true, account: sweep({ waiting: 3 }), deviceSongs: 0, deviceDone: true })).toMatch(/3 matches are between songs that don’t play from here/);

@@ -141,12 +141,6 @@ export function uploadRows(): readonly UploadRow[] {
   return journal?.all() ?? [];
 }
 
-/** Songs this device uploaded and kept playing from here too: the other-devices question
- * (cloudOnly.ts) leaves them out. */
-export function uploadedHereKeepingCopies(): ReadonlySet<number> {
-  return new Set(uploadRows().filter((row) => row.keepHere && (row.outcome === 'uploaded' || row.outcome === 'in_cloud_library')).map((row) => row.songId));
-}
-
 function publish(next: UploadSnapshot): void {
   snapshot = next;
   if (running && line && !next.elsewhere) share(next);
@@ -540,7 +534,7 @@ function lapsed(row: UploadRow, now = Date.now()): boolean {
 
 /** Let go of a session and its storage hold; best effort, the server lets it lapse anyway. */
 function forget(own: UploadQueueParts, sessionId: string): void {
-  void own.api(`/uploads/${encodeURIComponent(sessionId)}`, { method: 'DELETE' }, own.workspaceId).catch(() => undefined);
+  void own.api(`/uploads/${encodeURIComponent(sessionId)}`, { method: 'DELETE' }, own.workspaceId).catch(() => undefined); // best effort, as above: the server lets the session lapse anyway
 }
 
 /** Back to waiting, to be planned afresh; refused after PLAN_AGAIN_MAX tries. */
@@ -620,7 +614,7 @@ async function completed(own: UploadQueueParts, j: UploadJournal, row: UploadRow
       const now = j.get(songId);
       if (!now || now.state === 'done' || now.sessionId !== sessionId) return;
       await completed(own, j, now, answer);
-    }).catch(() => undefined).finally(() => { checking.delete(songId); }));
+    }).catch(() => undefined).finally(() => { checking.delete(songId); })); // a check that cannot be read leaves the row unsettled in the journal, so the next pass asks again
     return;
   }
   if (done.status === 'accepted') {
@@ -714,6 +708,7 @@ async function finish(own: UploadQueueParts, j: UploadJournal): Promise<void> {
 
 function reportSoon(own: UploadQueueParts): void {
   if (reportTimer) return;
+  // availability is told again with the next change
   reportTimer = setTimeout(() => { reportTimer = null; void Promise.resolve(own.onAvailabilityChanged?.()).catch(() => undefined); }, REPORT_EVERY_MS);
 }
 
@@ -721,7 +716,7 @@ function reportNow(own: UploadQueueParts): void {
   if (!reportTimer) return;
   clearTimeout(reportTimer);
   reportTimer = null;
-  void Promise.resolve(own.onAvailabilityChanged?.()).catch(() => undefined);
+  void Promise.resolve(own.onAvailabilityChanged?.()).catch(() => undefined); // availability is told again with the next change
 }
 
 // --- what the member does -------------------------------------------------------------------
@@ -843,7 +838,7 @@ export async function chooseFilesAgain(files: readonly File[]): Promise<{ matche
     const row = waiting.find((one) => !taken.has(one.songId) && one.fileName === file.name && (one.size === null || one.size === file.size));
     if (!row) { answer.unmatched += 1; continue; }
     taken.add(row.songId);
-    const sha = await (own.hash ?? fileSha256)(file).catch(() => null);
+    const sha = await (own.hash ?? fileSha256)(file).catch(() => null); // a file that will not hash does not match, just below
     if (sha !== row.sha) {
       answer.changed += 1;
       await settle(own, j, row, 'changed', null);
@@ -864,27 +859,6 @@ export async function clearFinishedUploads(): Promise<void> {
   if (!j || j.all().some((row) => row.state !== 'done' && !row.choose && !j.meta.cancelled)) return;
   await j.clear();
   refresh({ current: null, waiting: null, ask: null });
-}
-
-/** The dry run the consent sheet shows before the member agrees (plan 6c): these songs as the
- * server would take them, by file name, size, registered hash, song id and length. No audio is
- * read or sent and nothing is reserved; up to 500 songs, the route's limit. */
-export async function previewUpload(songIds: readonly number[]): Promise<{ files: PreviewAnswer['files']; totals: Record<string, number | null> } | null> {
-  const own = parts;
-  if (!own || !flagOn('cloud.move_to_cloud')) return null;
-  const store = await own.openStore();
-  const specs: Record<string, unknown>[] = [];
-  for (const id of songIds) {
-    const song = await store.get(id);
-    if (!song) continue;
-    let size = sizeOf(song);
-    if (size === null && song.ref.kind === 'handle') size = await song.ref.handle.getFile().then((file) => file.size, () => null);
-    if (!size) continue;
-    specs.push({ name: fileNameOf(song), size, sha256: song.identity.content_sha256, song_id: id, ...(song.identity.duration_s && song.identity.duration_s > 0 ? { duration: song.identity.duration_s } : {}) });
-  }
-  if (!specs.length) return { files: [], totals: { files: 0, ok: 0, in_cloud_library: 0, refused: 0, bytes_needed: 0, bytes_left: null, fit: 0, measure_days: null } };
-  const answer = await own.api<PreviewAnswer & { totals: Record<string, number | null> }>('/uploads/preview', json({ files: specs.slice(0, 500) }), own.workspaceId);
-  return { files: answer.files, totals: answer.totals };
 }
 
 // --- the shell ------------------------------------------------------------------------------
@@ -939,7 +913,7 @@ export async function endUploadQueue(): Promise<void> {
   stopFollowing();
   if (own) reportNow(own);
   if (shareTimer) { clearTimeout(shareTimer); shareTimer = null; }
-  await claiming?.catch(() => undefined);
+  await claiming?.catch(() => undefined); // teardown only waits for the claim to finish; its own failure was handled where it was made
   // If another workspace bound while teardown awaited `claiming`, close only the old journal
   // and leave the newly bound workspace's queue intact.
   if (gen !== bindGeneration) {

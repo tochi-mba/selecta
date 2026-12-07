@@ -69,7 +69,7 @@ export async function prepareRequestSeams(workspaceId: string, pairs: readonly {
   const ids = [...new Set(pairs.flatMap((pair) => [pair.a, pair.b]))];
   const found = new Map<number, StudioSong>();
   await Promise.all(ids.map(async (id) => {
-    const here = await kept.songHere!(id).catch(() => null);
+    const here = await kept.songHere!(id).catch(() => null); // a song not held here is left out of the studio
     if (here) found.set(id, here.song);
   }));
   const asked = pairs.flatMap((pair) => {

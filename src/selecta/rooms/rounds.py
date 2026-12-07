@@ -47,12 +47,14 @@ from selecta.rooms.store import (
     Room,
     RoomContext,
     active_guest,
+    in_room,
     live_room,
     load_room,
     passes_unique,
     resolve_guest,
     resolve_now,
     room_requests_where,
+    row_in_room,
     set_request,
 )
 from selecta.roomsocial import rounds as rules
@@ -129,7 +131,7 @@ def _round(conn: Connection, row: Mapping[str, Any]) -> Round:
 
 
 def _mine(room: Room) -> tuple:
-    return (room_rounds.c.workspace_id == room.workspace_id, room_rounds.c.room_id == room.id)
+    return in_room(room_rounds, room)
 
 
 def open_round_of(conn: Connection, room: Room) -> Round | None:
@@ -142,11 +144,7 @@ def open_round_of(conn: Connection, room: Room) -> Round | None:
 
 
 def load_round(conn: Connection, room: Room, round_id: str) -> Round | None:
-    row = (
-        conn.execute(sa.select(room_rounds).where(*_mine(room), room_rounds.c.id == round_id))
-        .mappings()
-        .first()
-    )
+    row = row_in_room(conn, room_rounds, room, round_id)
     return None if row is None else _round(conn, row)
 
 

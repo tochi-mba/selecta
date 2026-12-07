@@ -6,6 +6,7 @@ import { navigate } from '../router';
 import { useApi } from '../requestContext';
 import { prefs } from '../state/prefs';
 import { anOverlayIsOpen, shortcutFor } from '../state/shortcuts';
+import { showProblem } from '../ui/toasts';
 import { lucy, lucyTransport, newId } from './client';
 import { moodFromView, OUTCOME_MS, type FaceOutcome, type Mood } from './face/moods';
 import { serializePageContext, type LucyPageContext } from './pageStarters';
@@ -148,7 +149,7 @@ export function LucyHostProvider({
     let live = true;
     void lucy.status().then((next) => {
       if (live) setStatus(next);
-    }).catch(() => undefined);
+    }).catch(() => undefined); // status stays as last read, and the next open reads it again
     return () => { live = false; };
   }, [available, mode, conversationId]);
 
@@ -270,7 +271,8 @@ export function LucyHostProvider({
 
   const stop = useCallback(async () => {
     if (!conversationId) return;
-    await lucy.stop(conversationId).catch(() => undefined);
+    // the booth and the spotlight press Stop without waiting, so a stop that fails is said here
+    await lucy.stop(conversationId).catch((error: Error) => { showProblem(error.message || 'Lucy didn’t stop. Try again.'); });
   }, [conversationId]);
 
   const refreshMix = useCallback(async () => {

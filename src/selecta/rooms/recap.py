@@ -17,6 +17,7 @@ from typing import Any
 import sqlalchemy as sa
 from sqlalchemy.engine import Connection
 
+from selecta.identity.schema import users, workspaces
 from selecta.persistence import transaction
 from selecta.rooms.schema import room_guests, room_requests, room_votes
 from selecta.rooms.social_schema import (
@@ -104,7 +105,17 @@ def _counts(conn: Connection, room: Room, ended_at: float) -> dict[str, Any]:
         },
         "rounds": len(closed),
         "landslide": landslide,
+        # T-20261125-6260: a daytime room's recap is "The party in numbers", in the host's zone
+        "timezone": _host_timezone(conn, room.workspace_id),
     }
+
+
+def _host_timezone(conn: Connection, workspace_id: str) -> str | None:
+    return conn.execute(
+        sa.select(users.c.timezone)
+        .select_from(workspaces.join(users, users.c.id == workspaces.c.owner_user_id))
+        .where(workspaces.c.id == workspace_id)
+    ).scalar()
 
 
 def _named(ctx: RoomContext, workspace_id: str, counts: dict[str, Any]) -> dict[str, Any]:

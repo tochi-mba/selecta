@@ -191,6 +191,9 @@ test('MP-0276-04 pure lime only marks a main action, focus, selection, playing o
     '.handoff-progress', '.beat-pips', '.countdown-track', '.skip-link', '.setup-steps [aria-current]', '.wanted', '.pending-line',
     // a theme card's small drawing of the main button, in that theme's own main-action fill (66d1c7fb)
     '.ic-pane-button',
+    // the chosen theme or motion card is a selection (66d1c7fb), and a Meter's fill is work moving
+    // towards done in the working colour (ui/Meter.tsx, 647d9e2d; an export's own since 803f738a)
+    '.ic-card:has(input:checked)', '.meter-fill',
   ].join(', ');
   const readings = [];
   for (const theme of THEMES) {

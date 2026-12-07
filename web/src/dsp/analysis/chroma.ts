@@ -15,13 +15,11 @@ export class PeakCollector {
   private count = 0;
   private readonly low: number;
   private readonly high: number;
-  private readonly binHz: number;
   private readonly masked: Float64Array;
 
   /** `bins` is n_fft / 2 + 1 of the power frames this will see. */
   constructor(readonly sampleRate: number, readonly bins: number, fmin = 150, fmax = 4000) {
     const nFft = 2 * (bins - 1);
-    this.binHz = sampleRate / nFft;
     const top = Math.min(fmax, sampleRate / 2);
     // fft_frequencies inside [fmin, fmax)
     let low = bins;

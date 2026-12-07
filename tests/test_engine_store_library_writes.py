@@ -144,7 +144,7 @@ def _prepared(home: Settings, root: Path) -> None:
 
 
 def test_flag_off_a_scan_leaves_the_schema_as_it_was_and_no_stamp(home, tmp_path):
-    flags.use("")
+    flags.use("-core.engine_store")
     root = tmp_path / "music"
     _folder(root)
     conn = db.connect(home.db_path)
@@ -165,7 +165,7 @@ def test_a_scan_through_the_store_writes_the_rows_the_old_path_writes(home, tmp_
     copy = tmp_path / "copy.sqlite"
     _copy(home.db_path, copy)
 
-    flags.use("")
+    flags.use("-core.engine_store")
     old = db.connect(copy)
     old_report = scan_folder(old, root)
     old.close()
@@ -194,7 +194,7 @@ def test_a_rescan_with_checkpoints_matches_the_old_path(home, tmp_path):
     _change(root)
     copy = tmp_path / "copy.sqlite"
     _copy(home.db_path, copy)
-    flags.use("")
+    flags.use("-core.engine_store")
     old = db.connect(copy)
     scan_folder(old, root, checkpoint=True)
     old.close()
@@ -211,7 +211,7 @@ def test_a_scan_stopped_midway_keeps_whole_songs_and_carries_on(home, tmp_path, 
         _song(root / "Many" / f"{number:02}.flac", f"Song {number}")
     monkeypatch.setattr(scan, "CHECKPOINT_EVERY", 4)
     copy = tmp_path / "copy.sqlite"
-    flags.use("")
+    flags.use("-core.engine_store")
     db.connect(copy).close()
     flags.use(FLAG_ON)
     conn = db.connect(home.db_path)
@@ -230,7 +230,7 @@ def test_a_scan_stopped_midway_keeps_whole_songs_and_carries_on(home, tmp_path, 
     scan_folder(conn, root, checkpoint=True)
     conn.close()
 
-    flags.use("")
+    flags.use("-core.engine_store")
     old = db.connect(copy)
     scan_folder(old, root, checkpoint=True)
     old.close()
@@ -333,7 +333,7 @@ def test_song_writes_through_the_store_match_the_old_path(home, tmp_path):
         assert db.song_by_id(conn, song_id)["title"] == "A"
         assert db.known_files(conn) == {"/m/a.flac": (1, 1.0)}
 
-    flags.use("")
+    flags.use("-core.engine_store")
     old = db.connect(copy)
     work(old)
     old.close()
@@ -424,7 +424,7 @@ def test_a_changed_file_keeps_the_persons_music_choice_on_both_paths(home, tmp_p
     _change(root)
     copy = tmp_path / "copy.sqlite"
     _copy(home.db_path, copy)
-    flags.use("")
+    flags.use("-core.engine_store")
     old = db.connect(copy)
     scan_folder(old, root)
     old.close()

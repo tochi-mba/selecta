@@ -25,6 +25,3 @@ export const POCKET_WIDE_ID = 'pocket-reach-45ms';
  * nudge searched further than `POCKET_REACH`. */
 export const rendererId = (pocketReach: number = POCKET_REACH): string =>
   (pocketReach === POCKET_REACH ? RENDER_IMPLEMENTATION : `${RENDER_IMPLEMENTATION}+${POCKET_WIDE_ID}`);
-
-/** The Python script schema it reads (`script_json.SCHEMA_VERSION`). */
-export const SCRIPT_SCHEMA = 1;

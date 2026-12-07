@@ -87,11 +87,6 @@ export function stemPartUrl(url: string, index: number): string {
   return `${url}.part${index}`;
 }
 
-/** The content-hashed path an artefact is published under. */
-export function stemArtefactUrl(base: string, implementation: string, sha256: string): string {
-  return `${base.replace(/\/+$/, '')}/${implementation}/${sha256}.onnx`;
-}
-
 export type StemModelFailure = 'not_published' | 'checksum' | 'storage_full' | 'network' | 'unavailable';
 
 export type StemModelState =
@@ -400,7 +395,7 @@ export class StemModelManager {
       return this.verify(root, artefact, file);
     } catch (error) {
       if (isQuota(error)) {
-        await (writable as Writable | null)?.abort?.().catch(() => undefined);
+        await (writable as Writable | null)?.abort?.().catch(() => undefined); // nothing is kept either way: a writable stream changes the file only when it is closed
         return this.settle({ kind: 'failed', why: 'storage_full', detail: `this browser has no room left for the ${this.noun}` });
       }
       // Commit what arrived, so a resume does not fetch it twice.

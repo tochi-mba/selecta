@@ -1,10 +1,11 @@
-import { useMemo } from 'react';
+import { createElement, useMemo } from 'react';
 import type { Request } from '../api';
 import { navigate } from '../router';
 import type { LibraryPlacesChrome, RemovedFromCloud } from '../views/LibraryPlaces';
 import { forgetCloudLibraryAssets, LIBRARY_CHANGED_EVENT } from './cloudLibraryMedia';
 import { CATALOGUE_CHANGED_EVENT } from './deviceMusicRequest';
 import { groupingFor } from './songVersions';
+import { downloadOriginal, StoredExports } from './StoredExports';
 import { libraryUploadSongs, songUploadActions } from './uploadEntry';
 import type { MediaStore } from '../media/store';
 
@@ -59,9 +60,11 @@ export async function removeFromCloud(
 }
 
 /** The chrome the Library reads, or null when library.places is off for this account. */
-export function useLibraryPlaces({ on, cloud, workspaceId, accountId, canUpload, offline, otherDevices, fromDevice }: {
+export function useLibraryPlaces({ on, cloud, workspaceId, accountId, canUpload, offline, otherDevices, fromDevice, downloads = false }: {
   /** library.places, with stored media readable and a cloud library to show */
   on: boolean;
+  /** cloud.library_downloads: Download original on a cloud song, and the finished mix files */
+  downloads?: boolean;
   cloud: Request;
   workspaceId: string;
   accountId: string;
@@ -78,9 +81,13 @@ export function useLibraryPlaces({ on, cloud, workspaceId, accountId, canUpload,
     accountId, otherDevices, canUpload, offline,
     removeFromCloud: (songIds: readonly number[], options?: { dropUnbacked?: boolean }) => removeFromCloud(cloud, workspaceId, songIds, options),
     upload: () => navigate('/upload'),
+    ...(downloads ? {
+      downloadOriginal: (assetId: string) => downloadOriginal(cloud, assetId),
+      exports: createElement(StoredExports, { cloud }),
+    } : {}),
     ...(media && openStore ? {
       uploadActions: songUploadActions({ request: media, openStore }),
       uploadSongs: libraryUploadSongs({ request: media, openStore }),
     } : {}),
-  } : null), [on, cloud, workspaceId, accountId, canUpload, offline, otherDevices, media, openStore]);
+  } : null), [on, cloud, workspaceId, accountId, canUpload, offline, otherDevices, media, openStore, downloads]);
 }

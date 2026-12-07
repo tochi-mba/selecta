@@ -10,6 +10,7 @@ import { deviceMusicRequest, mediaRequest, type AvailabilitySources, type CloudS
 import type { RecipeStore } from './recipeStore';
 import { profilesBySong, type TonalStore } from './tonalProfiles';
 import { withVersions } from './songVersions';
+import { fillTagsFromFile } from '../media/tagFill';
 
 /** Where CloudShell's songs can play from, and the resolver that plays them (ADR-0465, ADR-0469):
  * the availability sources the request adapter reads, the adapted request itself, and the device
@@ -135,9 +136,13 @@ export function useCloudShellMedia({ api, cloud, workspaceId, on, coexisting: gr
         const snapshot = present ? { present: [songId], absent: [] } : { present: [], absent: [songId] };
         void reportDeviceAvailability(media, reportingDevice, snapshot).then(() => {
           refreshStatus.current?.();
-        }).catch(() => undefined);
+        }).catch(() => undefined); // availability is told again the next time this song is resolved
       }
-    }, { sharedCache: on('cloud.content_cache') }), workspaceId),
+    }, {
+      sharedCache: on('cloud.content_cache'),
+      // a loose file's genre and year are read the first time it plays (lucy.cloud_tags)
+      ...(on('lucy.cloud_tags') ? { onFileOpened: (songId: number, file: File) => { void fillTagsFromFile(media, opened, songId, file); } } : {}),
+    }), workspaceId),
     // cloud.catalogue_play: by catalogue id, from any device; off, by hash or name in the programme
     hosted: coexisting ? cloudLibraryResolver(api, workspaceId, catalogue ? {
       songs: () => programme.current,

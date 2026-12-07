@@ -59,7 +59,7 @@ describe('SF-0230-05 storage maintenance', () => {
     show('storage');
     fireEvent.change(await screen.findByRole('slider'), { target: { value: '1' } });
     const preview = screen.getByRole('group', { name: 'Before anything is removed' });
-    expect(preview).toHaveTextContent('A limit of 1.0 GB removes up to 1.5 GB of vocals and seams, oldest first.');
+    expect(preview).toHaveTextContent('A limit of 1.0 GB removes up to 1.5 GB of vocals, seams and covers, least recently used first.');
     fireEvent.click(within(preview).getByRole('button', { name: 'Keep 3.0 GB' }));
     expect(screen.queryByRole('group', { name: 'Before anything is removed' })).toBeNull();
     await new Promise((done) => setTimeout(done, 500));

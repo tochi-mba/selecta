@@ -75,10 +75,7 @@ def _price(pence: int, per: str) -> str:
 
 
 def _first_room_offered() -> bool:
-    try:
-        return bool(flags.on(first_free.FLAG))
-    except KeyError:  # a build whose registry has no such flag has no free room
-        return False
+    return flags.on_if_known(first_free.FLAG)
 
 
 def _plan_rooms(facts: Facts, plan: PlanFact) -> str:

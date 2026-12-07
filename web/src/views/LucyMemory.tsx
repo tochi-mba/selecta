@@ -28,7 +28,7 @@ function sureWords(confidence: number | null): string {
   return confidence <= 1 ? `${Math.round(confidence * 100)}% sure` : `Confidence ${confidence}`;
 }
 
-function FactRow({ fact, onChanged }: { fact: MemoryFact; onChanged: () => Promise<void> }) {
+function FactRow({ fact, onChanged, onProblem }: { fact: MemoryFact; onChanged: () => Promise<void>; onProblem: (message: string) => void }) {
   const [editing, setEditing] = useState<string | null>(null);
   const inputId = useId();
   const save = async (event: FormEvent) => {
@@ -52,7 +52,7 @@ function FactRow({ fact, onChanged }: { fact: MemoryFact; onChanged: () => Promi
           </div>
         </>
       ) : (
-        <form className="row wrap" onSubmit={(event) => void save(event).catch(() => {})}>
+        <form className="row wrap" onSubmit={(event) => void save(event).catch((error: Error) => onProblem(error.message))}>
           <label className="visually-hidden" htmlFor={inputId}>New value for {fact.label || fact.subject}</label>
           <input id={inputId} autoFocus value={editing} onChange={(event) => setEditing(event.target.value)} />
           <button type="submit" className="primary" disabled={!editing.trim()}>Save</button>
@@ -110,7 +110,7 @@ export function LucyMemory({ onStatus }: { onStatus: (status: LucyStatus) => voi
             return (
               <div key={group.kind} className="lucy-memory-group">
                 <h4>{group.title} <span className="soft">({facts.length})</span></h4>
-                {facts.length ? <ul>{facts.map((fact) => <FactRow key={fact.id} fact={fact} onChanged={load} />)}</ul> : <p className="hint">{group.empty}</p>}
+                {facts.length ? <ul>{facts.map((fact) => <FactRow key={fact.id} fact={fact} onChanged={load} onProblem={setProblem} />)}</ul> : <p className="hint">{group.empty}</p>}
               </div>
             );
           })}

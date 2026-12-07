@@ -6,11 +6,11 @@
 export const KIOSK_COPY = {
   pairTitle: 'Pair this player',
   // there is no /pair page yet (T-20261129-50ea); pairing is on the venue's page, under Players
-  pairAt: 'In SelectaDJ, open this venue, choose Players, then Pair a player',
+  pairAt: 'Scan the QR code with your phone, or in SelectaDJ open this venue, choose Players, then Pair a player',
   pairHow: 'Type the code shown on the player, then choose the zone it plays in.',
   pairRenews: 'The code changes every 10 minutes.',
   pairCodeLabel: (code: string) => `Pairing code ${code.split('').join(' ')}`,
-  pairQrLabel: 'QR code that opens SelectaDJ',
+  pairQrLabel: 'QR code that opens Pair a player in SelectaDJ, with this code filled in',
   thisPlayer: (name: string) => `This player: ${name}`,
   tapToStart: 'Tap to start the music',
   timeUnknown: 'Time unknown',
@@ -52,8 +52,10 @@ export const KIOSK_COPY = {
   offlineWords: { ready: 'Yes', newer: 'No, it needs a newer browser', not_yet: 'Once music is saved ahead', off: 'Not switched on' },
 } as const;
 
-/** What a manager's phone opens from the QR: SelectaDJ itself. The code is typed on the venue's
- * page, because no address takes a code yet. */
-export const PAIR_PATH = '/';
+/** What a manager's phone opens from the QR, with the code (T-20261129-50ea, business.pair_page):
+ * it finds the venue and fills the code in. With that flag off it opens SelectaDJ itself. */
+export const PAIR_PATH = '/pair';
+/** The QR's address for a code. */
+export const pairLink = (origin: string, code: string) => `${origin}${PAIR_PATH}?code=${encodeURIComponent(code)}`;
 /** The kiosk-flags guide for managers (ADR-0445 setup guide), linked from Tap to start. */
 export const GUIDE_URL = '/help/kiosk-setup';

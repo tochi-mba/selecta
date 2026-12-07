@@ -370,14 +370,14 @@
     },
     "planner.drop_lift": {
       "label": "Drop lift",
-      "about": "Before the next song's drop, the playing song's bass is pulled out for a beat to two bars and comes back on the one, a little louder where the song has room, so the drop lands harder. At most one drop in four. It needs the whole mix in view to space its lifts, so it needs Variety across the whole mix.",
+      "about": "Before the next song's drop, the playing song's bass is pulled out for a beat to two bars and comes back on the one, a little louder where the song has room, so the drop lands harder. At most one drop in four. It needs the whole mix in view to space its lifts, so it needs Variety across the whole mix. On since 6 Dec 2026 (T-20261204-5237) with test evidence under the owner's delegated listening approval: the planner, craft, drop lift, hosted parity and mix tests (222) pass with it and Variety on, and the device-render golden fixtures, including its own kill-slam-lift case, come out unchanged.",
       "requires": ["planner.mix_variety"],
-      "default": false
+      "default": true
     },
     "planner.mix_variety": {
       "label": "Variety across the whole mix",
-      "about": "Each transition is planned knowing the twelve before it, the tricks they used and when they played, so a move or a trick is not repeated too soon, and the fallback when nothing else works avoids the move just played. In a cloud library mix each transition is then made once the one before it is ready, so the whole mix asks for the same transitions every time.",
-      "default": false
+      "about": "Each transition is planned knowing the twelve before it, the tricks they used and when they played, so a move or a trick is not repeated too soon, and the fallback when nothing else works avoids the move just played. In a cloud library mix each transition is then made once the one before it is ready, so the whole mix asks for the same transitions every time. On since 6 Dec 2026 (T-20261204-5237): the hosted estimate lays hand-offs waiting their turn one after another and the track list says so, and playback asks earlier hand-offs for their answers and keys each by its second of the mix, so it counts the same mix as the export (tests/test_hosted_mix_rules.py, web/src/cloud/cloudSeamsMix.test.ts); the planner, craft, hosted parity and mix tests (222) and the device-render goldens pass with it on.",
+      "default": true
     },
     "render.tone_match": {
       "label": "Tone match",
@@ -391,20 +391,20 @@
     },
     "render.limit_span_everywhere": {
       "label": "Limiter only where songs mix, everywhere",
-      "about": "A transition's limiter acts only where the songs mix, so each end of the clip is the song itself and the joins into and out of it meet level (engine audit C12). On: the rest follow the same rule. A preview or listening reel joins the songs to the clip as the player does, with nothing limited again, and a Studio shape mixed without the stem cache (the cloud's Studio worker) or an intertwined seam with One engine off lets its limiter go at each end. Off: those limit the whole clip or preview, as before, turning the songs' own peaks down around each join. Measured on the synthetic golden songs (T-20261204-49de): at their own level the whole-preview limiter moved the songs by under 0.01 dB (none at all around a cut or an echo out), but a song playing 5 dB hot was turned down by up to 4.1 dB in the preview where the mix plays it as it is, so the preview hid how loud it comes in. Off until the owner has listened, since it also changes the ends of Studio clips made in the cloud.",
-      "default": false
+      "about": "A transition's limiter acts only where the songs mix, so each end of the clip is the song itself and the joins into and out of it meet level (engine audit C12). On: the rest follow the same rule. A preview or listening reel joins the songs to the clip as the player does, with nothing limited again, and a Studio shape mixed without the stem cache (the cloud's Studio worker) or an intertwined seam with One engine off lets its limiter go at each end. Off: those limit the whole clip or preview, as before, turning the songs' own peaks down around each join. Measured on the synthetic golden songs (T-20261204-49de): at their own level the whole-preview limiter moved the songs by under 0.01 dB (none at all around a cut or an echo out), but a song playing 5 dB hot was turned down by up to 4.1 dB in the preview where the mix plays it as it is, so the preview hid how loud it comes in. On by default since 6 Dec 2026 under the owner's 1 Dec rule that a flag waiting on listening may go on with algorithmic evidence: the main transition path already limits only where the songs mix, so this brings previews, reels and the cloud Studio's clips to that same rule, and a preview now plays a hot song as loud as the mix will.",
+      "default": true
     },
     "render.pocket_reach": {
       "label": "Find the pocket further apart",
-      "about": "Before two songs mix, B is nudged by the few milliseconds its beats still sit from A's, heard over the overlap as a DJ would by ear. On: the nudge searches 45 ms each way, as the beat check and the low duck already do. Off: 20 ms, as before, so two grids further apart got no nudge or locked onto a wrong peak nearby, leaving the beat check's retake to catch them. Measured on the synthetic golden blends with B moved 0 to 40 ms (T-20261204-d98f): off, a 25 or 30 ms gap was nudged 5.6 and 10.3 ms and 18 or 40 ms got none; on, every gap was found within 1 ms on the 8-bar blend and within 1.3 ms on the 126 BPM one (the beat check then found nothing left to tighten), and gaps inside 20 ms were nudged exactly as before. Both renderers search the same reach. Off until the owner has listened.",
-      "default": false
+      "about": "Before two songs mix, B is nudged by the few milliseconds its beats still sit from A's, heard over the overlap as a DJ would by ear. On: the nudge searches 45 ms each way, as the beat check and the low duck already do. Off: 20 ms, as before, so two grids further apart got no nudge or locked onto a wrong peak nearby, leaving the beat check's retake to catch them. Measured on the synthetic golden blends with B moved 0 to 40 ms (T-20261204-d98f): off, a 25 or 30 ms gap was nudged 5.6 and 10.3 ms and 18 or 40 ms got none; on, every gap was found within 1 ms on the 8-bar blend and within 1.3 ms on the 126 BPM one (the beat check then found nothing left to tighten), and gaps inside 20 ms were nudged exactly as before. Both renderers search the same reach. On by default since 6 Dec 2026 on these measurements, under the owner's 1 Dec rule that a flag waiting on listening may go on with algorithmic evidence: a gap inside 20 ms is nudged exactly as before, so only blends the old reach missed or misread change.",
+      "default": true
     },
     "render.device_stretch": {
       "label": "Cleaner tempo changes on this device",
-      "about": "When this device makes a transition ahead and has to speed a song up or slow it down to match the other, it uses a higher quality time stretch (Signalsmith Stretch) instead of the browser's simple one, so held notes and voices sound smoother. Off: the simple stretch, as before. Nothing leaves the device either way.",
+      "about": "When this device makes a transition ahead and has to speed a song up or slow it down to match the other, it uses a higher quality time stretch (Signalsmith Stretch) instead of the browser's simple one, so held notes and voices sound smoother. Off: the simple stretch, as before. Nothing leaves the device either way. On by default since 6 Dec 2026 under the owner's 1 Dec rule, on measurement against the Desktop's Rubber Band (T-20261126-afe7, deviceStretch.golden.test.ts): 0.963 to 0.993 of its onsets within 10 ms on every stretched fixture against WSOLA's 0.888 to 0.935, loudness within 0.2 LU, every audit verdict the same except checks near their limit, and a 32-bar blend that WSOLA refuses is made (0.986). It runs in the render worker ahead of the transition, and falls back to WSOLA where it cannot load.",
       "requires": ["cloud.device_render"],
       "modes": ["cloud"],
-      "default": false,
+      "default": true,
       "cloud_surface_kind": "headless",
       "cloud_surface_reason": "Changes how transitions made on this device sound, in a background worker; no screen shows it"
     }

@@ -163,6 +163,20 @@ def test_every_variable_a_service_reads_at_start_is_declared_in_the_blueprint(na
         assert sorted(needed - declared) == [], (name, command)
 
 
+RENDER_PLAN_MB = {"starter": 512, "standard": 2048, "pro": 4096}
+
+
+@pytest.mark.parametrize("name", ENVIRONMENTS)
+def test_the_api_measures_memory_against_its_own_plan(name):
+    """Service health's 85% alert is of SELECTA_MEMORY_LIMIT_MB, so it must be the plan's
+    memory, not the 512 MB fallback (T-20261130-dac9)."""
+    from selecta.observability.service_health import MEMORY_LIMIT_ENV
+
+    service = render_service(environments()[name], "web")
+    limit = render_values(environments()[name], "web")[MEMORY_LIMIT_ENV]
+    assert int(limit) == RENDER_PLAN_MB[service["plan"]]
+
+
 @pytest.mark.parametrize("name", ENVIRONMENTS)
 def test_render_health_probe_hosts_are_allowed(name):
     env = environments()[name]
@@ -319,7 +333,7 @@ def modal_functions() -> dict[str, ast.FunctionDef]:
     return {node.name: node for node in ast.parse(source).body
             if isinstance(node, ast.FunctionDef)
             and any(name in ast.unparse(d) for d in node.decorator_list
-                    for name in ("app.function", "gpu_function", "cuda_function"))}
+                    for name in ("app.function", "gpu_function"))}
 
 
 def served_pool(node: ast.FunctionDef) -> str:
@@ -359,9 +373,53 @@ def test_the_autoscaler_scales_exactly_the_functions_the_modal_app_deploys():
     assert set(MODAL_FUNCTIONS) == set(pools)
     for pool, config in pools.items():
         assert (MODAL_FUNCTIONS[pool][1] is not None) == bool(config.get("fallback")), pool
-    (gpu,) = [node for name, node in functions.items() if name == MODAL_FUNCTIONS["gpu"][0]]
-    assert "gpu='T4'" in ast.unparse(gpu.decorator_list[0])
-    assert "gpu=" not in ast.unparse(functions[MODAL_FUNCTIONS["gpu"][1]].decorator_list[0])
+    # the gpu pool runs Spleeter on CPU: no function asks Modal for a GPU (T-20261201-de83)
+    for node in functions.values():
+        assert "gpu=" not in ast.unparse(node.decorator_list[0])
+    assert MODAL_FUNCTIONS["gpu"] == ("gpu_stems", None)
+
+
+def test_the_modal_functions_are_sized_from_the_pools_file():
+    """pools.json is the one place a pool's size and limit live (T-20261129-6848): each Modal
+    function takes its CPU, memory, timeout and per-environment `max_containers` from it, and
+    every pool's `max_workers` names both environments."""
+    import json
+
+    from selecta.work.autoscale import ENVIRONMENTS, load_pools
+    from selecta.work.autoscale_leader import MODAL_FUNCTIONS, POOLS_FILE
+
+    source = (INFRA / "modal" / "selecta_workers.py").read_text("utf-8")
+    raw = json.loads(POOLS_FILE.read_text("utf-8"))["pools"]
+    functions = modal_functions()
+    for pool, (name, _fallback) in MODAL_FUNCTIONS.items():
+        text = ast.unparse(functions[name].decorator_list[0])
+        assert f"timeout=_timeout('{pool}')" in text, name
+        assert "**" in text and "max_containers=" not in text, name
+        assert set(raw[pool]["max_workers"]) == set(ENVIRONMENTS), pool
+        for environment in ENVIRONMENTS:
+            config = load_pools(POOLS_FILE, environment)[pool]
+            assert config.max_workers == raw[pool]["max_workers"][environment]
+    assert '"max_containers": int(limit[ENVIRONMENT]' in source
+    assert '.add_local_file("infra/workers/pools.json", POOLS_IN_IMAGE, copy=True)' in source
+    # one worker runs one job (workers/cloud.py registers slots=1), so the autoscaler sizes for 1
+    assert {config["slots_per_worker"] for config in raw.values()} == {1}
+    cloud = (ROOT / "src" / "selecta" / "workers" / "cloud.py").read_text("utf-8")
+    assert "slots=1," in cloud and "idle_s=IDLE_POLL_S" in cloud
+
+
+def test_every_modal_deploy_uses_the_modal_client_the_lock_pins():
+    """One Modal client everywhere: the deploy commands use the version uv.lock installs for the
+    service's own Modal calls (T-20261129-6848)."""
+    lock = (ROOT / "uv.lock").read_text("utf-8")
+    (locked,) = re.findall(r'name = "modal"\r?\nversion = "([^"]+)"', lock)
+    places = [INFRA / "deploy" / "release.sh", *(ROOT / ".github" / "workflows").glob("*.yml")]
+    pins = {
+        (path.name, pin)
+        for path in places
+        for pin in re.findall(r"modal==([\w.]+)", path.read_text("utf-8"))
+    }
+    assert pins, "no Modal deploy found"
+    assert {pin for _name, pin in pins} == {locked}, pins
 
 
 def test_the_modal_app_name_is_the_one_maintenance_scales():
@@ -382,11 +440,11 @@ def test_the_modal_functions_are_workers_that_leave_by_themselves():
     source = (INFRA / "modal" / "selecta_workers.py").read_text("utf-8")
     for node in modal_functions().values():
         text = ast.unparse(node.decorator_list[0])
-        assert "timeout=TIMEOUT_S" in text and "min_containers=0" in text
+        assert "timeout=_timeout(" in text and "min_containers=0" in text
         assert "max_containers" in text or "**" in text
     assert "update_autoscaler" not in source
     assert 'os.environ.setdefault("SELECTA_WORKER_IDLE_EXIT_S", str(IDLE_EXIT_S))' in source
-    assert 'os.environ.setdefault("SELECTA_WORKER_MAX_LIFE_S", str(TIMEOUT_S))' in source
+    assert 'os.environ.setdefault("SELECTA_WORKER_MAX_LIFE_S", str(_timeout(pool)))' in source
     assert "except SystemExit as stopped:" in source
     cloud = (ROOT / "src" / "selecta" / "workers" / "cloud.py").read_text("utf-8")
     assert '_seconds("SELECTA_WORKER_IDLE_EXIT_S")' in cloud
@@ -536,12 +594,10 @@ def test_the_gpu_functions_deploy_only_when_stems_are_allowed_in_cloud():
     use; on 2026-11-29 that image failed to build and stopped every CPU worker deploying too."""
     source = (INFRA / "modal" / "selecta_workers.py").read_text("utf-8")
     functions = modal_functions()
-    (decorator,) = functions["gpu_stems_fallback"].decorator_list
-    assert ast.unparse(decorator).startswith("gpu_function("), "gpu_stems_fallback"
-    # the T4 deploys only with its own switch on, since its CUDA image does not build
     (decorator,) = functions["gpu_stems"].decorator_list
-    assert ast.unparse(decorator).startswith("cuda_function("), "gpu_stems"
-    assert "CUDA_STEMS = False" in source and "if STEMS_ALLOWED and CUDA_STEMS:" in source
+    assert ast.unparse(decorator).startswith("gpu_function("), "gpu_stems"
+    # the T4 and its CUDA image are gone (T-20261201-de83): nothing can fail to build them
+    assert "cu124" not in source and "gpu_image" not in source and "gpu=" not in source
     for name in ("cpu_light", "cpu_heavy", "export"):
         (decorator,) = functions[name].decorator_list
         assert ast.unparse(decorator).startswith("app.function("), name

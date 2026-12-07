@@ -35,6 +35,7 @@ export function RulesTab({ venue, disabled }: { venue: Venue; disabled: string |
   const songs = useLoad(async () => (await client.librarySongs(org.id)) ?? [], [client, org.id]);
   const crates = useLoad<CrateChoice[]>(async () => (bizApi ? (await bizApi.listCrates(venue.id)).map((crate) => ({ id: crate.id, name: crate.name })) : []), [bizApi, venue.id]);
   const dayparts = useLoad<Record<string, Daypart[]>>(async () => {
+    // a zone whose schedule will not read offers no dayparts to pick
     const entries = await Promise.all(venue.zones.map(async (zone) => [zone.id, (await client.schedule(zone.id).catch(() => null))?.dayparts ?? []] as const));
     return Object.fromEntries(entries);
   }, [client, venue.zones]);

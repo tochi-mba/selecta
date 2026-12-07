@@ -162,10 +162,7 @@ def flag_on(conn: Connection, workspace_id: str, rules: Rules | None, flag_id: s
     nothing else is read. With flag rules, the workspace is then decided as its owner, as
     `usage_mode.granted` decides, so a rule can switch a plan tier on or off. With no rules,
     the build's answer stands. A flag this build does not have is off."""
-    try:
-        if not flags.effective()[flag_id].on:
-            return False
-    except KeyError:
+    if not flags.on_if_known(flag_id, build_only=True):
         return False
     if rules is None:
         return True

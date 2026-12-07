@@ -255,10 +255,7 @@ def local_chord_answers(settings: Any) -> list[tuple[int, int, str, dict]]:
 
     from selecta import flags
 
-    try:
-        if not flags.on(LOCAL_ANSWERS_FLAG):
-            return []
-    except KeyError:
+    if not flags.on_if_known(LOCAL_ANSWERS_FLAG):
         return []
     db_path = getattr(settings, "db_path", None)
     if db_path is None or not db_path.exists():

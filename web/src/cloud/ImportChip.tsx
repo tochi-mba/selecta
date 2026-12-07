@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { NumberRoll } from '../feel/numberRoll';
 import { feelOn, onFeelChange } from '../feel/root';
 import { useFlag } from '../flags';
@@ -21,7 +21,8 @@ import './libraryWorkspace.css';
  * With `cloud.resilient_import` it also says when sending waits (offline, the service not
  * answering, another tab importing) and offers the one next step for an interrupted import:
  * Allow for a lapsed folder permission, or the way back to choose picked files again. */
-export function ImportChip({ onView, workspaceId }: { onView: () => void; workspaceId?: string }) {
+export function ImportChip({ onView, workspaceId }: { onView: (chip?: Element) => void; workspaceId?: string }) {
+  const chip = useRef<HTMLDivElement>(null);
   const live = useImportSession(workspaceId);
   useImportAnnouncer();
   const resilient = useFlag('cloud.resilient_import');
@@ -50,7 +51,7 @@ export function ImportChip({ onView, workspaceId }: { onView: () => void; worksp
         <p>{offerWords(offer)}{refused && <span role="alert"> The browser did not allow it.</span>}</p>
         {offer.kind === 'allow'
           ? <button type="button" className="primary" onClick={() => { void allowAndCarryOn(offer).then((ok) => setRefused(!ok)); }}>{`Allow ${offer.folder}`}</button>
-          : <button type="button" onClick={onView}>Choose them again</button>}
+          : <button type="button" onClick={() => onView()}>Choose them again</button>}
         {hide}
       </div>
     );
@@ -78,7 +79,7 @@ export function ImportChip({ onView, workspaceId }: { onView: () => void; worksp
       : null;
   const checked = checkedOf(live);
   return (
-    <div className="cloud-import-chip banner" data-tone={waiting ? 'warn' : 'info'}>
+    <div ref={chip} className="cloud-import-chip banner" data-tone={waiting ? 'warn' : 'info'}>
       <Icon name={waiting ? 'pause' : 'music'} size="toolbar" />
       {words
         ? <p>{words}</p>
@@ -95,7 +96,7 @@ export function ImportChip({ onView, workspaceId }: { onView: () => void; worksp
           </div>
         )}
       {resilient && live.waiting?.why === 'server' && !live.elsewhere && <button type="button" onClick={retryImportNow}>Try now</button>}
-      <button type="button" className="quiet" onClick={onView}>{paused && resilient ? 'Free up space' : 'See progress'}</button>
+      <button type="button" className="quiet" onClick={() => onView(chip.current ?? undefined)}>{paused && resilient ? 'Free up space' : 'See progress'}</button>
       {hide}
     </div>
   );

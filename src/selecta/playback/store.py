@@ -85,6 +85,7 @@ def session_from_row(row: Mapping[str, Any]) -> Session:
         signing_salt=row.get("signing_salt"),
         programme=programme_from_json(row.get("programme")),
         speaker_output=_output_from_json(row.get("speaker_output")),
+        sleep_at=row.get("sleep_at"),
     )
 
 
@@ -251,6 +252,7 @@ def save_session(conn: Connection, session: Session) -> None:
             updated_at=session.updated_at,
             volume=session.volume,
             hand_back_to_device_id=session.hand_back_to_device_id,
+            sleep_at=session.sleep_at,
         )
     )
 
@@ -294,6 +296,8 @@ def session_payload(session: Session, now: float | None = None) -> dict[str, Any
         )
     # ADR-0475 G1: every session carries its mix level (null until someone sets one)
     payload["volume"] = session.volume
+    # ADR-0475 G2 (64): the sleep timer, server time; the speaker fades and pauses at it
+    payload["sleep_at"] = session.sleep_at
     if session.zone_id is not None:
         payload["zone_id"] = session.zone_id
         payload["hand_back_to_device_id"] = session.hand_back_to_device_id

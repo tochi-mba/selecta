@@ -13,56 +13,56 @@
     },
     "cloud.welcome_jobs": {
       "label": "Landing page leads with the job",
-      "about": "The signed-out landing page opens with what a visitor is trying to get done: hosting the night without minding the laptop, and making their own music feel new. Its headline, opening line and the cards under them say those two jobs. Decided before anyone is signed in, from this build's flags alone (flags/signed_out.py). Off: the earlier headline and three benefit cards.",
+      "about": "The signed-out landing page opens with what a visitor is trying to get done: hosting the night without minding the laptop, and making their own music feel new. Its headline, opening line and the cards under them say those two jobs. Decided before anyone is signed in, from this build's flags and any kill switch or schedule for everyone (flags/signed_out.py). Off: the earlier headline and three benefit cards.",
       "modes": ["cloud"],
       "kind": "release",
       "owner": "branding"
     },
     "cloud.try_blend": {
       "label": "Blend two of your songs",
-      "about": "On the signed-out landing page a visitor chooses two audio files and SelectaDJ measures and blends them in the browser, with the engine a member's mix plays through. Nothing is uploaded or stored and no account is needed. The blend plays only when pressed, with the move chosen, why, and the tempo, key and joining point measured. Decided before anyone is signed in, from this build's flags alone (flags/signed_out.py). Off: the landing page has no sound, as before.",
+      "about": "On the signed-out landing page a visitor chooses two audio files and SelectaDJ measures and blends them in the browser, with the engine a member's mix plays through. Nothing is uploaded or stored and no account is needed. The blend plays only when pressed, with the move chosen, why, and the tempo, key and joining point measured. Decided before anyone is signed in, from this build's flags and any kill switch or schedule for everyone (flags/signed_out.py). Off: the landing page has no sound, as before.",
       "modes": ["cloud"],
       "kind": "release",
       "owner": "branding"
     },
     "cloud.welcome_prices": {
       "label": "Plans on the landing page",
-      "about": "The signed-out landing page shows Free, Standard and Premium with the monthly price, the yearly total beside it, a small per-day figure beside the monthly price, and one line on what each plan is for. Prices come from the one list the plan cards read. Decided before anyone is signed in, from this build's flags alone (flags/signed_out.py). Off: the landing page shows no price, as before.",
+      "about": "The signed-out landing page shows Free, Standard and Premium with the monthly price, the yearly total beside it, a small per-day figure beside the monthly price, and one line on what each plan is for. Prices come from the one list the plan cards read. Decided before anyone is signed in, from this build's flags and any kill switch or schedule for everyone (flags/signed_out.py). Off: the landing page shows no price, as before.",
       "modes": ["cloud"],
       "kind": "release",
       "owner": "billing"
     },
     "cloud.welcome_durability": {
       "label": "Your files, on the landing page",
-      "about": "The signed-out landing page says the music is the visitor's own files, so no platform can switch it off, and names what SelectaDJ keeps about each song, in the words the Library already uses. Decided before anyone is signed in, from this build's flags alone (flags/signed_out.py). Off: the section is not shown.",
+      "about": "The signed-out landing page says the music is the visitor's own files, so no platform can switch it off, and names what SelectaDJ keeps about each song, in the words the Library already uses. Decided before anyone is signed in, from this build's flags and any kill switch or schedule for everyone (flags/signed_out.py). Off: the section is not shown.",
       "modes": ["cloud"],
       "kind": "release",
       "owner": "branding"
     },
     "cloud.welcome_promises": {
       "label": "What SelectaDJ will not do",
-      "about": "The signed-out landing page names the auto DJ faults SelectaDJ's own rules rule out: the same song twice in a mix it builds, a song marked Never play, and a song's pitch sliding when its tempo is matched. Only what the browser engine and the planner guarantee is listed (to-do T-20261126-fd85 records the check). Decided before anyone is signed in, from this build's flags alone (flags/signed_out.py). Off: the section is not shown.",
+      "about": "The signed-out landing page names the auto DJ faults SelectaDJ's own rules rule out: the same song twice in a mix it builds, a song marked Never play, and a song's pitch sliding when its tempo is matched. Only what the browser engine and the planner guarantee is listed (to-do T-20261126-fd85 records the check). Decided before anyone is signed in, from this build's flags and any kill switch or schedule for everyone (flags/signed_out.py). Off: the section is not shown.",
       "modes": ["cloud"],
       "kind": "release",
       "owner": "branding"
     },
     "cloud.welcome_stage": {
       "label": "Dot matrix behind the landing hero",
-      "about": "On the signed-out landing page a field of small dots in the theme's own colours frames the blend drawing: a column of light stands behind the drawing's playhead and the dots' two lanes cross over as its blend does, with words under it saying it is a preview. While a visitor plays a blend of two of their own songs (cloud.try_blend), the dots follow that blend on the music's own clock instead, send one ring out at the blend point SelectaDJ measured, and the words say so. The pointer or a finger leaves small rings. No frame is drawn off screen, in a hidden tab, or under Still, reduced motion or low power, where one still frame is drawn instead; it never plays or pauses sound. Decided before anyone is signed in, from this build's flags alone (flags/signed_out.py). Off: the hero is the words and the drawing, as before.",
+      "about": "On the signed-out landing page a field of small dots in the theme's own colours frames the blend drawing: a column of light stands behind the drawing's playhead and the dots' two lanes cross over as its blend does, with words under it saying it is a preview. While a visitor plays a blend of two of their own songs (cloud.try_blend), the dots follow that blend on the music's own clock instead, send one ring out at the blend point SelectaDJ measured, and the words say so. The pointer or a finger leaves small rings. No frame is drawn off screen, in a hidden tab, or under Still, reduced motion or low power, where one still frame is drawn instead; it never plays or pauses sound. Decided before anyone is signed in, from this build's flags and any kill switch or schedule for everyone (flags/signed_out.py). Off: the hero is the words and the drawing, as before.",
       "modes": ["cloud"],
       "kind": "release",
       "owner": "branding"
     },
     "cloud.welcome_lucy": {
       "label": "Meet Lucy on the landing page",
-      "about": "The signed-out landing page shows Lucy's face and three written examples a visitor steps through one press at a time, labelled Interactive preview: fixing a 26.7 percent tempo jump with a bridge song, planning a two-hour party by energy and key, and fitting four guest requests into a queue. The songs are made up and every number is worked out from their tempos and keys with the planner's own rules; no AI is asked and nothing is sent anywhere. Decided before anyone is signed in, from this build's flags alone (flags/signed_out.py). Off: the section is not shown.",
+      "about": "The signed-out landing page shows Lucy's face and three written examples a visitor steps through one press at a time, labelled Interactive preview: fixing a 26.7 percent tempo jump with a bridge song, planning a two-hour party by energy and key, and fitting four guest requests into a queue. The songs are made up and every number is worked out from their tempos and keys with the planner's own rules; no AI is asked and nothing is sent anywhere. Decided before anyone is signed in, from this build's flags and any kill switch or schedule for everyone (flags/signed_out.py). Off: the section is not shown.",
       "modes": ["cloud"],
       "kind": "release",
       "owner": "branding"
     },
     "cloud.welcome_plans_dual": {
       "label": "Plus and Pro on the landing page",
-      "about": "The landing page's plans strip shows catalogue v3: Free, Plus and Pro, with a Monthly and Yearly switch. The prices are the one list the plan cards read for v3, and the yearly saving is worked out from each plan's two real prices; the switch names the best of them, rounded down. There is no was price and no countdown. It needs billing.plans_v3, so the page shows Plus and Pro only when this build sells them; like it, it ships off, and the two are switched on together. Decided before anyone is signed in, from this build's flags alone (flags/signed_out.py). Off: the strip shows Free, Standard and Premium as before (with cloud.welcome_prices on).",
+      "about": "The landing page's plans strip shows catalogue v3: Free, Plus and Pro, with a Monthly and Yearly switch. The prices are the one list the plan cards read for v3, and the yearly saving is worked out from each plan's two real prices; the switch names the best of them, rounded down. There is no was price and no countdown. It needs billing.plans_v3, so the page shows Plus and Pro only when this build sells them; like it, it ships off, and the two are switched on together. Decided before anyone is signed in, from this build's flags and any kill switch or schedule for everyone (flags/signed_out.py). Off: the strip shows Free, Standard and Premium as before (with cloud.welcome_prices on).",
       "requires": ["billing.plans_v3"],
       "modes": ["cloud"],
       "default": false,
@@ -71,7 +71,7 @@
     },
     "cloud.welcome_storage_addons": {
       "label": "Cloud storage add-on on the landing page",
-      "about": "Under the v3 plans on the landing page, the second track: Cloud storage of 100, 250 or 500 GB on top of Plus or Pro, with each size's price for the period shown and what Plus and Pro come to with it, both real prices added together. Nothing is bought there. Storage add-ons are sold only to accounts with the hosted grant (cloud.hosted_media), which a visitor does not have, so this ships off: switch it on for a build once every new account can keep songs in the cloud. Decided before anyone is signed in, from this build's flags alone (flags/signed_out.py). Off: no add-on is shown.",
+      "about": "Under the v3 plans on the landing page, the second track: Cloud storage of 100, 250 or 500 GB on top of Plus or Pro, with each size's price for the period shown and what Plus and Pro come to with it, both real prices added together. Nothing is bought there. Storage add-ons are sold only to accounts with the hosted grant (cloud.hosted_media), which a visitor does not have, so this ships off: switch it on for a build once every new account can keep songs in the cloud. Decided before anyone is signed in, from this build's flags and any kill switch or schedule for everyone (flags/signed_out.py). Off: no add-on is shown.",
       "requires": ["cloud.welcome_plans_dual", "billing.storage_addons"],
       "modes": ["cloud"],
       "default": false,
@@ -80,7 +80,7 @@
     },
     "cloud.welcome_party_pass": {
       "label": "Party Night Pass on the landing page",
-      "about": "Under the v3 plans on the landing page, one line on the Party Night Pass: its one-off price, one room on Pro's terms for a night for a host on Free or Plus, its guests and hours, and that it is opened within 24 hours of buying. It needs billing.party_pass, so it shows only when this build sells the pass; like it, it ships off. Decided before anyone is signed in, from this build's flags alone (flags/signed_out.py). Off: the pass is not mentioned.",
+      "about": "Under the v3 plans on the landing page, one line on the Party Night Pass: its one-off price, one room on Pro's terms for a night for a host on Free or Plus, its guests and hours, and that it is opened within 24 hours of buying. It needs billing.party_pass, so it shows only when this build sells the pass; like it, it ships off. Decided before anyone is signed in, from this build's flags and any kill switch or schedule for everyone (flags/signed_out.py). Off: the pass is not mentioned.",
       "requires": ["cloud.welcome_plans_dual", "billing.party_pass"],
       "modes": ["cloud"],
       "default": false,
@@ -101,7 +101,7 @@
     },
     "lucy.cloud_tags": {
       "label": "Lucy reads genre, style family and year",
-      "about": "On for an account, Lucy in Cloud is given each song's genre and release year from its own file tags, and the broad style family the genre belongs to (afro, hiphop, latin, rnb, dance, rock or pop), on the path where she writes a plan of steps (lucy.cloud_plans). Her instructions then stop saying she cannot read genre or year, and Lucy's settings list them among what SelectaDJ's AI provider is sent. A song with no tag shows none; nothing is guessed, and Lucy is told how many songs carry a genre so she never calls a style missing. Her search also matches genre tags (dnb and D&B read as drum and bass). Songs connected from a device send the genre and year their own tags hold, and a watched folder reads them once for songs it sent before, filling only blanks. Off: songs carry title, artist, album and length as before, and she says genre and year are guesses.",
+      "about": "On for an account, Lucy in Cloud is given each song's genre and release year from its own file tags, and the broad style family the genre belongs to (afro, hiphop, latin, rnb, dance, rock or pop), on the path where she writes a plan of steps (lucy.cloud_plans). Her instructions then stop saying she cannot read genre or year, and Lucy's settings list them among what SelectaDJ's AI provider is sent. A song with no tag shows none; nothing is guessed, and Lucy is told how many songs carry a genre so she never calls a style missing. Her search also matches genre tags (dnb and D&B read as drum and bass). Songs connected from a device send the genre and year their own tags hold, and a watched folder reads them once for songs it sent before, filling only blanks; a song from loose files or a plain folder pick is read the first time it plays from its file on that device. Off: songs carry title, artist, album and length as before, and she says genre and year are guesses.",
       "requires": ["lucy.cloud_plans"],
       "modes": ["cloud"],
       "scope": "workspace",
@@ -132,6 +132,27 @@
       "cloud_surface_kind": "headless",
       "cloud_surface_reason": "A report sent in the background; it adds no page, control or word"
     },
+    "cloud.csp_reports": {
+      "label": "Browsers report what the site's security policy would block",
+      "about": "The site sends its full Content-Security-Policy as report-only (web/public/_headers), and browsers report what it would have blocked to POST /api/csp-report on both API hosts. Each API counts only reports from its own site origins (SELECTA_ALLOWED_ORIGINS) on selecta_csp_reports_total, by the directive broken and what was blocked (inline, eval, self, a scheme, a browser extension or a host; no path or query), and logs the first of each kind with the page's first path segment. Nothing is stored and no person or address is kept; bodies over 16 KB are refused and each address may send 60 a minute. A week with no reports for our own pages is when the owner enforces the policy (T-20261124-7d84). Off: the route answers flag_off and browsers only log the reports in their own console.",
+      "routes": ["POST /api/csp-report"],
+      "modes": ["cloud"],
+      "default": true,
+      "kind": "ops",
+      "owner": "platform",
+      "cloud_surface_kind": "headless",
+      "cloud_surface_reason": "Reports a browser sends on its own; it adds no page, control or word"
+    },
+    "cloud.cloudflare_visitor_address": {
+      "label": "The visitor's address is believed only from Cloudflare",
+      "about": "The API's rate limits, Rooms' guest and join limits and kiosks key on the visitor's address, which Cloudflare sends in the header SELECTA_CLIENT_IP_HEADER names (cf-connecting-ip in the Blueprint). On: that header is believed only when the request reached the platform from Cloudflare, that is when the nearest public address on its path (the socket peer, else the rightmost public X-Forwarded-For entry the platform's proxies added) is in Cloudflare's published ranges, kept in src/selecta/visitor_address.py with their source and date. Any other public address is the visitor itself, so a caller who reaches the bare onrender.com address cannot choose their bucket or empty someone else's. A request with no public address on its path came from inside the platform and is treated as before; each process logs the first request of each kind, without addresses. Off: the header is believed from anyone, as before (T-20261124-18b2).",
+      "modes": ["cloud"],
+      "default": true,
+      "kind": "ops",
+      "owner": "platform",
+      "cloud_surface_kind": "headless",
+      "cloud_surface_reason": "Changes which address a request is counted against; it adds no page, control or word"
+    },
     "cloud.data_saver": {
       "label": "Data saver on phone plans",
       "about": "On mobile data or a slow connection, or when the member chooses it under Settings, the songs next to a cloud library transition and the transition itself play from compressed copies, Opus at 160 kb/s in Ogg, about 1.2 MB a minute, rather than their lossless files, about 12 MB a minute (selecta.hosted_lite, web/src/cloud/dataSaver.ts). Each copy is made once by a short play.lite job on the cpu-light pool and kept like a playback file; it keeps its source's sample positions (its pre-skip and exact length are in the stream, tests/test_hosted_lite.py), and a browser that does not decode it to the right length plays lossless instead (web/src/cloud/liteProbe.ts). Exports are always made from the lossless files. Off until it has been heard on a real iPhone and Android phone (T-20261125-5dc9): every transition and song plays from its lossless file, as before.",
@@ -153,6 +174,17 @@
       "cloud_surface_kind": "headless",
       "cloud_surface_reason": "Changes how often lists are read, not what any page shows or offers"
     },
+    "storage.clear_uploads_together": {
+      "label": "Unfinished uploads cleared together",
+      "about": "Clear them on Upload music lets the unfinished uploads go fifty to a request (POST /api/uploads/clear) instead of one request each, so several hundred clear in a handful of requests. Each is let go exactly as on its own: checked against the account, its staged parts discarded and its Cloud storage given back, in its own transaction, so one that finished meanwhile, or one another account holds, leaves the rest cleared. The page counts down as each request answers, and a closed tab leaves the rest listed. A request that fails clears its uploads one at a time instead, as before. Off: one request each, four at a time, as before.",
+      "routes": ["POST /api/uploads/clear"],
+      "requires": ["cloud.upload_page"],
+      "surfaces": ["cloud.uploads"],
+      "modes": ["cloud"],
+      "default": true,
+      "kind": "release",
+      "owner": "storage"
+    },
     "storage.name_from_tags": {
       "label": "Older uploads named from their tags",
       "about": "Songs uploaded before their own tags were read, named from their file names with the artist unknown and no album or genre, are named from the tags in their stored files without the member uploading anything again (selecta.storage.name_from_tags): the maintenance leader queues one song.tags job a file, a cpu-light worker reads the file's tags in the upload sandbox without decoding it, and the gateway names the song while its artist is still unknown, so a name the member typed is never touched. The genre lands on the catalogue row the mix ideas read. Off: those songs keep the names their file names gave.",
@@ -166,16 +198,76 @@
     },
     "lucy.actions_own": {
       "label": "Lucy's actions without the account mix",
-      "about": "An account without the account mix (cloud.brain or cloud.account_mixes off, so its music plays from its devices) is offered Lucy's one-click actions that leave the mix alone: marking songs never play or favourite, opening or ending a room, taking or turning down guests' requests, and moving the music to another open device. The mix actions and rating a transition still need the account mix, and her mix changes stay proposals the person saves, as before (cloud_actions.ACCOUNT_KINDS). Her instructions name only the actions she has. Off: such an account gets no action cards at all, as before.",
+      "about": "An account without the account mix (cloud.brain or cloud.account_mixes off, so its music plays from its devices) is offered Lucy's one-click actions that leave the mix alone: marking songs never play or favourite, opening or ending a room, taking or turning down guests' requests, and moving the music to another open device. The mix actions and rating a transition still need the account mix, and her mix changes stay proposals the person saves, as before (cloud_actions.ACCOUNT_KINDS). Her instructions name only the actions she has. Off: such an account gets no action cards at all, as before. On by default since 6 Dec 2026: the same actions account-mix accounts already have, each still a card the person presses, with its own tool binding and prompt version.",
       "requires": ["lucy.actions"],
       "surfaces": ["lucy"],
       "modes": ["cloud"],
       "scope": "workspace",
-      "default": false,
+      "default": true,
       "kind": "release",
       "owner": "lucy",
       "cloud_surface_kind": "headless",
       "cloud_surface_reason": "The same action cards inside Lucy's existing chat, drawer and booth; no page of its own"
+    },
+    "cloud.status_banner": {
+      "label": "Staff status banner in the Cloud shell",
+      "about": "The banner staff publish from the console's Communications page (maintenance, a service problem, news) shows above every Cloud page for signed-in members, read from GET /api/status-banner when the shell opens and every five minutes after. A service problem is an alert and is shown first; a banner staff marked dismissable can be put away until the shell is opened again. Nothing is drawn when no banner is live. Off: the banner is published but members do not see it, as before.",
+      "requires": ["admin.console"],
+      "surfaces": ["cloud.home", "cloud.listen", "cloud.library", "cloud.settings"],
+      "modes": ["cloud"],
+      "default": true,
+      "kind": "release",
+      "owner": "platform"
+    },
+    "cloud.library_downloads": {
+      "label": "Take your files with you from the Library",
+      "about": "In the Library, a song in the cloud library has Download original in its menu (a short-lived signed link to the uploaded file, GET /api/assets/{id}/playback-url?download=true), and the mix files the cloud studio finished for the account are listed under the songs with a download link each until their plan's retention ends them (GET /api/stored/exports). Both belong to stored media, so they stay when the account's cloud studio grant is switched off (T-20261125-d37b). Off: neither is shown, and finished exports are reached only from the mixer while the grant lasts, as before.",
+      "requires": ["library.places", "cloud.stored_media"],
+      "surfaces": ["cloud.library"],
+      "modes": ["cloud"],
+      "default": true,
+      "kind": "release",
+      "owner": "library"
+    },
+    "cloud.connect_covers": {
+      "label": "Covers arrive while your music is checked",
+      "about": "While onboarding checks a connected folder, the covers inside the songs' own files appear beside the count as they are read: one picture at a time, at most one every 1.2 seconds and only while the step is on screen, so the import is never slowed (the rest of the covers still wait until the import goes quiet). Real covers only (ADR-0478): a file without a picture adds nothing and nothing is drawn in its place, and the pictures stay on this device. Off: the step shows its count and bar as before.",
+      "requires": ["library.art_embedded"],
+      "surfaces": ["cloud.home"],
+      "modes": ["cloud"],
+      "default": true,
+      "kind": "release",
+      "owner": "library"
+    },
+    "cloud.shared_stems": {
+      "label": "Stems shared between accounts on one browser",
+      "about": "Stems the player splits ahead of a transition are kept under the song's content hash, so another account on this browser playing the same file reuses them instead of splitting it again (ADR-0469). Only within this browser's own storage, and nothing leaves the device. An account reads them only for a file it has proven it holds by hashing it here, and stems split from a hosted copy this device has not hashed stay that account's own. Off: every account's stems are its own, as before.",
+      "requires": ["cloud.content_cache", "cloud.browser_stems"],
+      "surfaces": ["cloud.listen"],
+      "modes": ["cloud"],
+      "default": true,
+      "kind": "release",
+      "owner": "playback"
+    },
+    "cloud.harmonic_elsewhere": {
+      "label": "Harmonic matches with a song on another device",
+      "about": "Harmonic matches lists the account's chord matches whose song is held only on another of the member's devices, naming that device (ADR-0475 holdings), so the match can still be answered. Hear stays off for it here, and the card says where to open SelectaDJ to hear it. Off: such a match is left out until both songs play from this browser, as before.",
+      "requires": ["cloud.harmonic_matches"],
+      "surfaces": ["discover.harmonic"],
+      "modes": ["cloud"],
+      "default": true,
+      "kind": "release",
+      "owner": "library"
+    },
+    "cloud.harmonic_both_keys": {
+      "label": "Both at once for chord matches in two keys",
+      "about": "Hearing one of the account's chord matches in the browser offers its fourth stage, both songs at once, for a match in two keys too: the second song is fitted to the first's length and moved to the first one's key by the browser's own pitch shifter (the render's key move, every beat kept where it was), as SelectaDJ on a computer does. All of it happens on this device. Where the shifter can't load, the stage is left out. Off: both at once only when the two keys already match, as before.",
+      "requires": ["cloud.harmonic_matches"],
+      "surfaces": ["discover.harmonic"],
+      "modes": ["cloud"],
+      "default": true,
+      "kind": "release",
+      "owner": "library"
     }
   }
 }
