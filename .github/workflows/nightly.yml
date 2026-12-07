@@ -7,7 +7,9 @@ name: nightly
 # nightly would use most of a private repository's monthly Actions minutes. Also on Sunday, in
 # Edge on Windows, the browser suites the test workflow leaves out: the MP-0272 measured
 # baseline (`pnpm e2e:mp`), the Selecta 4.0 server drills (playwright.drills.config.ts) and the
-# PF-21 first-Play check in Edge, Firefox and WebKit (playwright.pf21.config.ts). A manual run
+# PF-21 first-Play check in Edge, Firefox and WebKit (playwright.pf21.config.ts); on Linux, the
+# Cloud browser suites no push runs (business, content, kiosk, labs and reconcile configs); and
+# the pytest tests marked slow, which load models or regenerate fixtures. A manual run
 # does everything. A failed scheduled run opens (or comments on) one "Nightly CI failed" issue,
 # and every run writes a summary. See docs/engineering/testing.md.
 
@@ -236,10 +238,118 @@ jobs:
           SELECTA_TEST_ENGINE_STORE: "1"
         run: uv run pytest -q
 
+  cloud-browser-extras:
+    # The Cloud browser configs no push runs, each against its own tests/e2e_cloud_server.py,
+    # set up as test.yml's cloud-browser job is. Each step runs even if an earlier one failed, so
+    # one run reports all five; the job fails if any did.
+    name: Browser / business, content, kiosk, labs, reconcile
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.schedule == '43 4 * * 0' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: selecta
+          POSTGRES_PASSWORD: selecta
+          POSTGRES_DB: selecta_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U selecta -d selecta_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      CI: "true"
+      SELECTA_TEST_POSTGRES_URL: postgresql+psycopg://selecta:selecta@localhost:5432/selecta_test
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          python-version: "3.12"
+          version: "0.12.15" # matches infra/docker/service.Dockerfile
+          enable-cache: true
+      - run: uv sync --locked
+        working-directory: .
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 10
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - name: Install Chromium for Playwright
+        # Downloads and apt mirrors fail now and then, so the install is retried; tests are not.
+        run: |
+          for attempt in 1 2 3; do
+            if pnpm exec playwright install --with-deps chromium; then exit 0; fi
+            echo "::warning::Playwright browser install failed (attempt $attempt of 3)"
+            sleep 20
+          done
+          exit 1
+      - name: Business console
+        id: business
+        run: pnpm exec playwright test -c playwright.business.config.ts
+      - name: Business content
+        id: content
+        if: ${{ !cancelled() }}
+        run: pnpm exec playwright test -c playwright.content.config.ts
+      - name: Kiosk
+        id: kiosk
+        if: ${{ !cancelled() }}
+        run: pnpm exec playwright test -c playwright.kiosk.config.ts
+      - name: Labs
+        id: labs
+        if: ${{ !cancelled() }}
+        run: pnpm exec playwright test -c playwright.labs.config.ts
+      - name: Reconcile
+        id: reconcile
+        if: ${{ !cancelled() }}
+        run: pnpm exec playwright test -c playwright.reconcile.config.ts
+      - name: Keep the results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nightly-cloud-browser-extras
+          path: web/test-results
+          if-no-files-found: ignore
+          retention-days: 14
+
+  python-slow:
+    # The pytest tests marked slow (tests/conftest.py skips them unless --slow is given): the real
+    # analysis models on a synthetic track, the device-render fixtures regenerated and compared,
+    # and the long transition-craft renders.
+    name: Python / slow tests
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.schedule == '43 4 * * 0' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          python-version: "3.12"
+          version: "0.12.15" # matches infra/docker/service.Dockerfile
+          enable-cache: true
+      - name: Install FFmpeg
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+      - run: uv sync --locked
+      - name: Only the tests marked slow
+        run: uv run pytest --slow -m slow -q -p no:cacheprovider
+
   report:
     # A scheduled failure would otherwise only reach whoever watches the Actions page.
     name: Report
-    needs: [python-dependencies, web-dependencies, cloud-properties, browser-extras, python-store-on]
+    needs: [python-dependencies, web-dependencies, cloud-properties, browser-extras, python-store-on, cloud-browser-extras, python-slow]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -257,7 +367,9 @@ jobs:
             web audit=${{ needs.web-dependencies.result }},
             cloud properties=${{ needs.cloud-properties.result }},
             browser extras=${{ needs.browser-extras.result }},
-            engine store on=${{ needs.python-store-on.result }}
+            engine store on=${{ needs.python-store-on.result }},
+            cloud browser extras=${{ needs.cloud-browser-extras.result }},
+            slow tests=${{ needs.python-slow.result }}
         run: |
           echo "### Nightly: $RESULTS" >> "$GITHUB_STEP_SUMMARY"
           case "$RESULTS" in
