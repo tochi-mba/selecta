@@ -1,4 +1,5 @@
 import { BrowserContext, expect, Page, test } from '@playwright/test';
+import { mainNav } from './cloud';
 
 // SC-0400-05: sign-up, sign-in, Google sign-in, forgot password and email verification all run on
 // AuthKit's hosted pages on our auth domain. This runs the real @workos-inc/authkit-react (the
@@ -79,7 +80,7 @@ async function signUpVerified(context: BrowserContext, address: string) {
   await signInWithPassword(page, address);
   await page.getByLabel(/at least 13 years old/).check();
   await page.getByRole('button', { name: 'Create workspace' }).click();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your music workspace');
+  await expect(mainNav(page)).toBeVisible();
   await page.close();
 }
 
@@ -116,8 +117,7 @@ test('Sign in goes to the hosted page, and the callback returns the person signe
   expect(JSON.parse(query.state)).toEqual({ returnTo: '/library' });
 
   await expect(page).toHaveURL(`${site}/library`);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your library');
-  await expect(page.getByRole('navigation', { name: 'Cloud workspace' })).toBeVisible();
+  await expect(mainNav(page).getByRole('link', { name: 'Library', exact: true })).toHaveAttribute('aria-current', 'page');
 });
 
 test('Google sign-in goes through AuthKit with the Google provider and reaches the account with the same verified email', async ({ context, browser }) => {
@@ -138,7 +138,7 @@ test('Google sign-in goes through AuthKit with the Google provider and reaches t
   await page.getByRole('button', { name: 'Continue' }).click();
 
   // The existing, already set-up account: no onboarding, straight to the workspace.
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your music workspace');
+  await expect(mainNav(page)).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Set up your SelectaDJ workspace' })).toHaveCount(0);
   await fresh.close();
 });
@@ -155,7 +155,7 @@ test('a Google identity whose email is not verified is not linked and gets the v
   await page.getByRole('button', { name: 'Continue' }).click();
 
   await expect(page.getByRole('heading', { name: 'Verify your email' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Your music workspace' })).toHaveCount(0);
+  await expect(mainNav(page)).toHaveCount(0);
 });
 
 test('Forgot password leads to the hosted reset page, which says the same for any email', async ({ context }) => {
@@ -210,7 +210,7 @@ test('a reset link sets a new password once, and only the new password signs in'
   await page.getByLabel('Email').fill(address);
   await page.getByLabel('Password').fill('a brand new passphrase');
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your music workspace');
+  await expect(mainNav(page)).toBeVisible();
 });
 
 test('cancelling on the hosted page comes back to the welcome screen with a plain reason', async ({ context }) => {

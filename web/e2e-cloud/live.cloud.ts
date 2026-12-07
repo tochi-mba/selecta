@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { accessible, listener, signedIn } from './cloud';
+import { accessible, goTo, listener, signedIn } from './cloud';
 
 // SC-0407-03 (polling fallback when the event stream is blocked), SC-0391-04 (the cloud site's
 // origin allowlist; web/e2e/pages.e2e.ts keeps the local "only talks to this computer") and
@@ -10,7 +10,7 @@ const overQuota = (page: import('@playwright/test').Page) => page.getByRole('sta
 test('with the event stream live, a server change reaches the page at once', async ({ page, request }) => {
   const user = listener('live');
   await signedIn(page, request, user, { songs: 1, seconds: 1 });
-  await expect(page.locator('.cloud-shell')).toHaveAttribute('data-stream', 'live');
+  await expect(page.getByText(/Live updates are paused/)).toHaveCount(0);
   await request.post('/test/quota', { data: { user, limit_bytes: 1_000 } });
   await expect(overQuota(page)).toBeVisible({ timeout: 8_000 });
 });
@@ -19,7 +19,6 @@ test('with the event stream blocked, the page falls back to polling and stays co
   const user = listener('blocked');
   await page.route('**/api/events**', (route) => route.abort('blockedbyclient'));
   await signedIn(page, request, user, { songs: 1, seconds: 1 });
-  await expect(page.locator('.cloud-shell')).toHaveAttribute('data-stream', 'polling');
   await expect(page.getByText(/Live updates are paused on this network/)).toBeVisible();
   // Changes no event announces: only polling can find them.
   await request.post('/test/quota-silent', { data: { user, limit_bytes: 1_000 } });
@@ -28,8 +27,8 @@ test('with the event stream blocked, the page falls back to polling and stays co
   await expect(overQuota(page)).toHaveCount(0, { timeout: 25_000 });
 
   await page.unroute('**/api/events**');
-  await expect(page.locator('.cloud-shell')).toHaveAttribute('data-stream', 'live', { timeout: 45_000 });
-  await expect(page.getByText(/Live updates are paused/)).toHaveCount(0);
+  // the stream is back once the notice goes
+  await expect(page.getByText(/Live updates are paused/)).toHaveCount(0, { timeout: 45_000 });
 });
 
 test('the cloud site only talks to its allowlisted origins', async ({ page, request, baseURL }) => {
@@ -42,12 +41,11 @@ test('the cloud site only talks to its allowlisted origins', async ({ page, requ
     if (!['data:', 'blob:'].includes(url.protocol) && !allowed.has(url.origin)) elsewhere.push(sent.url());
   });
   await signedIn(page, request, listener('origins'), { songs: 2, seconds: 10 });
-  const nav = page.getByRole('navigation', { name: 'Cloud workspace' });
-  for (const target of ['Library', 'Add music', 'Plan & billing', 'Settings', 'Overview']) {
-    await nav.getByRole('button', { name: target }).click();
+  for (const target of ['Library', 'Upload music', 'Plan & billing', 'Account', 'My Mixes']) {
+    await goTo(page, target);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   }
-  await nav.getByRole('button', { name: 'Library' }).click();
+  await goTo(page, 'Library');
   await page.getByRole('button', { name: 'Listen to Song 2.wav' }).click();
   await expect(page.getByTestId('up-next')).toContainText('loaded', { timeout: 40_000 });
   expect(elsewhere).toEqual([]);

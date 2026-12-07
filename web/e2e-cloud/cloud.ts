@@ -22,6 +22,35 @@ export async function signedIn(
   return (await seeded.json()) as { workspace_id: string; assets: string[] };
 }
 
+/** The Main navigation of the one Cloud shell. The older Cloud rail ("Cloud workspace") was
+ * retired with its pages; Account, Plan & billing and Upload music are in the account menu. */
+export const mainNav = (page: Page) => page.getByRole('navigation', { name: 'Main' });
+
+const accountButton = (page: Page) => page.getByRole('button', { name: /^Account: / });
+
+/** Open a page of the Cloud site by its name: a link in the Main navigation, or else an entry in
+ * the account menu. */
+export async function goTo(page: Page, name: string) {
+  const link = mainNav(page).getByRole('link', { name, exact: true });
+  if (await link.count()) {
+    await link.first().click();
+    return;
+  }
+  await accountButton(page).click();
+  await page.getByRole('menu', { name: 'Account' }).getByRole('menuitem', { name, exact: true }).click();
+}
+
+/** The names in the account menu, read by opening it and closing it again. */
+export async function accountEntries(page: Page): Promise<string[]> {
+  await accountButton(page).click();
+  const menu = page.getByRole('menu', { name: 'Account' });
+  await expect(menu).toBeVisible();
+  const names = (await menu.getByRole('menuitem').allInnerTexts()).map((name) => name.trim());
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+  return names;
+}
+
 /** A new test person given a staff role, signed in on `page`. */
 export async function asStaff(page: Page, request: APIRequestContext, role = 'owner') {
   const name = listener(role);

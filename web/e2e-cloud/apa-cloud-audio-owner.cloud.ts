@@ -1,19 +1,19 @@
 import { expect, Page, test } from '@playwright/test';
-import { listener, signedIn } from './cloud';
+import { goTo, listener, signedIn } from './cloud';
 
 // ADR-0419 (one Cloud player, flag `cloud.single_audio_owner`), against the real Cloud site and
 // API (playwright.cloud.config.ts). The library lists newest first, so seeded songs appear as
 // Song N, ..., Song 1; Listen's session positions count oldest first.
 
 const playing = (page: Page) => page.evaluate(() => [...document.querySelectorAll('audio')].filter((element) => !element.paused).length);
-const nav = (page: Page, name: string) => page.getByRole('navigation', { name: 'Cloud workspace' }).getByRole('button', { name }).click();
+const nav = (page: Page, name: string) => goTo(page, name);
 
 test('AV-0419-02: Library audio keeps playing while the person moves between pages', async ({ page, request }) => {
   await signedIn(page, request, listener('persist'), { songs: 2, seconds: 30, path: '/library' });
   await page.getByRole('button', { name: 'Listen to Song 2.wav' }).click();
   const audio = page.getByTestId('library-audio');
   await expect.poll(() => audio.evaluate((element: HTMLAudioElement) => element.currentTime)).toBeGreaterThan(1);
-  await nav(page, 'Overview');
+  await nav(page, 'My Mixes');
   await nav(page, 'Plan & billing');
   const later = await audio.evaluate((element: HTMLAudioElement) => element.currentTime);
   expect(later).toBeGreaterThan(1);
@@ -35,7 +35,7 @@ test('AV-0419-03: the speaker and the Library never play at once, and explicit P
 
   // Explicit Pause: nothing brings it back, not a page change, not the speaker going quiet.
   await page.getByTestId('library-audio').evaluate((element: HTMLAudioElement) => element.pause());
-  await nav(page, 'Overview');
+  await nav(page, 'My Mixes');
   await page.waitForTimeout(3_000);
   expect(await playing(page)).toBe(0);
 });
