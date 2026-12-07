@@ -1,7 +1,7 @@
+import { countOf } from '../ui/format';
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { finishOnPage, heldFor, LOST_WORDS, needsPage, release, sendAccept, sendDecline, sendUndo, type Sent } from '../lucy/actions';
 import type { ActionKind, ActionOption, ActionOptionId, ActionPreview, ActionSong, ActionStatus, ChatAction } from '../lucy/types';
-import { plural } from '../lucy/words';
 import type { PlayerLike } from '../playerContract';
 import { Action, Status, type StatusKind } from '../ui/controls';
 import '../styles/lucy-actions.css';
@@ -89,7 +89,7 @@ export function previewWords(preview: ActionPreview | null | undefined): string 
   if (!preview) return '';
   const parts: string[] = [];
   if (isCount(preview.before) && isCount(preview.after)) parts.push(`${preview.before} to ${preview.after} songs`);
-  else if (isCount(preview.after)) parts.push(plural(preview.after, 'song'));
+  else if (isCount(preview.after)) parts.push(countOf(preview.after, 'song'));
   if (isCount(preview.removed) && preview.removed > 0) parts.push(`${preview.removed} removed`);
   if (isCount(preview.added) && preview.added > 0) parts.push(`${preview.added} added`);
   if (isCount(preview.minutes) && preview.minutes > 0) parts.push(`${Math.round(preview.minutes)} min`);

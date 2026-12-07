@@ -1,7 +1,8 @@
+import { sizeWords } from '../../ui/amounts';
 import { describe, expect, it } from 'vitest';
 import { BANNED_CLAIMS } from '../../copy';
 import { BANNED_CLAIMS as DSP_CLAIMS } from '../../dsp/honesty';
-import { allStemsCopy, DOWNLOAD_FAILED, percentWords, READINESS, sizeWords, STEM_DEGRADED, stemDegradedReason, stemRefusal, steppedProgress } from './stemsCopy';
+import { allStemsCopy, DOWNLOAD_FAILED, percentWords, READINESS, STEM_DEGRADED, stemDegradedReason, stemRefusal, steppedProgress } from './stemsCopy';
 
 type Fs = { readFileSync(path: string, encoding: 'utf8'): string; readdirSync(path: string): string[] };
 const node = (globalThis as unknown as { process: { cwd(): string; getBuiltinModule(id: string): unknown } }).process;

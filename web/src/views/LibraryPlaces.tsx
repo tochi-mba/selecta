@@ -1,3 +1,4 @@
+import { sizeWords } from '../ui/amounts';
 import { errorText } from '../errors';
 import { createContext, useState, type ReactNode } from 'react';
 import type { LibrarySong } from '../api';
@@ -108,13 +109,6 @@ export function placeSort(sort: string, now: PlaceFilter): string {
 
 export function placeSorts<T extends { name: string; label: string }>(sorts: readonly T[], now: PlaceFilter): { name: string; label: string }[] {
   return now.place === 'cloud' ? [...sorts, { name: 'largest', label: 'Largest' }] : [...sorts];
-}
-
-/** A size the way the member reads it. */
-export function sizeWords(bytes: number): string {
-  if (bytes >= 1_000_000_000) return `${(bytes / 1_000_000_000).toFixed(1)} GB`;
-  if (bytes >= 1_000_000) return `${(bytes / 1_000_000).toFixed(1)} MB`;
-  return `${Math.max(1, Math.round(bytes / 1000))} KB`;
 }
 
 /** Whether removing its cloud copy leaves the song with no copy anywhere. */

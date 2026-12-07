@@ -1,3 +1,4 @@
+import { countOf } from '../ui/format';
 // Times in the venue's own time zone (ADR-0453 D7, D15): every time a manager reads is venue
 // time, with the zone abbreviation added when it differs from the reader's.
 
@@ -45,13 +46,9 @@ export function clock(minutes: number, nextDayWords = true): string {
 /** "2 minutes", "1 hour 5 minutes". */
 export function duration(seconds: number): string {
   const minutes = Math.max(0, Math.round(seconds / 60));
-  if (minutes < 60) return `${minutes} minute${minutes === 1 ? '' : 's'}`;
+  if (minutes < 60) return `${countOf(minutes, 'minute')}`;
   const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;
-  return `${hours} hour${hours === 1 ? '' : 's'}${rest ? ` ${rest} minute${rest === 1 ? '' : 's'}` : ''}`;
+  return `${countOf(hours, 'hour')}${rest ? ` ${countOf(rest, 'minute')}` : ''}`;
 }
 
-/** Money in the organisation's currency, from minor units. */
-export function money(minor: number, currency: string): string {
-  return new Intl.NumberFormat('en-GB', { style: 'currency', currency, minimumFractionDigits: minor % 100 ? 2 : 0 }).format(minor / 100);
-}

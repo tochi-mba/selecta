@@ -1,3 +1,4 @@
+import { countOf } from '../ui/format';
 import { CSSProperties, ReactNode, useEffect, useId, useState } from 'react';
 import { ApiError } from '../api';
 import { length } from '../lib';
@@ -5,7 +6,7 @@ import { lucy, lucyTransport } from '../lucy/client';
 import { flyInto } from '../lucy/flight';
 import type { ProposalState } from '../lucy/reducer';
 import type { Diff, EditOp, Phases, ProposalSnapshot, Revision, Rule, Selection } from '../lucy/types';
-import { countsWords, EXAMPLE_PROMPTS, isReadyStatus, plural, whenWords } from '../lucy/words';
+import { countsWords, EXAMPLE_PROMPTS, isReadyStatus, whenWords } from '../lucy/words';
 import { Action, Menu, Skeleton } from '../ui/controls';
 import { Icon } from '../ui/Icon';
 import { InfoTip } from '../ui/Glossary';
@@ -72,7 +73,7 @@ export function DiffSummary({ diff, label }: { diff: Diff; label: string }) {
     <div className="lucy-diff">
       <p><b>{label}</b> {countsWords(diff.counts)}.</p>
       {removed.length > 0 && <p className="hint">Taken out: {removed.map((song) => song.title).join(', ')}.</p>}
-      {!!diff.rules_changed?.length && <p className="hint">{plural(diff.rules_changed.length, 'rule')} changed.</p>}
+      {!!diff.rules_changed?.length && <p className="hint">{countOf(diff.rules_changed.length, 'rule')} changed.</p>}
       {diff.readiness && <p className="hint">{readinessChange(diff.readiness)}</p>}
     </div>
   );
@@ -235,7 +236,7 @@ export function ProposalPane({ proposal, revision, phases, selection, onAsk, ado
       <Rules rules={snap.constraints ?? []} readyOnly={snap.ready_only} editable={isCurrent} onRemove={async (rule) => { await change(() => lucy.removeRule(shown.id, rule.id, shown.id)); }} />
 
       <p className="lucy-summary">
-        <b>{plural(songs.length, 'song')}</b> · {live ? 'transitions worked out as it plays' : `${ready} of ${plural(needed, 'transition')} ready`} · {durationText(snap)}
+        <b>{countOf(songs.length, 'song')}</b> · {live ? 'transitions worked out as it plays' : `${ready} of ${countOf(needed, 'transition')} ready`} · {durationText(snap)}
       </p>
       {ledger && !live && (
         <p className="hint">

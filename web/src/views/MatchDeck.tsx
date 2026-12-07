@@ -1,3 +1,4 @@
+import { countOf } from '../ui/format';
 import '../styles/match-deck.css';
 import { Action } from '../ui/controls';
 import { CoverArt } from './CoverArt';
@@ -21,7 +22,7 @@ export function signedShift(transpose: number): number {
 export function shiftBadge(transpose: number, bars: number): { tier: 'natural' | 'subtle' | 'extended'; words: string } {
   const size = Math.abs(signedShift(transpose));
   if (size === 0) return { tier: 'natural', words: `Same key · ${bars} bars` };
-  const semitones = `${size} semitone${size === 1 ? '' : 's'}`;
+  const semitones = `${countOf(size, 'semitone')}`;
   if (size <= 2) return { tier: 'subtle', words: `Move ${semitones} · ${bars} bars` };
   return { tier: 'extended', words: size === 3 ? `Move ${semitones} · no singing there` : `Move ${semitones}` };
 }

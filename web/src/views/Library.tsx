@@ -1,3 +1,4 @@
+import { countOf } from '../ui/format';
 import { errorText } from '../errors';
 import { words } from '../copy';
 import { ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
@@ -734,7 +735,7 @@ export function Library({ mix, now, player, setMixData, setView, notify, status,
       {filter === 'not_yet' && left > 0 && (
         <div className="row wrap analyse-all">
           <span className="hint">
-            {left} song{left === 1 ? '' : 's'} left. {analysisWords(status.eta?.analysis)}
+            {countOf(left, 'song')} left. {analysisWords(status.eta?.analysis)}
           </span>
           {status.analysis_running ? (
             <button onClick={() => setView('Workshop')}>Analysing now, see progress</button>

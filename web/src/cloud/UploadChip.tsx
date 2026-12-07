@@ -1,8 +1,8 @@
+import { sizeWords } from '../ui/amounts';
 import { useId, useRef, useState, useSyncExternalStore } from 'react';
 import { Icon } from '../ui/Icon';
 import { Truncate } from '../ui/format';
 import { navigate } from '../router';
-import { sizeWords } from './cloudUploadPacing';
 import {
   answerMobileData, cancelUploads, chooseFilesAgain, clearFinishedUploads, IDLE_UPLOADS, pauseUploads, resumeUploads, subscribeUploads,
   uploadRows, uploadSnapshot, type UploadSnapshot,

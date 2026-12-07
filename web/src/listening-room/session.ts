@@ -11,6 +11,7 @@
  * browser engine plays the transition on this device with the options the variant names.
  */
 
+import { countOf } from '../ui/format';
 import { seededRandom } from '../random';
 
 const SESSION_SCHEMA = 1;
@@ -411,7 +412,7 @@ export function leaveSession(storage: StorageLike | null, workspaceId: string): 
 
 // ---- the reveal and the export ----------------------------------------------------------------
 
-const seconds = (value: number) => `${Math.round(value)} second${Math.round(value) === 1 ? '' : 's'}`;
+const seconds = (value: number) => `${countOf(Math.round(value), 'second')}`;
 const styleWords = (style?: string) => {
   if (!style || style === 'blend' || style === 'beatmatch') return 'Blend';
   const plain = style.replace(/_/g, ' ');
@@ -429,7 +430,7 @@ export function playedWords(played: Played | undefined): string {
   switch (played.kind) {
     case 'seam_schedule':
       if (played.seamKind === 'beatmatch') {
-        const span = played.bars ? `over ${played.bars} bar${played.bars === 1 ? '' : 's'}` : played.windowSeconds ? `over ${seconds(played.windowSeconds)}` : '';
+        const span = played.bars ? `over ${countOf(played.bars, 'bar')}` : played.windowSeconds ? `over ${seconds(played.windowSeconds)}` : '';
         return `${styleWords(played.style)} ${span}, both in time${played.stretched ? ', the next song eased to the same tempo' : ''}`.replace(/ +,/g, ',');
       }
       return `A ${seconds(played.windowSeconds ?? 3)} fade: the beats could not be matched with confidence`;
@@ -526,7 +527,7 @@ export function resultsText(session: Session, meta: ResultsMeta): string {
     if (answer.note.trim()) lines.push(`   Note: ${answer.note.trim()}`);
     for (const label of LABELS) {
       const played = answer.played[label];
-      lines.push(`   ${label} (${nameOf(trial, trial.labels[label])}), heard ${answer.replays[label]} time${answer.replays[label] === 1 ? '' : 's'}: ${playedWords(played)}${levelWords(played) ? `. ${levelWords(played)}` : ''}`);
+      lines.push(`   ${label} (${nameOf(trial, trial.labels[label])}), heard ${countOf(answer.replays[label], 'time')}: ${playedWords(played)}${levelWords(played) ? `. ${levelWords(played)}` : ''}`);
     }
   });
   return lines.join('\n');

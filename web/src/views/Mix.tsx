@@ -1,3 +1,4 @@
+import { countOf } from '../ui/format';
 import { errorText } from '../errors';
 import { flagOn } from '../flags';
 import { DragEvent, FormEvent, KeyboardEvent, memo, PointerEvent, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -528,7 +529,7 @@ function MixView(props: ViewProps) {
 
   const renderAll = async () => {
     setMixData(await post<MixData>(at('/mix/render'), undefined, guard));
-    notify(`Rendering ${waiting} seam${waiting === 1 ? '' : 's'}, in order, ahead of everything else.`);
+    notify(`Rendering ${countOf(waiting, 'seam')}, in order, ahead of everything else.`);
   };
 
   // MI-0138-08: Save copy says Saving at once, and the form only closes once the draft exists

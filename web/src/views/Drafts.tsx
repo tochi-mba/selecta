@@ -1,3 +1,4 @@
+import { countOf } from '../ui/format';
 import { errorText } from '../errors';
 import { Icon } from '../ui/Icon';
 import { FormEvent, memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -69,7 +70,7 @@ function RenderLine({ inLine, current, onMove, onLeave }: {
       </p>
       <p className="hint" role="status">
         {current.left > 0
-          ? `Your current mix goes first, with ${current.left} seam${current.left === 1 ? '' : 's'} left (${etaRangeWords(current.eta)}).`
+          ? `Your current mix goes first, with ${countOf(current.left, 'seam')} left (${etaRangeWords(current.eta)}).`
           : 'Your current mix is done, so these are rendering in order, ahead of everything else.'}
       </p>
       <ol className="line-list">

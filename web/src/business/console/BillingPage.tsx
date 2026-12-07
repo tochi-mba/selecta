@@ -3,13 +3,14 @@
 // how you pay, the cost breakdown CSV and any planned dunning stop) come from the business
 // billing routes, which only owners and admins may read. The page sits behind `business.billing`.
 
+import { money } from '../../ui/amounts';
 import { errorText } from '../../errors';
 import { FormEvent, useState } from 'react';
 import { DrawnTick, useMotionOn } from '../../views/feelPieces';
 import { BILLING_COPY as COPY } from '../copy/console';
 import { PATHS, useBusiness } from '../context';
 import { canManageBilling } from '../state';
-import { dayWords, money, venueTime } from '../time';
+import { dayWords, venueTime } from '../time';
 import type { BillingSummary, CostPreview, Org } from '../types';
 import { useLoad } from '../venue/useVenue';
 import { CheckoutCard, useCheckoutReturn } from './CheckoutCard';

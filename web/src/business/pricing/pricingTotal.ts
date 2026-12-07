@@ -53,15 +53,6 @@ export function quote(p: Pricing, venues: number, zones: number, seats: number, 
   return { enterprise, extraZones, extraSeats, lines, subtotal, percentOff, discount, total: subtotal - discount };
 }
 
-const SYMBOL: Record<Currency, string> = { GBP: '£', USD: '$', EUR: '€' };
-
-/** 7900 GBP -> "£79", 7950 -> "£79.50". */
-export function money(minor: number, currency: Currency): string {
-  const units = minor / 100;
-  const text = Number.isInteger(units) ? units.toLocaleString('en-GB') : units.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  return `${SYMBOL[currency]}${text}`;
-}
-
 const BUSINESS_PRICING_PATH = '/business/pricing';
 
 export function isBusinessPricingPath(pathname: string): boolean {

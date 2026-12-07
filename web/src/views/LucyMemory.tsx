@@ -1,10 +1,11 @@
+import { countOf } from '../ui/format';
 import { errorText } from '../errors';
 import { flagOn } from '../flags';
 import { FormEvent, useCallback, useEffect, useId, useState } from 'react';
 import { problemKind } from '../api';
 import { lucy } from '../lucy/client';
 import type { LucyStatus, Memory, MemoryFact, MemoryKind } from '../lucy/types';
-import { humanize, plural, valueWords, whenWords } from '../lucy/words';
+import { humanize, valueWords, whenWords } from '../lucy/words';
 import { Action, Problem, Skeleton } from '../ui/controls';
 import { words } from '../copy';
 
@@ -95,7 +96,7 @@ export function LucyMemory({ onStatus }: { onStatus: (status: LucyStatus) => voi
   const clear = async (kind: 'inferred' | 'history') => {
     const answer = await lucy.clearMemory(kind);
     setClearing(null);
-    setDone(kind === 'history' ? `Cleared ${plural(answer.cleared, 'listening record')}.` : `Forgot ${plural(answer.cleared, 'learned fact')}.`);
+    setDone(kind === 'history' ? `Cleared ${countOf(answer.cleared, 'listening record')}.` : `Forgot ${countOf(answer.cleared, 'learned fact')}.`);
     await load();
   };
 
@@ -139,7 +140,7 @@ export function LucyMemory({ onStatus }: { onStatus: (status: LucyStatus) => voi
             </label>
             <p className="hint">This is the same switch as Memory and history above.</p>
             <p className="hint">
-              {plural(memory.history.events, 'listening record')}{memory.history.period ? ` over ${memory.history.period}` : ''}. Only the main player is recorded, never previews.
+              {countOf(memory.history.events, 'listening record')}{memory.history.period ? ` over ${memory.history.period}` : ''}. Only the main player is recorded, never previews.
             </p>
             {memory.history.top.length > 0 && (
               <ol className="lucy-mini-list">

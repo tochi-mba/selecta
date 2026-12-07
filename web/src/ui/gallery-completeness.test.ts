@@ -23,6 +23,8 @@ const MODULES = SOURCE_FILES.filter((file) => /^ui\/[^/]+\.tsx?$/.test(file) && 
 /** Exports that are not specimens, and why. Hooks, data helpers and app-level switches are used by
  * the components shown; they have no look of their own. */
 const NOT_SHOWN: Record<string, string> = {
+  // ui/amounts.ts: words, no look of their own
+  sizeWords: 'the size words upload, stems and library rows show', money: 'the price words billing and the consoles show',
   // ui/AudioPreview.tsx
   AudioPreview: 'plays a real song preview; the gallery holds no audio, so it is inspected on Links and Requests',
   // ui/ConfirmDialog.tsx

@@ -1,6 +1,7 @@
 // S3 venue manager copy (ADR-0453 D8, ADR-0449 to ADR-0452). Manager copy only: never imported
 // by the kiosk, guest or display bundles. Plain words, no blame, no exclamation marks, SelectaDJ.
 
+import { countOf } from '../../ui/format';
 import { duration } from '../time';
 
 export const VENUE_TABS = {
@@ -34,7 +35,7 @@ export const VENUE_COPY = {
   flagOff: 'The venue view is not switched on for this organisation',
   lastKnown: (time: string) => `Last known state from ${time}`,
   commandsSlow: 'Changes may take longer to reach the players',
-  planPaused: (zone: string, covered: number) => `${zone} is paused because your plan covers ${covered} zone${covered === 1 ? '' : 's'}. Its music stops at closing time`,
+  planPaused: (zone: string, covered: number) => `${zone} is paused because your plan covers ${countOf(covered, 'zone')}. Its music stops at closing time`,
   pilotScoped: (venue: string) => `${venue} is part of your SelectaDJ pilot`,
 
   // Now
@@ -44,7 +45,7 @@ export const VENUE_COPY = {
   next: 'Next',
   volume: (zone: string) => `${zone} volume`,
   capNote: (cap: number) => `Staff can turn it up to ${cap}`,
-  requestsWaiting: (count: number) => count === 0 ? 'No requests waiting' : `${count} request${count === 1 ? '' : 's'} waiting`,
+  requestsWaiting: (count: number) => count === 0 ? 'No requests waiting' : `${countOf(count, 'request')} waiting`,
   stayLate: (until: string) => `Keep the music on until ${until}`,
   stayLateOn: (until: string) => `The music stays on until ${until}`,
   stayLateUsed: 'Tonight\'s extra time is already in use',
@@ -100,7 +101,7 @@ export const VENUE_COPY = {
   selectSong: (title: string) => `Select ${title}`,
   markExplicit: (count: number) => `Mark ${count} explicit`,
   markClean: (count: number) => `Mark ${count} not explicit`,
-  marked: (count: number) => `${count} song${count === 1 ? '' : 's'} updated`,
+  marked: (count: number) => `${countOf(count, 'song')} updated`,
   noSongs: 'No songs in the library yet',
 
   blocklistHeading: 'Never play',
@@ -169,7 +170,7 @@ export const VENUE_COPY = {
   invited: (email: string) => `Invite sent to ${email}. It lasts 7 days`,
   noSeatsManager: 'No free seats. Ask an owner or admin to add one',
   noSeatsOwner: 'No free seats. Inviting adds a paid seat to your next invoice',
-  seatsLeft: (count: number) => `${count} free seat${count === 1 ? '' : 's'}`,
+  seatsLeft: (count: number) => countOf(count, 'free seat'),
   allVenues: 'Every venue',
   remove: (name: string) => `Remove ${name}`,
   removeTitle: (name: string) => `Remove ${name}?`,
@@ -186,7 +187,7 @@ export const VENUE_COPY = {
   licenceKind: (kind: string) => `Licence: ${kind}`,
   licenceNumber: (number: string) => `Number: ${number}`,
   licenceExpires: (day: string) => `Ends on ${day}`,
-  licenceEndsSoon: (days: number) => `Ends in ${days} day${days === 1 ? '' : 's'}`,
+  licenceEndsSoon: (days: number) => `Ends in ${countOf(days, 'day')}`,
   licenceExpired: 'This licence date has passed',
   licenceCurrent: 'Current',
   updateLicence: 'Update licence',

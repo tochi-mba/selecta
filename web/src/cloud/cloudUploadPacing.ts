@@ -62,12 +62,6 @@ export function batteryLow(battery: BatteryLike | null): boolean {
   return battery !== null && !battery.charging && battery.level < LOW_BATTERY;
 }
 
-/** "107 MB", "1.2 GB". */
-export function sizeWords(bytes: number): string {
-  if (bytes >= 1e9) return `${(bytes / 1e9).toFixed(1)} GB`;
-  return `${Math.max(1, Math.round(bytes / 1e6))} MB`;
-}
-
 /** Call `listen` when the connection, the battery or the network changes; returns the stop. */
 export function watchDevice(pacing: Pacing, listen: () => void): () => void {
   const stops: (() => void)[] = [];

@@ -102,7 +102,6 @@ export function valueWords(value: unknown): string {
   }
 }
 
-export const plural = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
 
 /** Readable song facts, with "unknown" wherever there's no value. */
 export function bpmWords(bpm: number | null | undefined) {

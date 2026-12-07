@@ -1,3 +1,4 @@
+import { countOf } from '../ui/format';
 import { errorText } from '../errors';
 import { FormEvent, ReactNode, useState } from 'react';
 import { AdminError, Reading, when } from './adminApi';
@@ -39,7 +40,7 @@ export function waited(seconds: number | null | undefined) {
     return m ? `${h} h ${m} min` : `${h} h`;
   }
   const d = Math.round(seconds / 86_400);
-  return `${d} day${d === 1 ? '' : 's'}`;
+  return `${countOf(d, 'day')}`;
 }
 
 /** A button that is disabled for a reason the console's permission rules don't know about. */
@@ -114,7 +115,7 @@ export function RetryFailed({ onChange }: { onChange: () => void }) {
       {found && (found.count === 0
         ? <p role="status">No {type} job failed in the last 7 days. Nothing to retry.</p>
         : <div className="admin-dry-run" role="status">
-          <p>{found.count}{found.more ? '+' : ''} failed {type} jobs from {found.accounts} account{found.accounts === 1 ? '' : 's'}.{found.errors?.length ? ` Errors: ${found.errors.map(([e, n]) => `${e} (${n})`).join(', ')}.` : ''}</p>
+          <p>{found.count}{found.more ? '+' : ''} failed {type} jobs from {countOf(found.accounts, 'account')}.{found.errors?.length ? ` Errors: ${found.errors.map(([e, n]) => `${e} (${n})`).join(', ')}.` : ''}</p>
           {found.more ? <p className="admin-warning">Over 500: fix the cause, then retry from Jobs in parts.</p>
             : <ActionButton permission="jobs.retry" onPress={() => void retry(found)}>Retry {found.count} jobs</ActionButton>}
         </div>)}
@@ -138,7 +139,7 @@ export function ExpireQueued({ pools, onChange }: { pools: string[]; onChange: (
     action: 'jobs.expire_queued', title: `Cancel ${preview.count} jobs waiting over ${hours} h`,
     button: `Queue cancelling ${preview.count} jobs`,
     consequences: [
-      `${preview.count} queued jobs${pool ? ` in the ${poolName(pool)} pool` : ''} that have waited more than ${hours} hours are cancelled, from ${preview.accounts} account${preview.accounts === 1 ? '' : 's'}.`,
+      `${preview.count} queued jobs${pool ? ` in the ${poolName(pool)} pool` : ''} that have waited more than ${hours} hours are cancelled, from ${countOf(preview.accounts, 'account')}.`,
       'Those customers see the work as cancelled; they can start it again.',
       'It waits 15 minutes first, alerts every Owner, and can be cancelled from the bell until then. Jobs that start waiting after now are never included.',
     ],
@@ -165,7 +166,7 @@ export function ExpireQueued({ pools, onChange }: { pools: string[]; onChange: (
       {found && (found.count === 0
         ? <p role="status">No job has waited that long.</p>
         : <div className="admin-dry-run" role="status">
-          <p>{found.count}{found.more ? '+' : ''} jobs from {found.accounts} account{found.accounts === 1 ? '' : 's'} have waited over {hours} hours.</p>
+          <p>{found.count}{found.more ? '+' : ''} jobs from {countOf(found.accounts, 'account')} have waited over {hours} hours.</p>
           <ActionButton permission="jobs.cancel" onPress={() => ask(found)}>Cancel these jobs…</ActionButton>
         </div>)}
     </div>

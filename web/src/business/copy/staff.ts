@@ -3,6 +3,7 @@
 // MANAGER_COPY (states.ts) and only managers see it (D4). Plain words, no blame, no
 // exclamation marks, SelectaDJ.
 
+import { countOf } from '../../ui/format';
 import type { ZoneCommand } from '../client';
 
 export type SteerWord = 'bigger' | 'calmer' | 'something_else';
@@ -52,7 +53,7 @@ export const STAFF_COPY = {
   pinWrong: "That PIN didn't match. Try again",
   pinBack: 'Back one digit',
   pinGo: 'Go',
-  pinShown: (count: number) => (count ? `${count} digit${count === 1 ? '' : 's'} entered` : 'No digits entered'),
+  pinShown: (count: number) => (count ? `${countOf(count, 'digit')} entered` : 'No digits entered'),
   thisTablet: 'this tablet',
   tooLateToUndo: 'Too late to undo that',
   sentWhenBack: (count: number) => `Sent ${count} waiting ${count === 1 ? 'change' : 'changes'}`,
@@ -106,11 +107,11 @@ export function playHereQuestion(zone: string): string {
 export function waitedWords(seconds: number): string {
   const minutes = Math.floor(seconds / 60);
   if (minutes < 1) return 'Waiting under a minute';
-  return `Waiting ${minutes} minute${minutes === 1 ? '' : 's'}`;
+  return `Waiting ${countOf(minutes, 'minute')}`;
 }
 
 export function votesWords(votes: number): string {
-  return `${votes} vote${votes === 1 ? '' : 's'}`;
+  return `${countOf(votes, 'vote')}`;
 }
 
 export function requestedBy(nickname: string): string {

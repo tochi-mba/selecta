@@ -1,10 +1,11 @@
+import { countOf } from '../ui/format';
 import { useId, useState } from 'react';
 import { ApiError } from '../api';
 import { useFlags } from '../flags';
 import { lucyTransport } from '../lucy/client';
 import { editableFilters, rerunCard } from '../lucy/reruns';
 import type { Card, CardFilter } from '../lucy/types';
-import { humanize, plural } from '../lucy/words';
+import { humanize } from '../lucy/words';
 import { Action } from '../ui/controls';
 
 /** On a finished search or filter card in Cloud: change what it looked for and run it again, with
@@ -45,7 +46,7 @@ export function CardRerun({ card }: { card: Card }) {
       const answer = await rerunCard(card, next);
       const mine = answer.cards[card.step];
       const count = typeof mine?.count === 'number' ? mine.count : null;
-      setSaid(count === null ? 'Done.' : `${plural(count, 'result')} now.`);
+      setSaid(count === null ? 'Done.' : `${countOf(count, 'result')} now.`);
     } catch (error) {
       setProblem(error instanceof ApiError && error.message ? error.message : 'That didn’t run. Try again in a moment.');
     }

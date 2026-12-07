@@ -1,9 +1,10 @@
 // BZ-0441-04, -05: the business pricing page, its live total and the product boundary copy.
+import { money } from '../../ui/amounts';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { BOUNDARY_COPY, PRICING_COPY } from '../copy/pricing';
 import BusinessPricing from './BusinessPricing';
-import { isBusinessPricingPath, money, Pricing, quote } from './pricingTotal';
+import { isBusinessPricingPath, Pricing, quote } from './pricingTotal';
 
 const PRICING: Pricing = {
   plan: 'business_venue_v1', currency: 'GBP',

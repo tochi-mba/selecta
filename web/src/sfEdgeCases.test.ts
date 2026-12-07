@@ -1,8 +1,8 @@
 // SF-0245-06: tiny counts and missing values read as what they are. Long, right-to-left and zoomed
 // text is covered in the browser (finishing.e2e.ts, mp-0275-typography.e2e.ts).
+import { countOf } from './ui/format';
 import { describe, expect, it } from 'vitest';
 import { clock, gb, length, nth } from './lib';
-import { plural } from './lucy/words';
 
 describe('content edge cases', () => {
   it('a mix of a few seconds is not called 0 minutes, and an empty one is', () => {
@@ -20,9 +20,9 @@ describe('content edge cases', () => {
   });
 
   it('one is singular, and zero and many are plural', () => {
-    expect(plural(0, 'song')).toBe('0 songs');
-    expect(plural(1, 'song')).toBe('1 song');
-    expect(plural(2, 'song')).toBe('2 songs');
+    expect(countOf(0, 'song')).toBe('0 songs');
+    expect(countOf(1, 'song')).toBe('1 song');
+    expect(countOf(2, 'song')).toBe('2 songs');
   });
 
   it('small sizes and the teens read correctly', () => {

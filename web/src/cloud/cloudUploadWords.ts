@@ -1,6 +1,6 @@
+import { sizeWords } from '../ui/amounts';
 import { countOf } from '../ui/format';
 import type { UploadRow } from './cloudUploadJournal';
-import { sizeWords } from './cloudUploadPacing';
 import type { UploadSnapshot } from './cloudUploadQueue';
 
 // The upload queue in plain member words (`cloud.move_to_cloud`): "Upload to your cloud

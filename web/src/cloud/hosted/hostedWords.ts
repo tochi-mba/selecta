@@ -1,3 +1,4 @@
+import { sizeWords } from '../../ui/amounts';
 import { cleanMoveName } from '../../lib';
 
 // What the hosted card says (cloud.hosted_render): the server's song and mix answers turned into
@@ -139,12 +140,6 @@ export function exportWords(state: ExportState): { fraction: number | null; valu
     // the last unit is the upload of the finished file
     : parts.done >= parts.total - 1 ? 'Saving the file' : `Part ${parts.done + 1} of ${parts.total - 1}`;
   return { fraction, value, detail: leftWords(state.estimate_s) };
-}
-
-/** "107 MB", "1.2 GB". */
-export function sizeWords(bytes: number): string {
-  if (bytes >= 1e9) return `${(bytes / 1e9).toFixed(1)} GB`;
-  return `${Math.max(1, Math.round(bytes / 1e6))} MB`;
 }
 
 /** What the download is, and a word before a large one on a phone's data. */

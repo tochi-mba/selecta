@@ -1,3 +1,4 @@
+import { countOf } from '../ui/format';
 import { errorText } from '../errors';
 import { useEffect, useRef, useState } from 'react';
 import { answerWithin, ApiError, problemKind } from '../api';
@@ -338,7 +339,7 @@ export function Approve({ revision, isCurrent, blocked, seen, onStale, startPlay
               <div><dt>Only transitions that are already ready</dt><dd>{preflight.ready_only ? 'Yes, this rule is on' : 'No'}</dd></div>
             </dl>
           )}
-          {missingStrictEdges && <p className="warn" role="alert">This ready-only mix is missing {preflight.needed - preflight.ready} verified transition{preflight.needed - preflight.ready === 1 ? '' : 's'}. Nothing will be saved; change the plan and check again.</p>}
+          {missingStrictEdges && <p className="warn" role="alert">This ready-only mix is missing {countOf(preflight.needed - preflight.ready, 'verified transition')}. Nothing will be saved; change the plan and check again.</p>}
           {problems.length > 0 && (
             <div className="problem" role="alert">
               <p><b>This can’t be saved yet:</b></p>

@@ -1,3 +1,4 @@
+import { countOf } from '../ui/format';
 import { FormEvent, useState } from 'react';
 import { useLoad } from './parts';
 import { AdminRoute, setQuery } from './route';
@@ -46,7 +47,7 @@ export function TodoPage({ route }: { route: AdminRoute }) {
           <button type="submit">Search</button>
         </form>
       </Section>
-      <Section title={`${answer.total} item${answer.total === 1 ? '' : 's'}`} tour="todo-list">
+      <Section title={`${countOf(answer.total, 'item')}`} tour="todo-list">
         {answer.items.length === 0 ? <p className="admin-note">No item matches.</p>
           : <ul className="admin-todo">{answer.items.map((item) => (
             <li key={item.id}>

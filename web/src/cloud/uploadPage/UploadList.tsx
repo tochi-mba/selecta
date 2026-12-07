@@ -1,8 +1,9 @@
+import { sizeWords } from '../../ui/amounts';
 import { CSSProperties, memo, useEffect, useMemo, useState } from 'react';
 import { Status, type StatusKind } from '../../ui/controls';
 import { Truncate } from '../../ui/format';
 import { IconButton } from '../../ui/primitives';
-import { memberWords, percentOf, sizeWords, stateOf } from './uploadPageWords';
+import { memberWords, percentOf, stateOf } from './uploadPageWords';
 import { removeItem, retryItem, stopItem, type UploadItem } from './uploadRun';
 
 // The chosen songs, one line each: name, size and where it is (`cloud.upload_page`). A long list

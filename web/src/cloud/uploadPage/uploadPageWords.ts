@@ -1,3 +1,4 @@
+import { sizeWords } from '../../ui/amounts';
 import { countOf } from '../../ui/format';
 import type { StatusKind } from '../../ui/controls';
 import { minutes } from '../hosted/hostedWords';
@@ -6,13 +7,6 @@ import type { RunSnapshot, Tally, UploadItem } from './uploadRunState';
 // Upload music in plain words (`cloud.upload_page`). Songs are kept "in your cloud library"; the
 // space they take is "Cloud storage". The words a member never reads: part, session, object,
 // asset, hosted.
-
-/** Decimal sizes as the rest of Cloud writes them, down to a small file: "640 KB", "8.4 MB", "1.2 GB". */
-export function sizeWords(bytes: number): string {
-  if (bytes >= 1_000_000_000) return `${(bytes / 1_000_000_000).toFixed(1)} GB`;
-  if (bytes >= 1_000_000) return `${(bytes / 1_000_000).toFixed(1)} MB`;
-  return `${Math.max(1, Math.round(bytes / 1000))} KB`;
-}
 
 export const songs = (count: number) => countOf(count, 'song');
 

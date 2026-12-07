@@ -1,16 +1,9 @@
+import { sizeWords } from '../../ui/amounts';
 import type { DownloadFailure, PauseReason, StemDegradeCode, StemMove, StemRefusalCode } from './types';
 
 /** Every word the stems surfaces say, in one place, so the copy audit and the honesty rules can
  * read them all (ADR-0459). The rules: never say a stem move played unless it was scheduled; never
  * claim a quality; always say what happens instead when stems are not there. */
-
-/** Sizes in the units a member reads: whole megabytes above ten, one decimal below. */
-export function sizeWords(bytes: number): string {
-  if (!Number.isFinite(bytes) || bytes < 0) return 'an unknown amount';
-  const mb = bytes / 1_000_000;
-  if (mb >= 1000) return `${(mb / 1000).toFixed(1)} GB`;
-  return mb >= 10 ? `${Math.round(mb)} MB` : `${mb.toFixed(1)} MB`;
-}
 
 /** A whole percentage from 0..1, clamped. */
 export const percentWords = (fraction: number) => `${Math.round(Math.min(Math.max(Number.isFinite(fraction) ? fraction : 0, 0), 1) * 100)}%`;

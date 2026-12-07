@@ -1,3 +1,4 @@
+import { sizeWords } from '../ui/amounts';
 import { useContext } from 'react';
 import type { LibrarySong } from '../api';
 import { cloudOnlyOpen } from '../cloud/musicHomes';
@@ -5,7 +6,7 @@ import { clock } from '../lib';
 import { HolderContext, type MusicHolder } from '../devices/controller';
 import { Action } from '../ui/controls';
 import { relativeTime } from '../ui/format';
-import { isKeptNowhere, LibraryPlacesContext, RemoveFromCloud, RemoveFromLibrary, sizeWords, type LibraryPlacesChrome } from './LibraryPlaces';
+import { isKeptNowhere, LibraryPlacesContext, RemoveFromCloud, RemoveFromLibrary, type LibraryPlacesChrome } from './LibraryPlaces';
 
 // ADR-0475 I90: a song's details on a device that is one of several say where its file lives
 // (this device, each open device, each closed one and when it was last open), list its versions

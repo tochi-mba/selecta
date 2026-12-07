@@ -119,7 +119,3 @@ export function since(epoch: number | null | undefined, now = Date.now() / 1000)
   return `in ${Math.round(ahead / 86_400)} days`;
 }
 
-export function money(minor: number, currency: string) {
-  try { return new Intl.NumberFormat(userLocale(), { style: 'currency', currency: currency.toUpperCase() }).format(minor / 100); }
-  catch { return `${(minor / 100).toFixed(2)} ${currency.toUpperCase()}`; }
-}

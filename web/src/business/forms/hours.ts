@@ -1,6 +1,7 @@
 // Opening-hours arithmetic for OpeningHoursEditor and the first-service summary (ADR-0444, D6).
 // Minutes after midnight in venue time; a close past 1440 is the next day (overnight hours).
 
+import { countOf } from '../../ui/format';
 import { clock } from '../time';
 import type { OpeningSpan, WeekHours } from '../types';
 
@@ -43,7 +44,7 @@ export function hoursSummary(hours: WeekHours): string {
   const openDays = DAYS.filter((day) => minutesOf(hours[day] ?? []) > 0);
   if (!openDays.length) return 'Closed every day';
   const total = DAYS.reduce((sum, day) => sum + minutesOf(hours[day] ?? []), 0);
-  return `Open ${openDays.length} day${openDays.length === 1 ? '' : 's'}, ${hoursText(total)} a week`;
+  return `Open ${countOf(openDays.length, 'day')}, ${hoursText(total)} a week`;
 }
 
 /** Copies one day's spans to the chosen days. */

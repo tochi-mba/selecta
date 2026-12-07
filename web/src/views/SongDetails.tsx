@@ -1,3 +1,4 @@
+import { countOf } from '../ui/format';
 import { errorText } from '../errors';
 import { flagOn } from '../flags';
 import { copyPlace } from '../copy';
@@ -121,7 +122,7 @@ export function SongDetails({ song, onClose, onChanged, notify, onPriority, onNe
     try {
       const answer = await post<{ redone: number }>(`/songs/${song.id}/correct`, body);
       onChanged();
-      notify(answer.redone ? `${said} ${answer.redone} transition${answer.redone === 1 ? '' : 's'} with this song will be made again.` : said);
+      notify(answer.redone ? `${said} ${countOf(answer.redone, 'transition')} with this song will be made again.` : said);
       return true;
     } catch (error) {
       setProblem(errorText(error) || 'That didn’t save. What you typed is still here.');

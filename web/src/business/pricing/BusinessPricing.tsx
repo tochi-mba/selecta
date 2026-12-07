@@ -5,13 +5,14 @@
 // Enterprise threshold and a live total for N venues, M zones and S seats, plus the product
 // boundary: own music, own licences, no audio to guests, personal and business kept apart.
 
+import { money } from '../../ui/amounts';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import type { Api } from '../../cloud/api';
 import { INDICATOR_CLASS, useSlidingIndicator } from '../../feel/indicator';
 import { RollingCount } from '../../views/feelPieces';
 import { useWorkProfile } from '../feelBits';
 import { BOUNDARY_COPY, PRICING_COPY as COPY } from '../copy/pricing';
-import { Currency, Interval, money, Pricing, quote } from './pricingTotal';
+import { Currency, Interval, Pricing, quote } from './pricingTotal';
 
 type Load = { state: 'loading' } | { state: 'failed' } | { state: 'ready'; pricing: Pricing };
 

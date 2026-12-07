@@ -1,3 +1,4 @@
+import { countOf } from '../ui/format';
 import { errorText } from '../errors';
 import { ReactNode, useCallback, useEffect, useId, useRef, useState } from 'react';
 import { below } from '../styles/breakpoints';
@@ -206,7 +207,7 @@ function PoolBody({ pool, autoscaler, onChange }: PoolProps) {
           {pool.failed_24h > 0 && <> <a href={adminPath('jobs')} onClick={(event) => { event.preventDefault(); go(adminPath('jobs')); }}>Open Jobs</a></>}
         </Fig>
         <Fig label="Oldest wait"><span className={pool.stuck ? 'admin-tone-bad' : pool.oldest_wait_s && pool.oldest_wait_s > 600 ? 'admin-tone-warn' : undefined}>{waited(pool.oldest_wait_s)}</span>{pool.oldest_job_type && <small className="admin-soft"> {pool.oldest_job_type}</small>}</Fig>
-        <Fig label="Autoscaler asks for">{size.state === 'unknown' ? <span className="admin-soft">not running</span> : `${size.value ?? 0} worker${size.value === 1 ? '' : 's'}`}</Fig>
+        <Fig label="Autoscaler asks for">{size.state === 'unknown' ? <span className="admin-soft">not running</span> : countOf(size.value ?? 0, 'worker')}</Fig>
       </dl>
       {!!pool.retry_overdue && <p className="admin-warning">{pool.retry_overdue} retries are overdue: maintenance (selecta maintain) isn’t putting them back in line.</p>}
       {pool.recent.length > 0 && <p className="admin-soft">Last attempts: {pool.recent.map((a) => a.outcome === 'succeeded' ? 'ok' : (a.error_class ?? a.outcome)).join(', ')}.</p>}

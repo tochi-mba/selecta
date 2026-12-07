@@ -1,3 +1,4 @@
+import { countOf } from '../../ui/format';
 // S1 onboarding copy (ADR-0453 D6, D15). Plain words, no blame, no exclamation marks,
 // says what happens, when and what to do. Manager-facing only: the kiosk, guest and display
 // bundles never import this module.
@@ -110,8 +111,8 @@ export const ZONE_COPY = {
   included: 'Included in your plan',
   extra: (price: string) => `Adding another zone costs ${price} a month`,
   extraAdded: (price: string) => `Extra zone, ${price} a month`,
-  pilotCovers: (count: number) => `Your pilot covers ${count} zone${count === 1 ? '' : 's'}. Ask REX Technologies for more`,
-  pilotLeft: (left: number, count: number) => `Your pilot covers ${count} zone${count === 1 ? '' : 's'}. ${left} left`,
+  pilotCovers: (count: number) => `Your pilot covers ${countOf(count, 'zone')}. Ask REX Technologies for more`,
+  pilotLeft: (left: number, count: number) => `Your pilot covers ${countOf(count, 'zone')}. ${left} left`,
   trialOneZone: 'The trial covers one zone. Add more when you subscribe',
 } as const;
 
