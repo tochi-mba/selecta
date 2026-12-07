@@ -61,7 +61,7 @@ Body text (`--body` at `--text-md`) and the sung lyric line are the two roles ou
 
 A sheet writes `(max-width: N)` for below a breakpoint and `(min-width: N+1)` for above it. Code that has to agree with a sheet builds its query with `below()` or `above()` so the two never disagree by a pixel. Height queries (short windows, 400% zoom) are not widths and are outside the list.
 
-`LEGACY_WIDTHS` in the same file names every width still in a sheet that is not canonical yet (360, 420, 520, 560, 599, 620, 621, 760, 761, 767, 850, 1023, 1024, 1040), each with the canonical width it will move to and why it waits. Each one is either pinned by a row of the MP-0278-06 breakpoint register ([docs/adr/completion/css-ownership.md](../adr/completion/css-ownership.md), checked by `css-ownership.test.ts` and `mp-css-register.test.ts`) or mirrored by a `useMediaQuery` in a component (for example 760 by `views/Now.tsx`, 599 by `ui/DataTable.tsx`, 767 and 1023 by `business/console/HqConsole.tsx`). Moving one is therefore a change to that register row or component in the same commit, never a stylesheet edit alone. The shell's own 760 lives in `tokens.css` and `shell.css`.
+`LEGACY_WIDTHS` in the same file names every width still in a sheet that is not canonical yet (360, 420, 520, 560, 599, 620, 621, 760, 761, 767, 850, 1023, 1024, 1040), each with the canonical width it will move to and why it waits. Each one is either pinned by a row of the MP-0278-06 breakpoint register ([docs/adr/completion/css-ownership.md](../adr/completion/css-ownership.md), checked by `css-ownership.test.ts`) or mirrored by a `useMediaQuery` in a component (for example 760 by `views/Now.tsx`, 599 by `ui/DataTable.tsx`, 767 and 1023 by `business/console/HqConsole.tsx`). Moving one is therefore a change to that register row or component in the same commit, never a stylesheet edit alone. The shell's own 760 lives in `tokens.css` and `shell.css`.
 
 Today no code imports `breakpoints.ts` yet, and no test yet fails a sheet that uses a width outside `BREAKPOINT_WIDTHS` and `LEGACY_WIDTHS`; that guard is ADR-0468 BF-0468-08.
 
@@ -222,7 +222,7 @@ Static guards that read the real sheets and sources (`web/src/styles/`, run with
 | Test | Keeps true |
 | --- | --- |
 | `uf-cascade.test.ts` | Load order matches [css-ownership.md](css-ownership.md); every sheet has an owner; every `!important` is a listed exception; raw colours only in `tokens.css`; meaning tokens defined only there. Covers `style.css`, `styles/*.css` and the Cloud, Rooms and Devices sheets. |
-| `css-ownership.test.ts`, `mp-css-register.test.ts` | The ADR-0278 selector and breakpoint register in `docs/adr/completion/css-ownership.md`. |
+| `css-ownership.test.ts` | The ADR-0278 selector and breakpoint register in `docs/adr/completion/css-ownership.md`. |
 | `spacing-tokens.test.ts` | Every margin, padding and gap is a spacing role or a listed exception ([spacing-token-map.md](spacing-token-map.md)). Covers the Cloud, Rooms and Devices sheets too. |
 | `motion-tokens.test.ts` | Every duration is a motion token or a listed loop or clock exception; every keyframe is in [motion-inventory.md](motion-inventory.md). Covers the Cloud, Rooms and Devices sheets too. |
 | `typography.test.ts`, `ufTypeRoles.test.ts` | The type roles exist, step down, are what the sheets use; changing numbers are tabular. |

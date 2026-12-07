@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cloudAccount } from '../test/cloudAccount';
@@ -42,7 +42,14 @@ const { AUTH_TRAIL_KEY, noteAuthProblem, noteSessionEnded, resetAuthTrail, sessi
 
 let account: Account;
 const SCREEN = { name: 'Sign in again to carry on' };
-const shown = () => screen.findByRole('heading', SCREEN, { timeout: 5_000 });
+// The heading can be in the page before React has run the screen's effects; until they run, a
+// focus or storage event fired by a test reaches no listener. Flushing them first keeps the
+// event tests from racing the render.
+const shown = async () => {
+  const heading = await screen.findByRole('heading', SCREEN, { timeout: 5_000 });
+  await act(async () => undefined);
+  return heading;
+};
 const gone = () => waitFor(() => expect(screen.queryByRole('heading', SCREEN)).toBeNull(), { timeout: 5_000 });
 
 beforeEach(() => {
