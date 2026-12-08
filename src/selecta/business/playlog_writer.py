@@ -1,4 +1,4 @@
-"""Writes the business play log as zones play (ADR-0449 BZ-0449-05), behind `business.licensing`.
+"""Writes the business play log as zones play (ADR-0449), behind `business.licensing`.
 
 The server learns a zone moved to the next song from its speaker's check-in
 (`playback.zone_session.zone_heartbeat`). When the song index or the mix changes, the song that
@@ -40,10 +40,6 @@ TRANSITION_MAX_S = 30.0
 STAFF_COMMANDS = ("skip", "steer", "play_here")
 
 log = logging.getLogger(__name__)
-
-
-def _on() -> bool:
-    return flags.on_if_known(FLAG)
 
 
 def ended_play(before: Session, after: Session, now: float) -> dict | None:
@@ -91,7 +87,7 @@ def source_of(conn: Connection, zone: ZoneInfo, song_id: int, started: float) ->
 def record(conn: Connection, zone: ZoneInfo, before: Session, after: Session,
            now: float) -> bool:
     """Append the play that just ended in a business zone. True when a row was written."""
-    if not _on():
+    if not flags.on_if_known(FLAG):
         return False
     try:
         play = ended_play(before, after, now)
@@ -122,7 +118,7 @@ def record(conn: Connection, zone: ZoneInfo, before: Session, after: Session,
                 "device_id": play["device_id"],
             }], now=now)
         return done.inserted == 1
-    except Exception:  # noqa: BLE001 - the play log never gets in the way of playback
+    except Exception:  # the play log never gets in the way of playback
         log.exception("Play log entry not written for zone %s", zone.id)
         return False
 

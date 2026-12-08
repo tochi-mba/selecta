@@ -1,20 +1,16 @@
 import { describe, expect, it } from 'vitest';
+import { fs, SOURCE, SOURCE_FILES, WEB } from '../test/sheets';
 
 /**
  * S4-0094-10: every menu in the product has a route task script (web/e2e/s4-route-tasks.json) or a
  * named test that opens it, so no action can disappear into a menu unnoticed.
  */
-type Fs = { readFileSync(path: string, encoding: 'utf8'): string; readdirSync(path: string, options: { recursive: true }): string[] };
-const node = (globalThis as unknown as { process: { cwd(): string; getBuiltinModule(id: string): unknown } }).process;
-const fs = node.getBuiltinModule('node:fs') as Fs;
-const SOURCE = `${node.cwd()}/src/`;
-const script = JSON.parse(fs.readFileSync(`${node.cwd()}/e2e/s4-route-tasks.json`, 'utf8')) as {
+const script = JSON.parse(fs.readFileSync(`${WEB}e2e/s4-route-tasks.json`, 'utf8')) as {
   tasks: { route: string; task: string; menu?: string; role: string; name: string }[];
   menusCoveredElsewhere: Record<string, string>;
   menuSources: Record<string, string>;
 };
-const menuFiles = fs.readdirSync(SOURCE, { recursive: true })
-  .map((file) => file.replace(/\\/g, '/'))
+const menuFiles = SOURCE_FILES
   .filter((file) => file.endsWith('.tsx') && !file.includes('.test.'))
   .filter((file) => /<Menu\b/.test(fs.readFileSync(SOURCE + file, 'utf8')));
 
@@ -37,7 +33,7 @@ describe('S4-0094-10 route task scripts', () => {
   it('a test named as covering a menu exists and opens it', () => {
     for (const [file, why] of Object.entries(script.menusCoveredElsewhere)) {
       for (const [path] of why.matchAll(/(?:src|web\/e2e)\/[\w/.-]+\.(?:tsx?|e2e\.ts)/g)) {
-        const real = path.startsWith('web/') ? `${node.cwd()}/${path.slice(4)}` : `${node.cwd()}/${path}`;
+        const real = path.startsWith('web/') ? `${WEB}${path.slice(4)}` : `${WEB}${path}`;
         expect(() => fs.readFileSync(real, 'utf8'), `${file} names ${path}`).not.toThrow();
       }
     }

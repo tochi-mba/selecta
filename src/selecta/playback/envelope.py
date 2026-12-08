@@ -1,4 +1,4 @@
-"""The signed command envelope (ADR-0461, BF-0461-01).
+"""The signed command envelope (ADR-0461).
 
 A delivered command is metadata only: who issued it, which session it is scoped to (workspace,
 zone, target device), the fence it was issued under, its operation id, sequence and server-time
@@ -161,6 +161,7 @@ def speaker_key(session: Session) -> str | None:
 
 
 def canonical(fields: Mapping[str, Any]) -> str:
+    # its bytes are what the envelope signature (`sign`) covers: never change the settings
     return json.dumps(fields, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
 
 

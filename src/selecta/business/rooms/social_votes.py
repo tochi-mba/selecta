@@ -395,7 +395,7 @@ class VotesMixin:
             requests_t.c.room_id == rid, votes_t.c.created_at > since)).scalar_one()
         return recap_rules.build(
             name=zone.name if zone else "Tonight",
-            # T-20261125-6260: a daytime stretch is "The party in numbers", in the venue's zone
+            # A daytime stretch is "The party in numbers", in the venue's zone
             timezone=self._venue_timezone(conn, room),
             started_at=first or since, ended_at=now,
             guests=count(guests_t, guests_t.c.last_seen > since, guests_t.c.id != room_guest),
@@ -543,7 +543,7 @@ class VotesMixin:
         return getattr(venue, "time_zone", None) if venue is not None else None
 
     def _screen_care(self, conn: Connection, room, song) -> dict[str, Any]:
-        """T-20261125-1b96: the patron screen's safe margin and idle dim (`rooms.screen_care`),
+        """The patron screen's safe margin and idle dim (`rooms.screen_care`),
         and the playing song's catalogue cover once the venue has turned covers on."""
         from selecta.rooms import screen_care
 

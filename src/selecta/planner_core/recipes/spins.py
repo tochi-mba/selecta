@@ -25,6 +25,7 @@ import numpy as np
 from selecta.analysis.song import Cue, SongInfo
 from selecta.planner_core import variations
 from selecta.planner_core.recipes.exits import _AFTER_SECONDS, _DECLICK, _lead_in
+from selecta.planner_core.recipes.timing import tempo_gap
 from selecta.render.script import FX_KEY, Curve, Part, TransitionScript, Warp, require
 
 SAMPLE_RATE = 44_100
@@ -58,10 +59,6 @@ SWELL_QUIET_START = 0.6
 """B's first bar has to carry at least this share of B's usual energy, or the swell is a whisper."""
 
 
-def _spin_gap(a: SongInfo, b: SongInfo) -> float:
-    return abs(a.bpm / b.bpm - 1.0)
-
-
 def _swell_seconds(decay_seconds: float) -> float:
     """How long `dsp.reverse_swell` rises for: the room's length (`dsp.room_response`)."""
     return (int(decay_seconds * 1.5 * SAMPLE_RATE) + int(0.015 * SAMPLE_RATE)) / SAMPLE_RATE
@@ -82,7 +79,7 @@ def backspin(
     fading tail running on under B's first beat (`SPIN_TAIL_SHARE`). With `vary.backspin` on, the
     spin's length, throw, hand drag and landing are the pair's own (`variations.exits.backspin`):
     a spin that would not fit is made as standard instead."""
-    if _spin_gap(a, b) < SPIN_GAP and a.family == b.family:
+    if tempo_gap(a, b) < SPIN_GAP and a.family == b.family:
         return None
     lead = _lead_in(a, exit_cue)
     beat = a.period
@@ -247,7 +244,7 @@ def _strong_start(b: SongInfo, entry_cue: Cue) -> bool:
 
 def backspin_fit(a: SongInfo, b: SongInfo, bars: int, gap: float) -> float:
     """A reset for a jump: wanted more the further apart the tempos are (`Recipe.fit`)."""
-    tempo = _spin_gap(a, b)
+    tempo = tempo_gap(a, b)
     return 0.70 + (0.06 if tempo >= 0.12 else 0.0) + (0.03 if a.family != b.family else 0.0)
 
 

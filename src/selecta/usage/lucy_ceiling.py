@@ -1,4 +1,4 @@
-"""Lucy ceiling re-measurement under the 40% rule (ADR-0464, BF-0464-04).
+"""Lucy ceiling re-measurement under the 40% rule (ADR-0464).
 
 ADR-0464 keeps Lucy allowances sized so a member who spends every turn costs at most about 40% of
 the plan's price in AI, and says beta measurement replaces the estimates. The estimates live in
@@ -28,7 +28,7 @@ Method (the record ADR-0464 asks for)
    rounded down. `tail_risk` is set when the p95 figure exceeds the budget even though the mean
    fits. Allowances are the lever (ADR-0464); prices are not changed here.
 
-Nothing here changes an allowance: the report is evidence for the owner's decision (BF-0464-07),
+Nothing here changes an allowance: the report is evidence for the owner's decision,
 and a changed allowance ships as a reviewed code change.
 """
 
@@ -44,7 +44,7 @@ import sqlalchemy as sa
 from sqlalchemy.engine import Connection
 
 AI_SHARE = 0.40
-# ADR-0464's pricing hypothesis, monthly, GBP. Held prices; the owner confirms them (BF-0464-07).
+# ADR-0464's pricing hypothesis, monthly, GBP. Held prices; the owner confirms them.
 PRICE_GBP: Mapping[str, float] = {"free": 0.0, "standard": 6.99, "premium": 12.99}
 # The rate the existing TIER_LIMITS were derived with (3.56 / (0.4 x 6.99)); pass the day's rate.
 DEFAULT_USD_PER_GBP = 1.27

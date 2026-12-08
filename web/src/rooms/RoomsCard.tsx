@@ -18,7 +18,7 @@ import { lockedTo, type Account, type Page } from '../cloud/api';
 //
 // With the flag off the account says nothing about a free room and the card is exactly as it was.
 
-export type FirstRoomState = 'available' | 'in_use' | 'used';
+type FirstRoomState = 'available' | 'in_use' | 'used';
 
 /** Where the account's one free room stands, or null when there is nothing to say about one. */
 export function firstRoomOf(account: Pick<Account, 'rooms'> | null): FirstRoomState | null {
@@ -26,7 +26,7 @@ export function firstRoomOf(account: Pick<Account, 'rooms'> | null): FirstRoomSt
 }
 
 /** A plan's name as it is said: "premium" is Premium. */
-export function planWords(plan: string | null | undefined): string {
+function planWords(plan: string | null | undefined): string {
   const id = plan || 'premium';
   return `${id[0].toUpperCase()}${id.slice(1)}`;
 }

@@ -1,4 +1,4 @@
-"""The one content rule engine for business zones (ADR-0450, BZ-0450-01).
+"""The one content rule engine for business zones (ADR-0450).
 
 `allowed(song, snapshot, at)` is the only answer to "may this song play in this zone now". It is
 pure: everything it needs is compiled into a `ZoneSnapshot` first, with every per-song lookup a

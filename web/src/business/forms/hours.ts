@@ -1,12 +1,13 @@
 // Opening-hours arithmetic for OpeningHoursEditor and the first-service summary (ADR-0444, D6).
 // Minutes after midnight in venue time; a close past 1440 is the next day (overnight hours).
 
+import { countOf } from '../../ui/format';
 import { clock } from '../time';
 import type { OpeningSpan, WeekHours } from '../types';
 
 export type DayKey = keyof WeekHours;
 export const DAYS: DayKey[] = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
-export const DAY_SHORT: Record<DayKey, string> = { mon: 'Mon', tue: 'Tue', wed: 'Wed', thu: 'Thu', fri: 'Fri', sat: 'Sat', sun: 'Sun' };
+const DAY_SHORT: Record<DayKey, string> = { mon: 'Mon', tue: 'Tue', wed: 'Wed', thu: 'Thu', fri: 'Fri', sat: 'Sat', sun: 'Sun' };
 export const DAY_LONG: Record<DayKey, string> = { mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday', sat: 'Saturday', sun: 'Sunday' };
 
 export const emptyWeek = (): WeekHours => ({ mon: [], tue: [], wed: [], thu: [], fri: [], sat: [], sun: [] });
@@ -43,7 +44,7 @@ export function hoursSummary(hours: WeekHours): string {
   const openDays = DAYS.filter((day) => minutesOf(hours[day] ?? []) > 0);
   if (!openDays.length) return 'Closed every day';
   const total = DAYS.reduce((sum, day) => sum + minutesOf(hours[day] ?? []), 0);
-  return `Open ${openDays.length} day${openDays.length === 1 ? '' : 's'}, ${hoursText(total)} a week`;
+  return `Open ${countOf(openDays.length, 'day')}, ${hoursText(total)} a week`;
 }
 
 /** Copies one day's spans to the chosen days. */

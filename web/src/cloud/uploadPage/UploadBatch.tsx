@@ -1,3 +1,4 @@
+import { sizeWords } from '../../ui/amounts';
 import { ReactNode, useId, useState } from 'react';
 import { LinkIfThere } from '../../shell/PageLink';
 import { Icon } from '../../ui/Icon';
@@ -10,9 +11,10 @@ import { copiesHere, resumes } from './uploadCopies';
 import { keepsHandles } from './uploadHandles';
 import { keepsGoing } from './uploadKeep';
 import { UploadList } from './UploadList';
-import { awayWords, countWords, fitWords, headline, keptWords, paceWords, reloadWords, restWords, sizeWords, songs, stallWords } from './uploadPageWords';
+import { awayWords, countWords, fitWords, headline, keptWords, paceWords, reloadWords, restWords, songs, stallWords } from './uploadPageWords';
 import type { Pickers } from './UploadPicker';
-import { answerDuplicates, carryOn, clearList, clearSettled, retryFailed, stopUploads, type RunSnapshot } from './uploadRun';
+import { answerDuplicates, carryOn, clearList, clearSettled, retryFailed, stopUploads } from './uploadRun';
+import { type RunSnapshot } from './uploadRunState';
 import { isUnkept } from './uploadRunState';
 
 /** A batch this big takes long enough that being told when it ends is worth offering. */

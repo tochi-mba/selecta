@@ -1,3 +1,5 @@
+import { countOf } from '../ui/format';
+import { errorText } from '../errors';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import './cloudMusic.css';
 import { musicHome, type MusicHome } from '../copy';
@@ -8,7 +10,8 @@ import { useApi } from '../requestContext';
 import { exploreTabs } from '../shell/manifest';
 import { operationId } from '../state/async';
 import { Icon } from '../ui/Icon';
-import { Action, Problem, Skeleton } from '../ui/controls';
+import { Action, Problem } from '../ui/controls';
+import { Skeleton } from '../ui/Skeleton';
 import { LinkTabs } from '../ui/primitives';
 import { useVisiblePoll } from '../ui/useVisiblePoll';
 import { answersShapeMixesOn, harmonicBackgroundOn, harmonicMatchesOn } from './accountDiscoveries';
@@ -201,7 +204,7 @@ export function BrowserHarmonicMatches({ resolveTrack, hearTrack, home, upload =
       if (request !== asking.current || showing.current !== target.id) return;
       playPart(from);
     } catch (problem) {
-      if (request === asking.current) setError((problem as Error).message);
+      if (request === asking.current) setError(errorText(problem));
     } finally {
       if (request === asking.current) setGetting(false);
     }
@@ -313,18 +316,18 @@ export function BrowserHarmonicMatches({ resolveTrack, hearTrack, home, upload =
             <h3 className="visually-hidden">{item.title_a} <span className="soft">{chordsHere ? 'and' : 'into'}</span> {item.title_b}</h3>
             {chordsHere ? (
               <p className="hint">
-                Their chords line up for {item.payload.bars} bars{shift !== 0 ? ` once the second is moved ${shift} semitone${shift === 1 ? '' : 's'}` : ''}. If the chords fit both songs, you’ve got a connection.
+                Their chords line up for {item.payload.bars} bars{shift !== 0 ? ` once the second is moved ${countOf(shift, 'semitone')}` : ''}. If the chords fit both songs, you’ve got a connection.
               </p>
             ) : fromAccount ? (
               <p className="hint">
-                Their chords line up for {item.payload.bars} bars{item.payload.transpose !== 0 ? ` with one moved ${Math.abs(item.payload.transpose)} semitone${Math.abs(item.payload.transpose) === 1 ? '' : 's'}` : ''}, and the preview plays both as recorded.
+                Their chords line up for {item.payload.bars} bars{item.payload.transpose !== 0 ? ` with one moved ${countOf(Math.abs(item.payload.transpose), 'semitone')}` : ''}, and the preview plays both as recorded.
               </p>
             ) : (
             <p className="hint">
               {alive
                 ? <>Measured here: <b className="discovery-key">{item.payload.key_a} ({item.payload.camelot_a})</b> and <b className="discovery-key">{item.payload.key_b} ({item.payload.camelot_b})</b>.</>
                 : <>Measured here: {item.payload.key_a} ({item.payload.camelot_a}) and {item.payload.key_b} ({item.payload.camelot_b}).</>}
-              {item.payload.transpose !== 0 && ` Their profiles line up most closely with one moved ${Math.abs(item.payload.transpose)} semitone${Math.abs(item.payload.transpose) === 1 ? '' : 's'}, but the keys already sit together, and the preview plays both as recorded.`}
+              {item.payload.transpose !== 0 && ` Their profiles line up most closely with one moved ${countOf(Math.abs(item.payload.transpose), 'semitone')}, but the keys already sit together, and the preview plays both as recorded.`}
             </p>
             )}
             {away.length > 0 && <p className="hint">{elsewhereWords(away)}</p>}

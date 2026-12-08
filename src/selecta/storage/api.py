@@ -19,6 +19,7 @@ from sqlalchemy.engine import Connection, Engine
 from selecta.admin import state as emergency_state
 from selecta.billing import plans, stripe_sync
 from selecta.business import terms, upload_rights
+from selecta.identity.route_access import principal_of
 from selecta.identity.tokens import Claims
 from selecta.persistence import transaction
 from selecta.storage import personal_rights, upload_checks, upload_identity, upload_preview
@@ -86,9 +87,8 @@ def _own_venue(conn, workspace_id: str, venue_id: str | None) -> str | None:
         return None
     from selecta.business.schema import venues
 
-    found = conn.execute(select(venues.c.id).where(
+    return conn.execute(select(venues.c.id).where(
         venues.c.workspace_id == workspace_id, venues.c.id == venue_id)).scalar()
-    return found
 
 
 class PartsRequest(BaseModel):
@@ -335,13 +335,13 @@ def install_routes(
                 close()
 
     def workspace(request: Request, claims: Claims):
-        principal = principal_for(engine, claims, request.headers.get("x-workspace-id"))
+        principal = principal_of(principal_for, engine, request, claims)
         return principal.workspace.id
 
     def uploader(request: Request, claims: Claims) -> str | None:
         """The uploading person, or None for a principal with no person (a service or test
         principal): the upload then records no uploader."""
-        found = principal_for(engine, claims, request.headers.get("x-workspace-id"))
+        found = principal_of(principal_for, engine, request, claims)
         return getattr(getattr(found, "user", None), "id", None)
 
     def refuse_if_restricted(workspace_id: str) -> None:
@@ -546,7 +546,7 @@ def install_routes(
                                     "retry_after_s": busy.retry_after_s},
                             headers={"Retry-After": str(busy.retry_after_s)},
                         ) from busy
-                    except Exception as error:
+                    except Exception as error:  # noqa: BLE001 - a generic refusal, not a 500
                         # A sandbox refusal carries its own code and words; anything else
                         # the probe raised is a generic refusal, never a 500.
                         verdict = upload_checks.verdict_of_error(error)

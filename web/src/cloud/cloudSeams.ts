@@ -1,3 +1,5 @@
+import { changes } from '../store';
+import type { Request } from '../api';
 import { roundHalfEven } from '../dsp/analysis/numeric';
 import type { RenderedClip, SeamSchedule, TrackTiming } from '../dsp/seams';
 import { RECENT_MOVES } from '../dsp/seamScript';
@@ -6,14 +8,13 @@ import { bytesSha256 } from '../media/identity';
 import { dataSaverNow } from './dataSaver';
 import { playsLite } from './liteProbe';
 import type { ResolvedTrack } from '../media/resolve';
-import type { Request } from './accountFacts';
 import { LATE_GUARD_SECONDS, type AccountSeamAnswer, type AccountSeamAsk } from './accountSeams';
 import { RENDER_WAIT_MS, renderedSchedule } from './renderedPlan';
 import { planStudios, type ConnectionLike } from './studioPlan';
 import { playedKey, type CloudPrepared } from '../views/liveTransitions';
 
-/** Transitions made in the cloud, played by the shared engine (cloud.studio_seams, two-places
- * plan Phase 5; docs/engineering/device-studio-playback.md, "Transitions made in the cloud").
+/** Transitions made in the cloud, played by the shared engine (cloud.studio_seams;
+ * docs/engineering/device-studio-playback.md, "Transitions made in the cloud").
  *
  * For each of the next two seams that studioPlan.ts gives the cloud studio, the seams route is
  * asked (`POST /api/hosted/seams`, catalogue song ids, the planned move, the interactive lane)
@@ -37,7 +38,7 @@ export const cloudSeamsOn = (): boolean => flagListed('cloud.studio_seams');
  * (`mixSoFar`, src/selecta/hosted_mix_seams.py). */
 export const mixVarietyOn = (): boolean => flagListed('planner.mix_variety');
 /** Names a clip made by the cloud studio wherever a transition names what made it. */
-export const CLOUD_CLIP_IMPLEMENTATION = 'cloud-studio-1';
+const CLOUD_CLIP_IMPLEMENTATION = 'cloud-studio-1';
 /** Said in the seam info for a transition made in the cloud. */
 export const CLOUD_TRANSITION_WHY = 'Prepared in your cloud library.';
 /** Said in the seam info, once per transition, when the day's allowance is used up. */
@@ -48,7 +49,7 @@ export const SEAMS_AHEAD = 2;
 /** The earlier moves an automatic hand-off is asked with (seamScript.ts: one window everywhere). */
 export { RECENT_MOVES };
 /** Waits between asks while the cloud studio works, then the last again; and the whole bound. */
-export const POLL_DELAYS_MS = [2000, 4000, 8000, 15_000, 30_000] as const;
+const POLL_DELAYS_MS = [2000, 4000, 8000, 15_000, 30_000] as const;
 export const POLL_FOR_MS = 15 * 60_000;
 /** Failed asks in a row before giving up on a seam. */
 export const ERRORS_TRIED = 4;
@@ -64,8 +65,8 @@ const LENGTH_SLACK_S = 0.05;
 
 export type Lane = 'interactive' | 'standard';
 /** A file's compressed copy for a phone plan (cloud.data_saver), or null while it is being made. */
-export type LiteLink = { url: string; sha256: string };
-export type FileLink = { url: string; sha256: string; sample_rate: number; seconds: number; lite?: LiteLink | null };
+type LiteLink = { url: string; sha256: string };
+type FileLink = { url: string; sha256: string; sample_rate: number; seconds: number; lite?: LiteLink | null };
 /** `key_move`: the clip is the key-moved blend (cloud.key_moved_blend, hosted_pairs._key_move):
  * how far B moved, and what that did, in words the seam info shows. Absent or null otherwise. */
 export type ClipLink = {
@@ -102,7 +103,7 @@ type Ready = SeamAnswer & { clip: ClipLink; levels: Levels; files: { a: FileLink
 export type CloudPair = { a: number; b: number; move: string | null; shape?: string | null; at?: number };
 /** One job per hand-off. With planner.mix_variety the second of the mix is part of the seam asked
  * for, so it is part of the job too: the same pair twice in a mix is two hand-offs, and a song
- * whose length comes in later moves every hand-off after it (T-20261204-5237). */
+ * whose length comes in later moves every hand-off after it. */
 export const pairKey = (pair: CloudPair, variety = mixVarietyOn()): string => `${pair.a}>${pair.b}|${pair.move ?? ''}${pair.shape ? `|${pair.shape}` : ''}${variety && pair.at !== undefined ? `@${roundHalfEven(pair.at)}` : ''}`;
 
 /** The clip's bytes with the answer they belong to and the hash of the file they are (its
@@ -170,7 +171,7 @@ export function askOnce(deps: AskDeps, pair: CloudPair, lane: Lane, variety?: Mi
  * `leave_after`, and only when its clip starts inside the seam before (`a_source_start` before
  * that seam's `b_source_end`, `end`) is it asked again with `leave_after` set to that end.
  * `asked` hears the context it is then asked with. */
-export type LeaveRule = { end: () => Promise<number | null>; asked?: (variety: MixVariety) => void };
+type LeaveRule = { end: () => Promise<number | null>; asked?: (variety: MixVariety) => void };
 
 /** Ask for one pair until its clip is ready, refused or failed, or POLL_FOR_MS has passed.
  * `told` hears every answer, for the lossless files and levels it carries; `leave` is the seam
@@ -316,7 +317,7 @@ const bare = (durationSeconds: number): TrackTiming => ({ beats: [], tempo: { bp
 
 /** A song's lossless file as the engine loads it: its own id (the file's hash, so the decode cache
  * never mixes it up with the song's original) and the level it plays at. */
-export type CloudTrack = { id: string; source: 'hosted'; level: number; data: () => Promise<ArrayBuffer> };
+type CloudTrack = { id: string; source: 'hosted'; level: number; data: () => Promise<ArrayBuffer> };
 
 type Made = { audio: Decoded; ready: Ready } | { declined: string };
 type Job = {
@@ -329,7 +330,7 @@ type Job = {
   settled: Promise<void>;
 };
 
-export type CloudSeamsDeps = AskDeps & {
+type CloudSeamsDeps = AskDeps & {
   /** Decode bytes as the speaker decodes them, at its context's rate; null when it cannot. */
   decode(bytes: ArrayBuffer): Promise<Decoded | null>;
   /** Which mix position plays and how far into it, or null. */
@@ -365,7 +366,7 @@ export class CloudSeams {
   private readonly decodedCache = new Map<string, Decoded>();
   private disposed = false;
   private readonly now: () => number;
-  private readonly listeners = new Set<() => void>();
+  private readonly listeners = changes();
   private shown: Readonly<Record<string, CloudPrepared>> = {};
   /** cloud.data_saver: whether this browser plays the copies, once checked (liteProbe.ts). */
   private liteChecked: Promise<boolean> | null = null;
@@ -398,8 +399,7 @@ export class CloudSeams {
 
   /** Told whenever an upcoming transition's state changes (`prepared`). */
   onChange(listen: () => void): () => void {
-    this.listeners.add(listen);
-    return () => { this.listeners.delete(listen); };
+    return this.listeners.subscribe(listen);
   }
 
   /** The upcoming transitions the cloud studio is making or has made, by `playedKey`, so Up
@@ -421,7 +421,7 @@ export class CloudSeams {
       && Object.entries(next).every(([key, value]) => this.shown[key] === value);
     if (same) return;
     this.shown = next;
-    for (const listen of this.listeners) listen();
+    this.listeners.emit();
   }
 
   /** cloud.live_merge: the mix's order changed while it plays, so the seams held by position no
@@ -480,8 +480,8 @@ export class CloudSeams {
    * hand-off answers first) and names the mix so far from the answers in (`mixSoFar`), as the
    * export and a hosted mix do, so all three ask for one seam. An earlier hand-off this player
    * has no answer for (the mix started after it, or it played before its answer came) is asked
-   * for its answer alone (`settleEarlier`), so it counts as the export counts it
-   * (T-20261204-5237). Without it, an automatic hand-off names the earlier moves chosen or
+   * for its answer alone (`settleEarlier`), so it counts as the export counts it.
+   * Without it, an automatic hand-off names the earlier moves chosen or
    * planned, as before. */
   private async contextFor(index: number, self: Job | null): Promise<MixVariety | undefined> {
     if (!mixVarietyOn()) return earlierMoves(index, this.seams, (at) => this.chosenMoves.get(at));

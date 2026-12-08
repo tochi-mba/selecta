@@ -5,8 +5,8 @@ from __future__ import annotations
 import asyncio
 
 import pytest
-from test_cloud_ai_routing import hosted
-from test_cloud_auth import world  # noqa: F401
+from support.cloud_ai_routing import hosted
+from support.cloud_auth import fixture_world  # noqa: F401
 
 from selecta.ai import registry
 from selecta.ai.registry import Provider, RegistryError
@@ -14,7 +14,7 @@ from selecta.identity.routes import MAX_WEBHOOK_BYTES
 
 
 def test_sec_af_1_an_oversized_workos_webhook_is_refused_without_buffering_it(
-    world,  # noqa: F811
+    world,
 ):
     """Unauthenticated: a huge body must be cut off once it passes the limit, not read whole
     into memory before the size check (and before the signature is even looked at). Driven
@@ -46,7 +46,7 @@ def test_sec_af_1_an_oversized_workos_webhook_is_refused_without_buffering_it(
 
 
 def test_sec_af_1_a_declared_oversized_workos_webhook_is_refused_up_front(
-    world,  # noqa: F811
+    world,
 ):
     answer = world.http.post(
         "/api/webhooks/workos", content=b"{}",

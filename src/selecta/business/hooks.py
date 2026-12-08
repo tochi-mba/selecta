@@ -1,7 +1,7 @@
 """Hooks other Business packages plug into when the organisation library changes (ADR-0442).
 
 `on_song_removed` runs inside the deleting transaction after a song of a business workspace is
-tombstoned (BZ-0442-06): ADR-0444 (BZ-3) appends a callback that replans each zone whose
+tombstoned: ADR-0444 (BZ-3) appends a callback that replans each zone whose
 uncommitted horizon includes the song. Empty by default, so deletion works without it.
 """
 

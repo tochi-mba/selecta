@@ -1,7 +1,8 @@
+import { isQuota } from '../errors';
 import { committed, settled } from './idb';
 import { bytesSha256, type TrackIdentity } from './identity';
 
-// The local media index (ADR-0458, BF-0458-06): cache, not a second library.
+// The local media index (ADR-0458): cache, not a second library.
 //
 // IndexedDB holds which songs this device has and how to reach their files again; OPFS holds
 // derived bytes. Losing either loses time, never music: source files are never deleted, moved
@@ -95,8 +96,7 @@ export class StorageFullError extends Error {
 }
 
 export function isQuotaError(error: unknown): boolean {
-  if (error instanceof StorageFullError) return true;
-  return typeof error === 'object' && error !== null && (error as { name?: string }).name === 'QuotaExceededError';
+  return error instanceof StorageFullError || isQuota(error);
 }
 
 /** The pre-ADR-0469 index: one database for every account that ever signed in here. Its rows

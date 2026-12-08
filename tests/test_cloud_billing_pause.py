@@ -5,17 +5,23 @@ The pause is Stripe's own, offered in the customer portal SelectaDJ configures. 
 the portal configuration that offers it, saying a paused plan in the app and by email, and never
 letting a pause become a second subscription. Nothing here calls Stripe."""
 
-# ruff: noqa: F811 -- imported pytest fixtures are intentionally requested by test arguments.
 
 from __future__ import annotations
 
 import time
 
 import pytest
-from test_cloud_billing_api import checkout, client, stripe  # noqa: F401
-from test_cloud_billing_emails import due, owner  # noqa: F401
-from test_cloud_billing_emails import store as store_for
-from test_cloud_billing_fakes import PRICE_MAP, subscription
+from support.cloud_billing_api import (
+    checkout,
+    fixture_client,  # noqa: F401
+    fixture_stripe,  # noqa: F401
+)
+from support.cloud_billing_emails import (
+    due,
+    fixture_owner,  # noqa: F401
+)
+from support.cloud_billing_emails import store as store_for
+from support.cloud_billing_fakes import PRICE_MAP, subscription
 
 from selecta import flags
 from selecta.billing import branding, standing

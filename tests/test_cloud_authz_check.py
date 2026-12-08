@@ -8,15 +8,16 @@ clock, so a test means the same thing on both. The Hypothesis property at the en
 from __future__ import annotations
 
 import pytest
-import test_cloud_authz_kit as kit
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
-from test_cloud_authz_kit import (
+from support.cloud_authz import (
     add_grant,
     add_user,
     audit_rows,
     case_ref,
     delete_user,
+    fixture_db,  # noqa: F401
+    fixture_sdb,  # noqa: F401
     give,
     revoke_before,
     session,
@@ -48,8 +49,6 @@ from selecta.persistence import db_now
 SENSITIVE = "accounts.suspend"  # audited, no step-up
 STEP_UP = "flags.kill_switch"  # DANGEROUS: MFA within five minutes
 
-db = kit.db
-sdb = kit.sdb
 
 
 def deny_reason(conn, actor, permission, resource=PLATFORM_RESOURCE, **kw) -> Forbidden:

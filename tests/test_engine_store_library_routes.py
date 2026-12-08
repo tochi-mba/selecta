@@ -18,10 +18,10 @@ import numpy as np
 import pytest
 import soundfile as sf
 from fastapi.testclient import TestClient
-from mutagen.flac import FLAC
+from support.desktop_api import desktop_client
+from support.songs import tagged_flac
 
 from selecta import db, flags
-from selecta.api import create_app
 from selecta.api_common import _counts
 from selecta.config import ANALYSIS_VERSION, Settings
 from selecta.engine_store import library, library_reads, library_rows
@@ -155,8 +155,8 @@ def _call(client: TestClient, method: str, path: str, data):
 
 def test_every_library_call_through_the_store_answers_as_the_old_path(homes, counted):
     on, off = homes
-    client_on = TestClient(create_app(Settings(on), on / "no-web"))
-    client_off = TestClient(create_app(Settings(off), off / "no-web"))
+    client_on = desktop_client(Settings(on))
+    client_off = desktop_client(Settings(off))
     for method, path, data in CALLS:
         flags.use("-core.engine_store")
         expected = _call(client_off, method, path, data)
@@ -207,12 +207,7 @@ def test_a_relink_through_the_store_keeps_every_id(tmp_path):
     music = tmp_path / "Music"
     old, new = music / "old", music / "new"
     for name in ("a.flac", "b.flac"):
-        path = old / name
-        path.parent.mkdir(parents=True, exist_ok=True)
-        sf.write(path, np.zeros((6000, 2)), 100, format="FLAC", subtype="PCM_16")
-        tags = FLAC(path)
-        tags["title"], tags["artist"] = name, "Someone"
-        tags.save()
+        tagged_flac(old / name, name)
     flags.use("-core.engine_store")
     copy = tmp_path / "copy.sqlite"
     conn = db.connect(copy)

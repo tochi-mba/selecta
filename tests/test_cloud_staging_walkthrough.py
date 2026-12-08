@@ -4,7 +4,7 @@ joins the catalogue, and a storage failure says so plainly and alerts an operato
 from __future__ import annotations
 
 import sqlalchemy as sa
-from test_cloud_upload_api import HEADERS, ClosingS3, _cloud_app, _plan, _send
+from support.cloud_upload_api import HEADERS, ClosingS3, _cloud_app, _plan, _send
 
 from selecta import flags
 from selecta.admin.schema import platform_alerts

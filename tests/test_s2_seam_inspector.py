@@ -8,22 +8,22 @@ request it came from.
 from __future__ import annotations
 
 import pytest
-from test_api_contracts import (  # noqa: F401 - pytest fixtures shared with the contract tests
+from support.api_contracts import (
     _fill,
-    _somewhere_for_files,
-    client,
-    conn,
-    settings,
+    fixture_client,  # noqa: F401
+    fixture_conn,  # noqa: F401
+    fixture_settings,  # noqa: F401
+    fixture_somewhere_for_files,  # noqa: F401
 )
 
 from selecta.seam_kinds import request_from
 
 
-def _row(client, position=1):  # noqa: F811
+def _row(client, position=1):
     return client.get("/api/mix").json()["mix"][position]
 
 
-def test_fast_style_switching_ends_on_the_last_choice_and_its_own_render(client, conn):  # noqa: F811
+def test_fast_style_switching_ends_on_the_last_choice_and_its_own_render(client, conn):
     _fill(conn, 1, 2)
     conn.commit()
     choices = [
@@ -45,7 +45,7 @@ def test_fast_style_switching_ends_on_the_last_choice_and_its_own_render(client,
     assert client.post("/api/mix/1/render").json()["key"] == keys[-1]
 
 
-def test_an_unknown_style_is_refused_and_the_saved_one_stays(client, conn):  # noqa: F811
+def test_an_unknown_style_is_refused_and_the_saved_one_stays(client, conn):
     _fill(conn, 1, 2)
     conn.commit()
     client.post("/api/mix/1/seam", json={"move": "echo_out"})
@@ -63,7 +63,7 @@ def test_an_unknown_style_is_refused_and_the_saved_one_stays(client, conn):  # n
         {"bars": 0, "exit_bar": -1, "entry_bar": -1},
     ],
 )
-def test_a_malformed_cue_never_breaks_the_mix_or_its_render_request(client, conn, cue):  # noqa: F811
+def test_a_malformed_cue_never_breaks_the_mix_or_its_render_request(client, conn, cue):
     _fill(conn, 1, 2)
     conn.commit()
     before = _row(client)["seam"]["settings"]

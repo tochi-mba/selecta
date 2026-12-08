@@ -1,4 +1,4 @@
-"""The account's measured songs as the idea cards read them: no stored arrays (T-20261126-6e24).
+"""The account's measured songs as the idea cards read them: no stored arrays.
 
 The Desktop's idea cards (`planner_core.vibes.candidate_vibes` and `describe`) and an idea's
 choice of songs (`eligible`, `Vibe.belongs`) read each song's numbers only: tempo, key, energy,

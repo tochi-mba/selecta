@@ -21,6 +21,7 @@ from sqlalchemy.engine import Engine
 from selecta.business import device_cookie, entitlement_gates
 from selecta.flags import cloud_gate
 from selecta.flags.rules import RulesCache
+from selecta.identity.route_access import principal_of
 from selecta.identity.tokens import Claims
 from selecta.persistence import db_now, transaction
 from selecta.playback import (
@@ -135,7 +136,7 @@ def install_routes(
     zones: ZoneDirectory,
 ) -> None:
     def principal(request: Request, claims: Claims, flag_id: str = "devices"):
-        found = principal_for(engine, claims, request.headers.get("x-workspace-id"))
+        found = principal_of(principal_for, engine, request, claims)
         with transaction(engine, found.workspace.id) as conn:
             cloud_gate.require(conn, found, flag_id, rules)
         return found
@@ -271,10 +272,6 @@ def install_routes(
                 status_code=409, detail={"code": "zone_full", "message": str(error)}
             )
         return refused(error)
-
-    def zone_holder(found, request: Request, device_id: str | None, zone_id: str) -> str:
-        """Resolve a zone speaker/remote to the caller's device or this zone's kiosk."""
-        return zone_device(found, request, device_id, zone_id)
 
     def refused(error: PlaybackError) -> HTTPException:
         if isinstance(error, UnknownDevice):
@@ -712,7 +709,7 @@ def install_routes(
         claims: Claims = Depends(current_claims),  # noqa: B008
     ) -> dict[str, Any]:
         found = principal(request, claims, "devices")
-        here = zone_holder(found, request, device_id, zone_id)
+        here = zone_device(found, request, device_id, zone_id)
         now = server_time()
         try:
             view = zone_session.zone_view(
@@ -743,7 +740,7 @@ def install_routes(
         claims: Claims = Depends(current_claims),  # noqa: B008
     ) -> dict[str, Any]:
         found = principal(request, claims, "devices")
-        here = zone_holder(found, request, body.device_id, zone_id)
+        here = zone_device(found, request, body.device_id, zone_id)
         position = Position(
             song_index=body.song_index,
             offset_ms=body.offset_ms,
@@ -788,7 +785,7 @@ def install_routes(
         claims: Claims = Depends(current_claims),  # noqa: B008
     ) -> dict[str, Any]:
         found = principal(request, claims, "devices")
-        here = zone_holder(found, request, body.device_id, zone_id)
+        here = zone_device(found, request, body.device_id, zone_id)
         started_at = server_time()  # read first: one transaction at a time on SQLite
         with transaction(engine, found.workspace.id) as conn:  # ADR-0448 paid zones
             refused = entitlement_gates.zone_start_refusal(
@@ -825,7 +822,7 @@ def install_routes(
         claims: Claims = Depends(current_claims),  # noqa: B008
     ) -> dict[str, Any]:
         found = principal(request, claims, "devices")
-        here = zone_holder(found, request, body.device_id, zone_id)
+        here = zone_device(found, request, body.device_id, zone_id)
         try:
             result = zone_session.zone_reconnect(
                 engine, zones, found.workspace.id, zone_id, here,
@@ -858,7 +855,7 @@ def install_routes(
         claims: Claims = Depends(current_claims),  # noqa: B008
     ) -> dict[str, Any]:
         found = principal(request, claims, "devices.remote_control")
-        here = zone_holder(found, request, body.device_id, zone_id)
+        here = zone_device(found, request, body.device_id, zone_id)
         key = body.idempotency_key or request.headers.get("idempotency-key") or ""
         try:
             result = zone_session.zone_submit_command(
@@ -898,7 +895,7 @@ def install_routes(
     ) -> dict[str, Any]:
         """Record an ACK from a zone kiosk or staff speaker; it still means delivery only."""
         found = principal(request, claims, "devices.remote_control")
-        here = zone_holder(found, request, body.device_id, zone_id)
+        here = zone_device(found, request, body.device_id, zone_id)
 
         def authorize_zone_scope(conn, command_zone_id: str) -> None:
             # Run this inside the ACK transaction so access cannot be revoked between the
@@ -941,7 +938,7 @@ def install_routes(
         claims: Claims = Depends(current_claims),  # noqa: B008
     ) -> dict[str, Any]:
         found = principal(request, claims, "devices.remote_control")
-        here = zone_holder(found, request, body.device_id, zone_id)
+        here = zone_device(found, request, body.device_id, zone_id)
         position = Position(
             song_index=body.song_index,
             offset_ms=body.offset_ms,

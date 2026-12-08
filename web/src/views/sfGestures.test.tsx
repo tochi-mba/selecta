@@ -9,6 +9,7 @@ import { fakeBackend, seam, songs, status } from '../test/backend';
 import { Mix } from './Mix';
 import { MixSetup } from './MixSetup';
 import { Studio } from './Studio';
+import { fs, SOURCE } from '../test/sheets';
 
 /**
  * SF-0243-02 provisional visuals: a drag or a move on its way is drawn apart from the committed
@@ -232,10 +233,7 @@ describe('SF-0243-03 cancel paths', () => {
 
 // ---- touch boundaries --------------------------------------------------------------------------
 
-type Fs = { readFileSync(path: string, encoding: 'utf8'): string };
-const node = (globalThis as unknown as { process: { cwd(): string; getBuiltinModule(id: string): unknown } }).process;
-const fs = node.getBuiltinModule('node:fs') as Fs;
-const sheet = (name: string) => fs.readFileSync(`${node.cwd()}/src/${name}`, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+const sheet = (name: string) => fs.readFileSync(`${SOURCE}${name}`, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
 const touchAction = (css: string, selector: string) => {
   const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   return [...css.matchAll(new RegExp(`(?:^|[}\\s,])${escaped}\\s*\\{([^}]*)\\}`, 'g'))]

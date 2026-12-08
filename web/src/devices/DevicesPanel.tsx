@@ -1,3 +1,6 @@
+import { thisDeviceId } from '../storage';
+import { errorText } from '../errors';
+import type { Api } from '../cloud/api';
 import { CSSProperties, FormEvent, KeyboardEvent, ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Badge, Notice, SettingsCard } from '../cloud/AccountLayout';
 import { Action } from '../ui/controls';
@@ -6,7 +9,7 @@ import { ELLIPSIS, relativeTime, userLocale } from '../ui/format';
 import { Icon, IconName } from '../ui/Icon';
 import { showToast } from '../ui/toasts';
 import { useVisiblePoll } from '../ui/useVisiblePoll';
-import { Api, Device, DEVICE_REGISTERED } from './usePlaybackDevice';
+import { Device, DEVICE_REGISTERED } from './playbackWire';
 import { flagOn } from '../flags';
 import { feelOn } from '../feel/root';
 import { FOLD_FALLBACK_MS } from '../rooms/feelHooks';
@@ -33,7 +36,7 @@ const KINDS: Record<string, string> = { laptop: 'Computer', desktop: 'Computer',
 const KIND_ICONS: Record<string, IconName> = { phone: 'phone', tablet: 'tablet' };
 
 /** This device first, then the most recently active. */
-export function inOrder<T extends Pick<Device, 'this_device' | 'last_seen_at'>>(devices: T[]): T[] {
+function inOrder<T extends Pick<Device, 'this_device' | 'last_seen_at'>>(devices: T[]): T[] {
   return [...devices].sort((a, b) => Number(b.this_device) - Number(a.this_device) || b.last_seen_at - a.last_seen_at);
 }
 
@@ -91,7 +94,7 @@ export function DevicesPanel({ api, workspaceId, notice = '', titled = true }: {
   const [defaultId, setDefaultId] = useState<string | null>(null);
   const [songs, setSongs] = useState<Map<string, number> | null>(null);
   const speakerChoice = flagOn('devices.remote_control');
-  const [thisDevice, setThisDevice] = useState<string | null>(() => { try { return localStorage.getItem(`selecta.device.${workspaceId}`); } catch { return null; } });
+  const [thisDevice, setThisDevice] = useState<string | null>(() => { return thisDeviceId(workspaceId); });
   // ADR-0477: the row just renamed shows its new name arriving in place
   const [renamedNow, setRenamedNow] = useState<string | null>(null);
   // devices signed out from here, until the next read says whether they are still listed; and those
@@ -118,7 +121,7 @@ export function DevicesPanel({ api, workspaceId, notice = '', titled = true }: {
         const held = await api<{ devices: { device_id: string; songs: number }[] }>('/local-media/holdings', {}, workspaceId).catch(() => null);
         if (held) setSongs(new Map(held.devices.map((one) => [one.device_id, one.songs])));
       }
-    } catch (problem) { setError((problem as Error).message); }
+    } catch (problem) { setError(errorText(problem)); }
   }, [api, thisDevice, workspaceId, speakerChoice]);
   useEffect(() => { void load(); }, [load]);
   useVisiblePoll(load, 15_000);
@@ -144,7 +147,7 @@ export function DevicesPanel({ api, workspaceId, notice = '', titled = true }: {
       stopEditing(device);
       showToast(`Renamed to ${next}.`);
       await load();
-    } catch (problem) { setRenameError((problem as Error).message); }
+    } catch (problem) { setRenameError(errorText(problem)); }
   };
   /** ADR-0475: make a device the default speaker, or stop it being one. Nothing playing moves. */
   const chooseDefault = async (device: Device | null) => {
@@ -152,7 +155,7 @@ export function DevicesPanel({ api, workspaceId, notice = '', titled = true }: {
       await api('/devices/default-speaker', { method: 'PUT', body: JSON.stringify({ device_id: device?.id ?? null }) }, workspaceId);
       setDefaultId(device?.id ?? null);
       showToast(device ? `${device.name} is your default speaker. Used the next time nothing is playing.` : 'No default speaker. SelectaDJ asks where to play when more than one device could.');
-    } catch (problem) { showToast((problem as Error).message || 'Couldn’t change the default speaker.', { tone: 'problem' }); }
+    } catch (problem) { showToast(errorText(problem) || 'Couldn’t change the default speaker.', { tone: 'problem' }); }
   };
   /** Kept before the list is read again, so a device the server stops listing folds away. */
   const noteSignedOut = (device: Device, order: number) => {

@@ -33,8 +33,8 @@ import sqlalchemy as sa
 from sqlalchemy.engine import Connection
 
 from selecta.ai.registry import Deployment, DeploymentStatus, Prices, Tier, set_status
-from selecta.ai.schema import ai_concurrency, ai_spend_daily, insert_ignore
-from selecta.persistence import db_now, new_id
+from selecta.ai.schema import ai_concurrency, ai_spend_daily
+from selecta.persistence import db_now, insert_ignore, new_id
 
 
 class SpendRefused(Exception):
@@ -169,7 +169,7 @@ def renew_lease(conn: Connection, lease_id: str, ttl_seconds: float) -> bool:
     """Extend a live lease; False if it already expired and may belong to someone else."""
     now = db_now(conn)
     # Whether a row changed is read from RETURNING, not `rowcount`, which psycopg can report as
-    # -1 (as `ai.schema.insert_ignore` found).
+    # -1 (as `persistence.insert_ignore` found).
     return (
         conn.execute(
             sa.update(ai_concurrency)
@@ -508,7 +508,7 @@ def reserve(
     other, _ = _other_days(conn, day)
     cap = min(policy.daily_cap_usd, policy.monthly_cap_usd - other)
     # Whether a row changed is read from RETURNING, not `rowcount`, which psycopg can report as
-    # -1 (as `ai.schema.insert_ignore` found).
+    # -1 (as `persistence.insert_ignore` found).
     admitted = (
         conn.execute(
             sa.update(ai_spend_daily)

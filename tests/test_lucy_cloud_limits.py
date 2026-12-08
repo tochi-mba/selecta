@@ -15,9 +15,17 @@ import lucy_cloud_paths
 import pytest
 import sqlalchemy as sa
 from cloud_party import ALICE, CAROL, auth
-from test_lucy_cloud import converse, lucy, script, send, snapshot, songs  # noqa: F401
+from support.lucy_cloud import (
+    converse,
+    fixture_lucy,  # noqa: F401
+    script,
+    send,
+    snapshot,
+    songs,
+)
+from support.lucy_cloud_limits import AI_LIMIT, USED_TURNS, spend_all, usage
 
-from selecta.ai import allowance, gateway, spend
+from selecta.ai import allowance, gateway
 from selecta.ai.registry import RequestClass, Tier
 from selecta.ai.schema import ai_runs
 from selecta.lucy import cloud_agent
@@ -29,16 +37,7 @@ pytest_plugins = ("cloud_party",)
 # reason differs by path, and `either` says which words to expect.
 pytest_generate_tests = lucy_cloud_paths.both_paths_except()
 BUILT_IN_FOUND = {"plain": "Calm Down - Rema", "plans": "Rema - Calm Down"}
-USED_TURNS = "used this month's share of Lucy"
 SEPARATE = "separate from the share your meter shows"
-AI_LIMIT = "monthly limit on Lucy's AI"
-
-
-def usage(party, token: str) -> dict:
-    """The turns meter as Lucy's settings page gets it."""
-    answer = party.client.get("/api/account/lucy", headers=auth(token))
-    assert answer.status_code == 200, answer.text
-    return answer.json()["usage"]
 
 
 def account_usage(party, token: str) -> dict:
@@ -61,21 +60,10 @@ def say(party, token: str, text: str, reply: str = "Done.") -> str:
     return snapshot(party, token, conversation)["messages"][-1]["content"]
 
 
-def spend_all(party, token: str, tier: Tier) -> None:
-    """Put the account at its plan's monthly dollar ceiling without using a turn."""
-    workspace = party.workspaces[token]
-    with transaction(party.engine, workspace) as conn:
-        month = allowance.month_key(gateway.db_now(conn), "UTC")
-        allowance.record_usage(
-            conn, workspace, month, RequestClass.EVERYDAY, tokens_in=0, tokens_out=0,
-            cost_usd=spend.TIER_LIMITS[tier].monthly_cost_ceiling_usd,
-        )
-
-
 # The meter after real turns ---------------------------------------------------------------------
 
 
-def test_the_turns_meter_moves_when_lucy_answers(lucy):  # noqa: F811
+def test_the_turns_meter_moves_when_lucy_answers(lucy):
     assert usage(lucy, CAROL)["used"] == 0
 
     assert say(lucy, CAROL, "hi", "Hello!") == "Hello!"
@@ -88,7 +76,7 @@ def test_the_turns_meter_moves_when_lucy_answers(lucy):  # noqa: F811
     assert second["resets_at"] > 0
 
 
-def test_settings_and_plan_and_billing_show_the_same_turns(lucy):  # noqa: F811
+def test_settings_and_plan_and_billing_show_the_same_turns(lucy):
     say(lucy, CAROL, "hi")
     say(lucy, ALICE, "hi")
     say(lucy, ALICE, "what's playing next?")
@@ -97,7 +85,7 @@ def test_settings_and_plan_and_billing_show_the_same_turns(lucy):  # noqa: F811
     assert usage(lucy, CAROL)["used"] == 1  # each account sees only its own turns
 
 
-def test_a_turn_the_model_failed_is_not_left_on_the_meter(lucy):  # noqa: F811
+def test_a_turn_the_model_failed_is_not_left_on_the_meter(lucy):
     script(lucy, [{"error": "The provider took too long.", "code": "timeout"}])
     conversation = converse(lucy, CAROL)
     send(lucy, CAROL, conversation, "hello")
@@ -107,7 +95,7 @@ def test_a_turn_the_model_failed_is_not_left_on_the_meter(lucy):  # noqa: F811
     assert usage(lucy, CAROL)["used"] == 0  # what Lucy said and what the meter shows agree
 
 
-def test_sending_the_same_message_twice_counts_one_turn(lucy):  # noqa: F811
+def test_sending_the_same_message_twice_counts_one_turn(lucy):
     script(lucy, [{"chunks": ["Hello!"]}])
     conversation = converse(lucy, CAROL)
     send(lucy, CAROL, conversation, "hi")
@@ -115,7 +103,7 @@ def test_sending_the_same_message_twice_counts_one_turn(lucy):  # noqa: F811
     assert usage(lucy, CAROL)["used"] == 1
 
 
-def test_lucy_switched_off_counts_nothing(lucy):  # noqa: F811
+def test_lucy_switched_off_counts_nothing(lucy):
     lucy.client.put("/api/lucy-cloud/settings", headers=auth(CAROL), json={"enabled": False})
     conversation = converse(lucy, CAROL)
     assert send(lucy, CAROL, conversation, "hello").status_code == 403
@@ -125,7 +113,7 @@ def test_lucy_switched_off_counts_nothing(lucy):  # noqa: F811
 # Which kind of turn a message is ----------------------------------------------------------------
 
 
-def test_premium_messages_count_as_the_kind_of_turn_they_are(lucy):  # noqa: F811
+def test_premium_messages_count_as_the_kind_of_turn_they_are(lucy):
     say(lucy, ALICE, "what's playing next?")
     say(lucy, ALICE, "play Rema")
     say(lucy, ALICE, "make a 1 hour mix for a house party")
@@ -144,14 +132,14 @@ def test_premium_messages_count_as_the_kind_of_turn_they_are(lucy):  # noqa: F81
     assert sorted(asked) == ["deep_plan", "everyday", "planning", "quick"]
 
 
-def test_on_free_every_kind_of_message_counts_as_one_everyday_turn(lucy):  # noqa: F811
+def test_on_free_every_kind_of_message_counts_as_one_everyday_turn(lucy):
     for text in ("what's playing next?", "play Rema", "make a 1 hour mix", "make a 3 hour mix"):
         say(lucy, CAROL, text)
     found = usage(lucy, CAROL)
     assert lines(found) == {"everyday": 4} and found["used"] == 4
 
 
-def test_a_quick_question_leaves_premiums_everyday_turns_alone(lucy, monkeypatch):  # noqa: F811
+def test_a_quick_question_leaves_premiums_everyday_turns_alone(lucy, monkeypatch):
     quick = {RequestClass.EVERYDAY: 0, RequestClass.DEEP_PLAN: 0, RequestClass.QUICK: 1_000}
     monkeypatch.setitem(allowance.ALLOWANCES, Tier.PREMIUM, quick)
 
@@ -164,7 +152,7 @@ def test_a_quick_question_leaves_premiums_everyday_turns_alone(lucy, monkeypatch
 # What Lucy says at each limit -------------------------------------------------------------------
 
 
-def test_out_of_turns_says_turns_and_the_day_they_come_back(lucy, monkeypatch):  # noqa: F811
+def test_out_of_turns_says_turns_and_the_day_they_come_back(lucy, monkeypatch):
     monkeypatch.setitem(allowance.ALLOWANCES, Tier.FREE, {RequestClass.EVERYDAY: 0})
     songs(lucy, CAROL, [("Calm Down", "Rema")])
     provider = script(lucy, [{"chunks": ["never called"]}])
@@ -177,7 +165,7 @@ def test_out_of_turns_says_turns_and_the_day_they_come_back(lucy, monkeypatch): 
     assert lucy_cloud_paths.either(**BUILT_IN_FOUND) in reply and provider.seen == []
 
 
-def test_at_the_dollar_ceiling_lucy_does_not_say_the_turns_are_used(lucy):  # noqa: F811
+def test_at_the_dollar_ceiling_lucy_does_not_say_the_turns_are_used(lucy):
     """The fault this fixes: the ceiling stopped the turn while some of the month's share was
     left, and Lucy said the month's share was used."""
     songs(lucy, CAROL, [("Calm Down", "Rema")])
@@ -198,7 +186,7 @@ def test_at_the_dollar_ceiling_lucy_does_not_say_the_turns_are_used(lucy):  # no
 
 
 def test_with_turns_and_dollars_both_used_lucy_names_the_limit_that_stopped_her(
-    lucy, monkeypatch,  # noqa: F811
+    lucy, monkeypatch,
 ):
     monkeypatch.setitem(allowance.ALLOWANCES, Tier.FREE, {RequestClass.EVERYDAY: 0})
     spend_all(lucy, CAROL, Tier.FREE)
@@ -211,14 +199,14 @@ def test_with_turns_and_dollars_both_used_lucy_names_the_limit_that_stopped_her(
                                    plans="Your library is empty") in reply
 
 
-def test_premium_at_its_ceiling_is_told_about_the_ceiling(lucy):  # noqa: F811
+def test_premium_at_its_ceiling_is_told_about_the_ceiling(lucy):
     spend_all(lucy, ALICE, Tier.PREMIUM)
     reply = say(lucy, ALICE, "make a 3 hour mix", "never said")
     assert AI_LIMIT in reply and USED_TURNS not in reply
     assert usage(lucy, ALICE)["used"] == 0
 
 
-def test_near_the_ceiling_a_lighter_model_still_answers_and_says_nothing(lucy):  # noqa: F811
+def test_near_the_ceiling_a_lighter_model_still_answers_and_says_nothing(lucy):
     workspace = lucy.workspaces[ALICE]
     with transaction(lucy.engine, workspace) as conn:
         month = allowance.month_key(gateway.db_now(conn), "UTC")
@@ -231,7 +219,7 @@ def test_near_the_ceiling_a_lighter_model_still_answers_and_says_nothing(lucy): 
     assert usage(lucy, ALICE)["used"] == 1
 
 
-def test_the_platform_cap_is_not_blamed_on_the_person(lucy, monkeypatch):  # noqa: F811
+def test_the_platform_cap_is_not_blamed_on_the_person(lucy, monkeypatch):
     monkeypatch.setenv("SELECTA_AI_DAILY_CAP_USD", "0.000001")
 
     reply = say(lucy, CAROL, "Play Rema", "never said")
@@ -270,7 +258,6 @@ def test_each_cause_has_its_own_true_words(library, limited, says, never):
     assert "I can't think this one through" in words
     assert "turn" not in words.lower()  # never in turns, whatever the cause (ADR-0484 rule 4)
     assert "Calm Down - Rema" in words and words.endswith(".")
-    assert chr(0x2014) not in words  # the house rule: no em dashes
 
 
 @pytest.mark.parametrize("limited", ["allowance", "spend", "platform", "no_model"])

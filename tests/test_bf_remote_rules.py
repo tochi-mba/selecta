@@ -6,13 +6,12 @@
 - 69: only the person whose device is the speaker steers it; a signed-out device loses control.
 """
 
-# ruff: noqa: F811 -- imported pytest fixtures are intentionally requested by test arguments.
 
 from __future__ import annotations
 
 import pytest
-from cloud_party import ALICE, auth, party  # noqa: F401
-from test_cloud_playback_fakes import OTHER_USER, USER, WORKSPACE, follow_clock
+from cloud_party import ALICE, auth
+from support.cloud_playback_fakes import OTHER_USER, USER, WORKSPACE, follow_clock
 
 from selecta.persistence import transaction
 from selecta.playback import commands, default_speaker, devices, fencing, session
@@ -28,6 +27,8 @@ from selecta.playback.model import (
 )
 from selecta.playback.schema import devices as devices_table
 from selecta.playback.session import CommandStatus
+
+pytest_plugins = ("cloud_party",)
 
 
 @pytest.fixture

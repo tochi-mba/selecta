@@ -167,7 +167,7 @@ export function MustHaveSurvey({ api, account, now = Date.now }: { api: Api; acc
 /** The four questions. The first is a group of four choices and must be answered; the other
  * three are text, each optional and at most `MAX_ANSWER` characters. What is typed is kept for
  * this visit, so a failed send or a closed drawer loses nothing. */
-export function SurveyForm({ api, userId, workspaceId, onClose, onAnswered }: {
+function SurveyForm({ api, userId, workspaceId, onClose, onAnswered }: {
   api: Api;
   userId: string;
   workspaceId: string;

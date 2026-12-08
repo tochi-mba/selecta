@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-/** The one cutover notice for grandfathered hosted accounts (ADR-0465 BF-0465-04).
+/** The one cutover notice for grandfathered hosted accounts (ADR-0465).
  *
  * Calm on purpose: what is still theirs and the one thing that changed, in one line. No countdown,
  * no deprecation words, no pressure. Once dismissed it never comes
@@ -42,7 +42,7 @@ function noteKind(accountId: string, storedBytes: number): 'grandfathered' | 'gr
   }
 }
 
-/** One line in the notices above the page, with Dismiss (T-20261124-a096). It was a card of three
+/** One line in the notices above the page, with Dismiss. It was a card of three
  * paragraphs that pushed every page's own content below the fold until dismissed, and with
  * cloud.status_line it floated over the page heading; the one-line form, once only under
  * cloud.page_layout, is now the only one. */

@@ -1,6 +1,6 @@
+import { thisDeviceId } from '../storage';
 import type { MixData, Request } from '../api';
 import { flagListed } from '../flags';
-import { deviceId } from './currentMix';
 import type { RecipeStore } from './recipeStore';
 import { canHeal, classify } from './resilientRequest';
 import { currentGrouping } from './songVersions';
@@ -18,7 +18,7 @@ import { currentGrouping } from './songVersions';
 export const accountMixesOn = (): boolean => flagListed('cloud.brain') && flagListed('cloud.account_mixes');
 
 /** The calls the account answers, by method and route (paths without /api). */
-export const ACCOUNT_ROUTES: ReadonlyArray<[string, RegExp]> = [
+const ACCOUNT_ROUTES: ReadonlyArray<[string, RegExp]> = [
   ['GET', /^\/mix$/],
   ['GET', /^\/drafts$/],
   ['GET', /^\/drafts\/names$/],
@@ -45,7 +45,7 @@ const CHANGES_CURRENT: ReadonlyArray<[string, RegExp]> = [
 ];
 
 function withDevice(method: string, route: string, query: string, workspaceId: string | undefined): string {
-  const device = workspaceId ? deviceId(workspaceId) : null;
+  const device = workspaceId ? thisDeviceId(workspaceId) : null;
   const search = new URLSearchParams(query);
   if (!device || search.has('draft') || !CHANGES_CURRENT.some(([verb, path]) => verb === method && path.test(route))) return query;
   search.set('device_id', device);

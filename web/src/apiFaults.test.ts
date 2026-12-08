@@ -1,4 +1,4 @@
-// SF-0242-05: fault injection for the words a failed request shows. Each fault is made at the
+// Fault injection for the words a failed request shows. Each fault is made at the
 // fetch boundary, and each message must name what went wrong and a safe next step, never a
 // developer's words like "TypeError", "Internal Server Error" or a bare status code.
 import { afterEach, describe, expect, it, vi } from 'vitest';

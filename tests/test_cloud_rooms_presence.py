@@ -14,9 +14,9 @@ import time
 import pytest
 import sqlalchemy as sa
 from cloud_helpers import cloud_settings
-from cloud_party import ALICE, ORIGIN, People, auth, party  # noqa: F401
+from cloud_party import ALICE, ORIGIN, People, auth
 from fastapi.testclient import TestClient
-from test_cloud_rooms_fakes import HOST, OTHER_HOST, PEPPER, follow_clock, make_rooms
+from support.cloud_rooms_fakes import HOST, OTHER_HOST, PEPPER, follow_clock, make_rooms
 
 from selecta.api_cloud import create_cloud_app
 from selecta.persistence import transaction
@@ -26,7 +26,8 @@ from selecta.rooms.errors import Refusal, RoomError
 from selecta.rooms.schema import display_pairings
 from selecta.rooms.views import DISPLAY_ONLINE_SECONDS, GUEST_ONLINE_SECONDS, is_online
 
-# ruff: noqa: F811 -- the imported `party` fixture is requested by test arguments.
+pytest_plugins = ("cloud_party",)
+
 
 
 @pytest.fixture

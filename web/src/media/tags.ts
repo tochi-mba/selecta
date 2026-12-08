@@ -8,7 +8,7 @@
  * (`tagFill`). */
 export const TAGS_READ = 2;
 
-export type FileTags = { title?: string; artist?: string; album?: string; genre?: string; year?: number };
+type FileTags = { title?: string; artist?: string; album?: string; genre?: string; year?: number };
 
 /** The text fields read straight from a tag, before genre and year are tidied (`finish`). */
 type RawTags = { title?: string; artist?: string; album?: string; genre?: string[]; year?: string };

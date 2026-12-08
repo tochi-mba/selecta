@@ -88,7 +88,7 @@ class SeamReport(BaseModel):
     memory learns the member's ratings by; a device from before this sends none."""
     measures: dict[Literal["kick lag ms", "switch step lu"], Measure] | None = None
     """The audit's numbers no check judges yet (`AuditReport.measures`), kept on the record as a
-    Desktop seam keeps them; a device from before this sends none (T-20261201-4fff)."""
+    Desktop seam keeps them; a device from before this sends none."""
 
     @model_validator(mode="after")
     def sensible(self) -> SeamReport:

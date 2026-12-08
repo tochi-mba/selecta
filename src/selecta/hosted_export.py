@@ -294,7 +294,7 @@ def stored_exports(engine: Engine, workspace_id: str, *, client, buckets) -> dic
     15-minute download link: `{"exports": [{"id", "created_at", "size_bytes", "seconds",
     "expires_at", "url"}]}`.
 
-    It belongs to `cloud.stored_media`, not the hosted grant (T-20261125-d37b): the grant gates
+    It belongs to `cloud.stored_media`, not the hosted grant: the grant gates
     new processing, never a customer's access to files they already have, so with hosted
     storage switched off for the account its exports stay downloadable until their plan's
     retention ends them (`storage.export_expiry`). Originals download through

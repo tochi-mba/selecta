@@ -1,7 +1,8 @@
+import { Problem } from './ui';
 import { FormEvent, useState } from 'react';
 import { DataTable } from '../ui/DataTable';
 import { AdminFetch, post, Reading, when } from './adminApi';
-import { Command, Failure, Fresh, Panel, useLoad } from './parts';
+import { Command, Fresh, Panel, useLoad } from './parts';
 
 type Job = { id: string; workspace_id: string; type: string; pool: string; lane: string; state: string; attempt_count: number; error_class: string | null; error_detail: string | null; est_cost_s: number; actual_cost_s: number | null; created_at: number; waiting_reason?: string | null };
 type Attempt = { id: string; worker_id: string | null; started_at: number; ended_at: number | null; outcome: string | null; error_class: string | null; cost_s: number | null; lease_expires_at: number | null };
@@ -28,7 +29,7 @@ export function JobsPage({ api, can }: { api: AdminFetch; can: (permission: stri
           ))}
           <button className="primary">Search</button>
         </form>
-        <Failure error={jobs.error} />
+        <Problem error={jobs.error} />
         <DataTable stacked="auto" caption="Jobs" rows={jobs.data?.jobs ?? []} rowKey={(j) => j.id} onPick={(j) => setPicked(j.id)} pickLabel={(j) => `Open job ${j.id}`}
           empty="No jobs match."
           columns={[{ key: 'id', label: 'Job', render: (j) => j.id.slice(0, 13) }, { key: 'type', label: 'Type' }, { key: 'state', label: 'State', render: (j) => j.waiting_reason ? <span>{j.state} <small className="admin-warning">{j.waiting_reason}</small></span> : j.state },
@@ -52,7 +53,7 @@ function JobDetail({ api, jobId, can, onChanged }: { api: AdminFetch; jobId: str
   const job = detail.data?.job;
   return (
     <Panel title={`Job ${jobId.slice(0, 13)}`}>
-      <Failure error={detail.error} />
+      <Problem error={detail.error} />
       {notice && <p role="status">{notice}</p>}
       {job && <>
         <dl className="admin-facts">
@@ -86,7 +87,7 @@ export function Workers({ api, canDrain }: { api: AdminFetch; canDrain: boolean 
   const run = async (id: string, command: string, reason: string) => { await api(`/admin/workers/${id}/${command}`, post({ reason })); await workers.reload(); };
   return (
     <Panel title="Workers">
-      <Failure error={workers.error} />
+      <Problem error={workers.error} />
       <DataTable stacked="auto" caption="Workers" rows={workers.data?.workers ?? []} rowKey={(w) => w.id} empty="No workers registered."
         columns={[{ key: 'id', label: 'Worker' }, { key: 'pool', label: 'Pool' }, { key: 'slots', label: 'Slots', numeric: true },
           { key: 'last_seen', label: 'Last seen', render: (w) => <Fresh reading={w.last_seen} format={(v) => when(v)} /> },

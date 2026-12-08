@@ -302,7 +302,7 @@ PREMIUM_2 = replace(
     ),
 )
 
-# --- v3: Free, Plus and Pro (PR #210 Phase 6) ---------------------------------------------------
+# --- v3: Free, Plus and Pro ----------------------------------------------------------------------
 #
 # The ids stay "standard" and "premium" (subscriptions, the price map and Lucy's tables key on
 # them); members see Plus and Pro. Rooms come in two sizes: Plus has two Hangout Rooms a month
@@ -561,7 +561,7 @@ def problems(registry: Mapping[str, flags.Flag] | None = None) -> list[str]:
             found.append(f"{flag_id} is core, so every plan has it; no plan can leave it out")
     found += _requires_problems(gated, registry)
     found += _lucy_usage_problems()
-    # The per-venue business plan sits beside these plans, never in CATALOGUE (BZ-0441-03). A
+    # The per-venue business plan sits beside these plans, never in CATALOGUE. A
     # registry without the Business area (a hand-made test registry) has no business plan.
     if "business.signups" in registry:
         from selecta.business import plan_catalogue
@@ -750,8 +750,8 @@ LUCY_USAGE_1 = LucyUsageVersion(
 # is about $0.0005 on Haiku, $0.010 on Sonnet and $0.025 on Opus, and the hybrid map answers
 # quick turns on Haiku and Pro's everyday turns on Sonnet instead of Opus.
 #
-# It is NOT in `LUCY_USAGE` yet, so nothing meters against it: the sizes are the owner's call
-# (T-20261125-4771), and ADR-0487 rule 10 asks for the price-change measurement first. Add it
+# It is NOT in `LUCY_USAGE` yet, so nothing meters against it: the sizes are the owner's call,
+# and ADR-0487 rule 10 asks for the price-change measurement first. Add it
 # to `LUCY_USAGE` with that measurement (`audit.lucy_price_baseline --write`).
 LUCY_USAGE_2 = LucyUsageVersion(
     version=2,

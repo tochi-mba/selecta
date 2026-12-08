@@ -12,11 +12,13 @@ import time
 from types import SimpleNamespace
 
 import pytest
-from fastapi.testclient import TestClient
-from test_api_contracts import _add, _somewhere_for_files  # noqa: F401 - shared fixture
+from support.api_contracts import (
+    _add,
+    fixture_somewhere_for_files,  # noqa: F401
+)
+from support.desktop_api import desktop_client
 
 from selecta import db
-from selecta.api import create_app
 from selecta.config import Settings
 
 
@@ -34,7 +36,7 @@ def _songs_load_without_audio(monkeypatch):
 
 
 def _server(home):
-    return TestClient(create_app(Settings(home), home / "no-web"))
+    return desktop_client(Settings(home))
 
 
 def _library(home, count=5):

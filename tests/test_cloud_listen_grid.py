@@ -5,10 +5,14 @@ said "Beat grid unavailable" though the cloud studio had measured every beat (st
 2026-11-30). The grid route sends the Desktop's song detail numbers: beats, bars, sections.
 """
 
-# ruff: noqa: F811  (each test takes the `cloud` fixture imported below)
 from __future__ import annotations
 
-from test_cloud_brain_routes import ALICE, _auth, _infos, cloud  # noqa: F401  (the fixture)
+from support.cloud_brain_routes import (
+    ALICE,
+    _auth,
+    _infos,
+    fixture_cloud,  # noqa: F401
+)
 
 
 def test_a_measured_song_answers_its_beats_bars_and_sections(cloud):

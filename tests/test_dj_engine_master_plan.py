@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import sqlalchemy as sa
 from brain_helpers import song_info
-from test_cloud_rooms_fakes import HOST, FakeNowPlaying, make_rooms
+from support.cloud_rooms_fakes import HOST, FakeNowPlaying, make_rooms
 
 from selecta.analysis.key import camelot_energy_boost
 from selecta.cloud_brain import planning
@@ -222,7 +222,7 @@ def test_all_new_pro_dj_moves_render_and_pass_audio_audit():
 
 
 def test_beam_move_variety_avoids_repeating_signature_fx_back_to_back():
-    from test_transition_craft_2 import pairs
+    from support.transition_craft_2 import pairs
 
     from selecta.planner_core.beam import SIGNATURE_FX_MOVES, _best_move, _Cues
 

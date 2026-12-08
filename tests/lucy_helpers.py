@@ -17,7 +17,7 @@ from fastapi.testclient import TestClient
 from selecta.api import create_app
 from selecta.config import SAMPLE_RATE, Settings
 from selecta.lucy import agent, readiness
-from selecta.planner.memory import RULES_VERSION
+from selecta.planner_core.memory import RULES_VERSION
 from selecta.seam_kinds import SeamRequest
 from selecta.seams import SeamStore
 

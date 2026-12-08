@@ -1,5 +1,5 @@
 import { expect, Page, test } from '@playwright/test';
-import { build } from 'vite';
+import { bundleOf, loadBundle } from './bundled';
 
 // BF-0458-06 (ADR-0458): the local media cache under storage pressure, in a real browser.
 //
@@ -14,17 +14,7 @@ import { build } from 'vite';
 let bundle = '';
 
 test.beforeAll(async () => {
-  const built = await build({
-    configFile: false,
-    logLevel: 'silent',
-    build: {
-      write: false,
-      minify: false,
-      lib: { entry: new URL('./mediaPressureEntry.ts', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'), formats: ['iife'], name: 'SelectaMedia' },
-    },
-  });
-  const outputs = (Array.isArray(built) ? built : [built]) as { output: { code?: string }[] }[];
-  bundle = outputs[0].output.map((chunk) => chunk.code ?? '').join('\n');
+  bundle = await bundleOf('./mediaPressureEntry.ts', 'SelectaMedia');
   expect(bundle).toContain('QuotaExceededError');
 });
 
@@ -33,7 +23,7 @@ test.beforeAll(async () => {
 async function mediaPage(page: Page) {
   await page.route('**/e2e/storage-pressure', (route) => route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>media</title>' }));
   await page.goto('/e2e/storage-pressure');
-  await page.addScriptTag({ content: bundle });
+  await loadBundle(page, bundle, 'SelectaMedia');
   await page.evaluate(async () => {
     await new Promise<void>((done) => {
       const gone = indexedDB.deleteDatabase('selecta-media-ws-pressure-ws');

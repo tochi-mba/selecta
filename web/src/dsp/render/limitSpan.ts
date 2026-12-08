@@ -18,9 +18,9 @@ import { type Curve, heardWarp, type Part, SAMPLE_RATE, samplesOf, type Transiti
 /** Seconds added at each end of the stretch for filter ringing and the pocket nudge. */
 export const PAD = 0.05;
 /** The player's join at each end of a clip: the limiter's gain is exactly 1 over it. */
-export const JOIN_SECONDS = 0.03;
+const JOIN_SECONDS = 0.03;
 /** peakLimit's release: its look-ahead, and its ease back to 1 near the edges. */
-export const RELEASE_MS = 80;
+const RELEASE_MS = 80;
 const FLAT = 1e-9;
 /** effects.ts echoTail makes repeats while their level is above this. */
 const ECHO_QUIET = 0.01;
@@ -45,7 +45,7 @@ function deviates(curve: Curve, value: number, first: number, last: number): Str
 
 /** How long the echo rings past its send: the repeats above 1% times the delay, which is the tail
  * itself (`echo_tail` stops at the same 1%); measured, the span ends the pad past the tail's last
- * sound (limitSpan.test.ts, tests/test_limit_span_tails.py; T-20261204-2b28). */
+ * sound (limitSpan.test.ts, tests/test_limit_span_tails.py). */
 function echoSeconds(part: Part): number {
   if (!part.echo) return 0;
   let repeats = 0;

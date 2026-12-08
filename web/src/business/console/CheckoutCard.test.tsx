@@ -1,5 +1,5 @@
 // The business checkout and the play-log export call their server routes in the organisation's
-// workspace (ADR-0447 BZ-0447-06, ADR-0449 BZ-0449-06).
+// workspace (ADR-0447, ADR-0449).
 import { render, screen, waitFor } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import userEvent from '@testing-library/user-event';

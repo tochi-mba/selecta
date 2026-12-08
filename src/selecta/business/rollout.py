@@ -33,7 +33,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from selecta import flags
-from selecta.flags.matching import SEGMENT_KEYS, Rule, RuleKind
+from selecta.flags.flip_guard import is_catch_all_off
+from selecta.flags.matching import Rule, RuleKind
 
 SIGNUPS = "business.signups"
 ROOT = Path(__file__).resolve().parents[3]
@@ -41,7 +42,7 @@ REGISTER = ROOT / "docs" / "verification" / "bz-gate-register.md"
 GO_RECORD = ROOT / "docs" / "verification" / "bz-go-no-go-record.md"
 ADR_DIR = ROOT / "docs" / "adr"
 
-# Tasks that must be Implemented before selling (BZ-0441-09).
+# Tasks that must be Implemented before selling.
 SELLING_PREREQUISITES = {
     "BZ-0449-11": "the hard legal gate (a lawyer's written view, recorded by the owner)",
     "BZ-0447-15": "the Stripe test-mode staging run and accountant review",
@@ -295,11 +296,6 @@ def current_phase(
 # --- The selling switch ------------------------------------------------------------------------
 
 
-def _is_catch_all_off(rule: Rule) -> bool:
-    return (rule.enabled and not rule.problems and rule.kind == RuleKind.PERCENTAGE
-            and rule.params.get("percent") == 0 and not (SEGMENT_KEYS & set(rule.params)))
-
-
 def broad_reasons(rules: Sequence[Rule], *, build_on: bool) -> list[str]:
     """How these `business.signups` rules could switch selling on for people who are not a named
     pilot. Empty when only named workspaces or users get it."""
@@ -314,7 +310,7 @@ def broad_reasons(rules: Sequence[Rule], *, build_on: bool) -> list[str]:
             found.append(f"rule {position} switches selling on for a whole segment")
         elif rule.kind == RuleKind.SCHEDULE and rule.params.get("on", True) is True:
             found.append(f"rule {position} switches selling on for everyone on a schedule")
-    if build_on and (not enabled or not _is_catch_all_off(enabled[-1])):
+    if build_on and (not enabled or not is_catch_all_off(enabled[-1])):
         found.append("selling is on in this build and no catch-all off rule (a 0% percentage "
                      "rule with no conditions) closes it for everyone who is not a named pilot")
     return found
@@ -326,7 +322,7 @@ def check_signups_rules(
     build_on: bool,
     gate_s: Decision,
 ) -> list[str]:
-    """Every reason this `business.signups` rule change must be refused (BZ-0441-09)."""
+    """Every reason this `business.signups` rule change must be refused."""
     broad = broad_reasons(proposed, build_on=build_on)
     if not broad or not gate_s.no_go:
         return []
@@ -396,17 +392,18 @@ def _phase_dict(phase: Phase) -> dict[str, str]:
 
 
 def main(argv: Iterable[str] | None = None) -> int:
+    """The command's report; it prints, so each print carries a T201 noqa."""
     del argv
     found = report()
-    print(f"Phase {found['phase']['id']}: {found['phase']['title']}")
+    print(f"Phase {found['phase']['id']}: {found['phase']['title']}")  # noqa: T201
     for name in ("gate_p", "gate_s"):
         decision = found[name]
-        print(f"Gate {name[-1].upper()}: {decision['verdict']} ({len(decision['reasons'])} "
-              "reasons)")
+        reasons = len(decision["reasons"])
+        print(f"Gate {name[-1].upper()}: {decision['verdict']} ({reasons} reasons)")  # noqa: T201
         for reason in decision["reasons"]:
-            print(f"  - {reason}")
+            print(f"  - {reason}")  # noqa: T201
     refusals = found["signups"]["refusals"]
-    print("Selling switch: " + ("refused" if refusals else "no broad opening"))
+    print("Selling switch: " + ("refused" if refusals else "no broad opening"))  # noqa: T201
     return 1 if refusals else 0
 
 

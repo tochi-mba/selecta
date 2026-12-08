@@ -389,7 +389,7 @@ def test_a_seams_identity_leaves_out_what_the_engine_decides():
 
 
 def test_a_seam_made_again_for_a_new_render_version_is_not_charged(tmp_path, monkeypatch):
-    import test_hosted_pairs as world_of
+    import support.hosted_pairs as world_of
 
     from selecta import hosted_caps, hosted_pairs
     from selecta.scheduling.policy import Lane
@@ -435,7 +435,7 @@ def test_a_seam_made_again_for_a_new_render_version_is_not_charged(tmp_path, mon
 
 
 def test_an_export_of_the_same_ask_is_not_charged_again(tmp_path):
-    import test_hosted_pairs as world_of
+    import support.hosted_pairs as world_of
 
     from selecta import hosted_export
     from selecta.persistence import transaction

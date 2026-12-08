@@ -6,13 +6,16 @@ sweep route only reads the progress and compares nothing. A run that stops part 
 and the next run carries on. SQLite only, as `test_cloud_harmonic_matches.py`.
 """
 
-# ruff: noqa: F811  (each test takes the `cloud` fixture imported below)
 from __future__ import annotations
 
 import sqlalchemy as sa
-from test_cloud_brain_mixes import _workspace
-from test_cloud_brain_routes import ALICE, _auth, cloud  # noqa: F401
-from test_cloud_harmonic_matches import _add_songs
+from support.cloud_brain_mixes import _workspace
+from support.cloud_brain_routes import (
+    ALICE,
+    _auth,
+    fixture_cloud,  # noqa: F401
+)
+from support.cloud_harmonic_matches import _add_songs
 
 from selecta.engine_store import harmonic, harmonic_background
 from selecta.engine_store.sweep_due_schema import harmonic_sweep_due

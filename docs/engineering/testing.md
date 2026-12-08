@@ -125,7 +125,7 @@ Four workflows live in `.github/workflows/`. `test.yml` runs on every pull reque
 
 | Workflow | When | Runs |
 |---|---|---|
-| `nightly.yml` | Every night; Sundays; by hand | `pip-audit` and `pnpm audit` nightly; the cloud tests with Hypothesis at 5,000 examples on PostgreSQL, and the scrambled Stripe replay at 250,000 deliveries (`SELECTA_BILLING_REPLAY_DELIVERIES`), on Sundays |
+| `nightly.yml` | Every night; Sundays; by hand | `pip-audit` and `pnpm audit` nightly; the cloud tests with Hypothesis at 5,000 examples on PostgreSQL, and the scrambled Stripe replay at 250,000 deliveries (`SELECTA_BILLING_REPLAY_DELIVERIES`), on Sundays; also on Sundays the browser suites no push runs (the MP-0272 baseline, drills, PF-21, and the business, content, kiosk, labs and reconcile configs) and the pytest tests marked slow (`pytest --slow -m slow`) |
 | `codeql.yml` | Pull requests and pushes to `main` | CodeQL security queries over Python and TypeScript |
 | `dependabot.yml` | Monthly | One grouped update pull request each for actions, Python and web dependencies |
 

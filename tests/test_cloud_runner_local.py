@@ -10,8 +10,8 @@ import threading
 from collections import Counter
 
 import pytest
-from test_cloud_jobs_support import make_store
-from test_cloud_runner import WAIT, Spy, until_stopped, wait_for
+from support.cloud_jobs import make_store
+from support.cloud_runner import WAIT, Spy, until_stopped, wait_for
 
 from selecta import jobs as engine_jobs
 from selecta.persistence import transaction
@@ -165,7 +165,7 @@ def test_a_failed_preemption_check_is_logged_and_ignored(store):
 
 def test_a_preempted_attempt_held_elsewhere_is_left_to_its_own_heartbeat(store):
     store.enqueue(JobSpec("w1", "discover.sweep"))
-    from test_cloud_jobs_support import worker
+    from support.cloud_jobs import worker
 
     claim = store.claim("cpu-heavy", worker(worker_id="remote-1"))
     store.enqueue(JobSpec("w2", "analyse.song", lane="interactive"))

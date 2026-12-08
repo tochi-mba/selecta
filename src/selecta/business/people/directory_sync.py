@@ -1,4 +1,4 @@
-"""Directory Sync deactivation (ADR-0452 BZ-0452-09): a person the identity provider turns off
+"""Directory Sync deactivation (ADR-0452): a person the identity provider turns off
 loses the organisation at once, exactly as if an admin had removed them.
 
 WorkOS tells us with a `dsync.user.updated` or `dsync.user.deleted` webhook. As with every WorkOS

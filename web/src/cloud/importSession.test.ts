@@ -271,7 +271,7 @@ describe('importSession with cloud.resilient_import on', () => {
     expect(readImportMarker('ws-r3')).not.toBeNull();
   });
 
-  // T-20261125-3985 part 3: a reload asks first only when something would really be lost
+  // A reload asks first only when something would really be lost
   it('a reload asks first while picked files are read, never for a folder, which carries on by itself', async () => {
     const asks = (): boolean => {
       const event = new Event('beforeunload', { cancelable: true });

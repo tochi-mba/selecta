@@ -12,10 +12,9 @@ import time
 
 import httpx
 import pytest
-from fastapi.testclient import TestClient
+from support.desktop_api import desktop_client
 
 from selecta import db
-from selecta.api import create_app
 from selecta.config import Settings
 from selecta.library.folder_check import check_folder
 from selecta.lyrics.lrclib import LrcLib
@@ -77,7 +76,7 @@ def _lookups_after_scan(tmp_path, monkeypatch, lyrics_on: bool) -> list:
     )
     music = tmp_path / "music"
     music.mkdir()
-    client = TestClient(create_app(Settings(tmp_path / "home"), tmp_path / "no-web"))
+    client = desktop_client(Settings(tmp_path / "home"), tmp_path / "no-web")
     assert client.post("/api/scan", json={"folder": str(music)}).status_code == 200
     deadline = time.monotonic() + 10
     while time.monotonic() < deadline:

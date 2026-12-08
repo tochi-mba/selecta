@@ -6,7 +6,7 @@ import { announce } from '../ui/controls';
 import { useMotionOn } from './feelPieces';
 import { batchWords, findingLabel, findingWords, FINDINGS_SHOWN, fitFor, mergeFindings, songFinding, type Finding, type SongFinding } from './findings';
 
-/** The live findings list (T-20261126-7a23, flag `library.live_findings`): while a library is
+/** The live findings list (flag `library.live_findings`): while a library is
  * analysed, the newest things SelectaDJ really measured, in a short calm list. It keeps ADR-0141's
  * rules: only genuine results, no percentage and no invented progress, nothing takes focus, and
  * with reduced motion (or the feel's motion off) a line simply appears.
@@ -65,7 +65,7 @@ type Discovery = { id?: number; title_a?: string; title_b?: string; status?: str
 /** The newest findings the Selecta server holds, read again whenever its counts change: the songs
  * analysed most recently with their tempo and key, the word connections it returned, and the
  * harmonic matches it kept. A read that fails adds nothing and is not shown as work. */
-export function useLibraryFindings(counts: { analysed?: number; lyrics?: number; ready?: number }): readonly Finding[] {
+function useLibraryFindings(counts: { analysed?: number; lyrics?: number; ready?: number }): readonly Finding[] {
   const { get } = useApi();
   const on = useFlag('library.live_findings');
   const [found, setFound] = useState<readonly Finding[]>([]);

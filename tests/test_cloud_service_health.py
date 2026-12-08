@@ -14,7 +14,7 @@ import pytest
 import sqlalchemy as sa
 from cloud_helpers import cloud_settings
 from fastapi.testclient import TestClient
-from test_cloud_admin_routes import Tokens, _staff
+from support.cloud_admin_routes import Tokens, _staff
 
 from selecta import flags
 from selecta.admin import service_health_rules as rules

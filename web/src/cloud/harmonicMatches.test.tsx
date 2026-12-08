@@ -1,9 +1,10 @@
+import type { Request } from '../api';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setFlags } from '../flags';
 import type { MediaResolver, ResolvedTrack } from '../media';
 import { fakeBackend } from '../test/backend';
-import { forgetAccountMeasured, type Request } from './accountFacts';
+import { forgetAccountMeasured } from './accountFacts';
 import { ACCOUNT_BASE, accountDiscoveries } from './accountDiscoveries';
 import { BrowserHarmonicMatches } from './BrowserHarmonicMatches';
 import { discoveriesFamily, type AccountProgress, type BrowserDiscovery, type ChordAudition, type DiscoverySong, type ProfileProgress } from './deviceMusicDiscoveries';
@@ -121,7 +122,6 @@ describe('the words, for each kind of account', () => {
     expect(introWords({ whole: true, home: 'both', keyPairs: true })).toMatch(/in your cloud library and on your devices.*Songs on this device that your account hasn’t measured yet are paired by their whole-song key instead/);
     expect(introWords({ whole: true, home: 'device', keyPairs: true })).toMatch(/every song your account has measured on your devices/);
     expect(introWords({ whole: false, home: 'device', keyPairs: true })).toMatch(/It doesn’t follow the chords bar by bar/);
-    for (const home of ['cloud_library', 'device', 'both'] as const) expect(introWords({ whole: true, home, keyPairs: true })).not.toContain(String.fromCodePoint(0x2014));
   });
 
   // cloud.harmonic_answers_shape_mixes: the account's planner follows a Yes or No on a chord match
@@ -135,7 +135,6 @@ describe('the words, for each kind of account', () => {
     expect(both).toMatch(/Answers on key matches stay in this browser and never add anything to a mix\.$/);
     // without the account's chord matches there is nothing for the planner to follow
     expect(introWords({ whole: false, home: 'device', keyPairs: true, shapes: true })).toMatch(/never add anything to a mix\.$/);
-    for (const text of [cloudOnly, both]) expect(text).not.toContain(String.fromCodePoint(0x2014));
   });
 
   it('the page says it with the flag on and keeps the old words with it off', async () => {

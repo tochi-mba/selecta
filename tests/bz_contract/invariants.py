@@ -4,7 +4,7 @@ Every business test that observes venue behaviour records what it saw into `bz_t
 teardown the fixture runs `selecta.audit.business_invariants.assert_trace_clean`, so B1 to B9
 hold after every business test. Use it in a test module with
 
-    from bz_contract.invariants import bz_trace  # noqa: F401
+    from bz_contract.invariants import fixture_bz_trace  # noqa: F401
 
 The builders append one fact each and return it, so a test can read top to bottom like the
 scenario it plays. All times must be aware datetimes; `at(...)` makes UTC ones quickly.
@@ -42,8 +42,8 @@ from selecta.audit.business_trace import (
 BASE = datetime(2026, 11, 13, 0, 0, tzinfo=UTC)
 
 
-@pytest.fixture
-def bz_trace() -> Iterator[BusinessTrace]:
+@pytest.fixture(name="bz_trace")
+def fixture_bz_trace() -> Iterator[BusinessTrace]:
     """A fresh trace for one test; B1 to B9 must hold over it when the test ends."""
     trace = BusinessTrace()
     yield trace

@@ -1,12 +1,12 @@
 import { ChangeEvent, CSSProperties, useEffect, useId, useRef, useState } from 'react';
+import { clock } from '../../lib';
 import { Icon } from '../../ui/Icon';
 import { GateActions, GateButton } from '../Gate';
 import type { BlendWords, TryPlan } from './blendWords';
 import { ACCEPT, LEAD_SECONDS, TAIL_SECONDS } from './limits';
 import type { PlayProgress, PrepareStep, TryBlend as BlendEngine } from './blendEngine';
 
-/** "Blend two of your songs", on the landing page, for a visitor with no account (cloud.try_blend,
- * T-20261126-e5dd).
+/** "Blend two of your songs", on the landing page, for a visitor with no account (cloud.try_blend).
  *
  * The visitor chooses two audio files. They are read on this device by the engine a member's mix
  * plays through (try/blendEngine.ts): nothing is uploaded, nothing is stored and nobody signs in.
@@ -37,10 +37,6 @@ export const STEP_WORDS: Record<PrepareStep, string> = {
 };
 const STEPS = Object.keys(STEP_WORDS) as PrepareStep[];
 
-const clock = (seconds: number) => {
-  const whole = Math.max(0, Math.round(seconds));
-  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
-};
 
 type Stage = 'choosing' | 'working' | 'ready' | 'playing' | 'played';
 

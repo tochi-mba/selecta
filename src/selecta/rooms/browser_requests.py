@@ -29,6 +29,7 @@ import sqlalchemy as sa
 from fastapi import Depends, FastAPI, HTTPException, Request
 from sqlalchemy.engine import Engine
 
+from selecta.identity.route_access import principal_of
 from selecta.identity.tokens import Claims
 from selecta.persistence import db_now, transaction
 from selecta.rooms.api_common import refusal
@@ -62,7 +63,7 @@ def install_routes(
     rooms: Callable[[], Rooms],
 ) -> None:
     def workspace(request: Request, claims: Claims) -> str:
-        return principal_for(engine, claims, request.headers.get("x-workspace-id")).workspace.id
+        return principal_of(principal_for, engine, request, claims).workspace.id
 
     def hand_over_stranded(workspace_id: str) -> None:
         """Hand over accepted requests that never reached the host's list.

@@ -7,8 +7,18 @@ cutover time has passed. Everything short of that is the shadow model, and a bui
 
 from __future__ import annotations
 
-import pytest
 import sqlalchemy as sa
+from support.cloud_lucy_usage_mode import (
+    BUILD,
+    MEMBER,
+    NO_RULES,
+    NOW,
+    OWNER,
+    WORKSPACE,
+    fixture_engine,  # noqa: F401
+    fixture_shadow_build,  # noqa: F401
+    grant,
+)
 
 from selecta import flags
 from selecta.ai import gateway, registry, usage_mode, usage_units
@@ -17,50 +27,13 @@ from selecta.ai.usage_mode import ENFORCED, LEGACY, SHADOW, WINDOWS_FLAG
 from selecta.ai.usage_schema import lucy_usage_state
 from selecta.flags import rules as flag_rules
 from selecta.flags.matching import Rule, RuleKind, RuleSnapshot
-from selecta.identity.schema import users, workspace_members, workspaces
+from selecta.identity.schema import users, workspaces
 from selecta.persistence import db_now, transaction
-
-NOW = 1_800_000_000.0
-BUILD = "+cloud.local_media +lucy.cloud_conversation"
-WORKSPACE, OWNER, MEMBER = "ws-mode", "user-owner", "user-member"
-NO_RULES = RuleSnapshot(1, {})
-
-
-def grant(*workspace_ids: str) -> RuleSnapshot:
-    rule = Rule(RuleKind.WORKSPACES, {"ids": list(workspace_ids), "on": True})
-    return RuleSnapshot(1, {WINDOWS_FLAG: (rule,)})
 
 
 def grant_people(*user_ids: str) -> RuleSnapshot:
     rule = Rule(RuleKind.USERS, {"ids": list(user_ids), "on": True})
     return RuleSnapshot(1, {WINDOWS_FLAG: (rule,)})
-
-
-@pytest.fixture
-def shadow_build():
-    flags.use(f"{BUILD} +lucy.usage_shadow")
-    yield
-    flags.use(None)
-
-
-@pytest.fixture
-def engine(cloud_engine):
-    """One workspace with its owner and a second member."""
-    with transaction(cloud_engine) as conn:
-        for user in (OWNER, MEMBER):
-            conn.execute(users.insert().values(
-                id=user, auth_subject=f"auth|{user}", email_verified=True, timezone="UTC",
-                age_confirmed=True, created_at=NOW - 86_400,
-            ))
-        conn.execute(workspaces.insert().values(
-            id=WORKSPACE, name="Mine", kind="personal", owner_user_id=OWNER,
-            created_at=NOW - 86_400,
-        ))
-        for user, role in ((OWNER, "owner"), (MEMBER, "editor")):
-            conn.execute(workspace_members.insert().values(
-                workspace_id=WORKSPACE, user_id=user, role=role, created_at=NOW - 86_400,
-            ))
-    return cloud_engine
 
 
 def mode(engine, rules, now=NOW, workspace=WORKSPACE) -> str:

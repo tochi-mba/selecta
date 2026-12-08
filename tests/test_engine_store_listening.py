@@ -21,6 +21,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 import soundfile as sf
+from support.homes import fixture_home_for_every_test  # noqa: F401
 
 from selecta import backup, calibration, db, flags, listening
 from selecta.config import Settings
@@ -32,16 +33,6 @@ FLAG_ON = "+core.engine_store"
 TABLES = ("listening_methods", "listening_quality", "listening_trials", "listening_responses")
 GOOD = {"grade": 4, "tags": []}
 BAD = {"grade": 2, "tags": ["beat", "key"]}
-
-
-@pytest.fixture(autouse=True)
-def home(tmp_path, monkeypatch):
-    monkeypatch.setenv("SELECTA_HOME", str(tmp_path / "home"))
-    settings = Settings(tmp_path / "home")
-    settings.home.mkdir(parents=True)
-    yield settings
-    flags.use(None)
-    library.forget(settings.db_path)
 
 
 @pytest.fixture(autouse=True)

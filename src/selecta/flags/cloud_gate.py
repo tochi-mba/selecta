@@ -11,7 +11,7 @@ the stable flag error contract used by local mode and the site.
 
 What the plan includes has one addition: a workspace whose plan has no Rooms is entitled to the
 Rooms flags while its one free room is available, open, or just ended (`rooms.first_free`,
-`_with_first_room`). It is added to `entitled` here, before any layer decides, so the build,
+`entitled_with_first_room`). It is added to `entitled` here, before any layer decides, so the build,
 the rules and a person's own opt-out still switch those features off exactly as they do for a
 plan that has them; nothing is granted past them.
 """
@@ -30,6 +30,7 @@ from selecta.flags import targeting
 from selecta.flags.matching import Context
 from selecta.flags.rules import RulesCache, user_preferences
 from selecta.identity import request_scope
+from selecta.identity.route_access import principal_of
 from selecta.persistence import db_now
 from selecta.rooms import first_free
 
@@ -81,7 +82,7 @@ class Reading:
 
     def _room_inputs(self) -> dict:
         if self._with_room is None:
-            entitled = _with_first_room(self._conn, self._context, self._plan, self._own)[0]
+            entitled = entitled_with_first_room(self._conn, self._context, self._plan, self._own)[0]
             self._with_room = {**self._own, "entitled": entitled}
         return self._with_room
 
@@ -115,7 +116,7 @@ def _context(principal, plan: plans.Plan, now: float) -> Context:
 def _read(conn: Connection, principal, rules: RulesCache) -> tuple[Context, dict, plans.Plan]:
     """The account as the layers need it, with the plan's own flags as what it is entitled to."""
     # The account middleware read this account moments ago in a request that only reads:
-    # nothing since can have changed its plan or choices, so reuse it (T-20261130-252a).
+    # nothing since can have changed its plan or choices, so reuse it.
     held = request_scope.account_read_for(principal)
     if held is not None:
         context, inputs, plan = held
@@ -148,11 +149,11 @@ def _inputs(
 ) -> tuple[Context, dict]:
     context, inputs, plan = _read(conn, principal, rules)
     if first_room:
-        inputs["entitled"] = _with_first_room(conn, context, plan, inputs)[0]
+        inputs["entitled"] = entitled_with_first_room(conn, context, plan, inputs)[0]
     return context, inputs
 
 
-def _with_first_room(
+def entitled_with_first_room(
     conn: Connection, context: Context, plan: plans.Plan, inputs: dict
 ) -> tuple[frozenset[str], first_free.FirstRoom | None]:
     """What the plan includes, plus the Rooms flags of a free room that is still this
@@ -168,13 +169,6 @@ def _with_first_room(
     return plan.flags | extra, found
 
 
-def entitled_with_first_room(
-    conn: Connection, context: Context, plan: plans.Plan, inputs: dict
-) -> tuple[frozenset[str], first_free.FirstRoom | None]:
-    """`_with_first_room` for readers outside this module (the staff console's "why")."""
-    return _with_first_room(conn, context, plan, inputs)
-
-
 def _offered(context: Context, plan: plans.Plan, inputs: dict) -> bool:
     """Whether Rooms would be on for this account if its plan had them: the build, the rules
     and the person's own choice all allow it. When they don't, nothing is said of a free room
@@ -188,7 +182,7 @@ def first_room(conn: Connection, principal, rules: RulesCache) -> first_free.Fir
     decides it. None when the plan has Rooms, when `rooms.first_free` is off for this account
     (the build, or a staff rule), or when Rooms themselves are switched off for it."""
     context, inputs, plan = _read(conn, principal, rules)
-    found = _with_first_room(conn, context, plan, inputs)[1]
+    found = entitled_with_first_room(conn, context, plan, inputs)[1]
     return found if found is not None and _offered(context, plan, inputs) else None
 
 
@@ -200,7 +194,7 @@ def rooms_standing(
     had them, and where its free room stands (None when the plan has Rooms, the free room is
     off for it, or Rooms themselves are). `inputs` are the plan's own, as `_read` builds them."""
     offered = _offered(context, plan, inputs)
-    found = _with_first_room(conn, context, plan, inputs)[1] if offered else None
+    found = entitled_with_first_room(conn, context, plan, inputs)[1] if offered else None
     return offered, found
 
 
@@ -222,7 +216,7 @@ def account_decisions(
         "user_prefs": user_prefs,
         "now": now,
     }
-    entitled, found = _with_first_room(conn, context, plan, inputs)
+    entitled, found = entitled_with_first_room(conn, context, plan, inputs)
     decisions = targeting.decide_all(
         context, lock_plans=plans.unlocking_plans(), **{**inputs, "entitled": entitled}
     )
@@ -239,7 +233,7 @@ def gated_workspace(engine, principal_for, rules: RulesCache, request, claims,
                     gate: str | None = None) -> str:
     """The request's workspace (`X-Workspace-ID`) for `claims`, refused unless `gate` is on for
     the account when a gate is named. The Rooms host and social routes both start here."""
-    found = principal_for(engine, claims, request.headers.get("x-workspace-id"))
+    found = principal_of(principal_for, engine, request, claims)
     if gate is not None:
         from selecta.persistence import transaction
 

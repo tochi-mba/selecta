@@ -4,9 +4,9 @@ import type { MixItem, SongDetail } from '../api';
 import type { NowState } from '../player';
 import { blendTimeline, LiveBlend } from './LiveBlend';
 
-// T-20261125-5baf: in Cloud a mix item carries no switch point, so the blend drew nothing. The
+// In Cloud a mix item carries no switch point, so the blend drew nothing. The
 // engine's own hand-over (NowState.blend) now gives the span and the next song's decoded length.
-// T-20261125-2e79: both songs are drawn on one timeline, the outgoing one from 20 s before the
+// Both songs are drawn on one timeline, the outgoing one from 20 s before the
 // hand-over, so its lane is not only its quiet last seconds.
 
 vi.mock('./feelBits', () => ({ useFeelPart: () => true }));

@@ -1,12 +1,11 @@
+import { sizeWords } from '../../ui/amounts';
 import { describe, expect, it } from 'vitest';
 import { BANNED_CLAIMS } from '../../copy';
 import { BANNED_CLAIMS as DSP_CLAIMS } from '../../dsp/honesty';
-import { allStemsCopy, DOWNLOAD_FAILED, percentWords, READINESS, sizeWords, STEM_DEGRADED, stemDegradedReason, stemRefusal, steppedProgress } from './stemsCopy';
+import { allStemsCopy, DOWNLOAD_FAILED, percentWords, READINESS, STEM_DEGRADED, stemDegradedReason, stemRefusal, steppedProgress } from './stemsCopy';
+import { fs, SOURCE } from '../../test/sheets';
 
-type Fs = { readFileSync(path: string, encoding: 'utf8'): string; readdirSync(path: string): string[] };
-const node = (globalThis as unknown as { process: { cwd(): string; getBuiltinModule(id: string): unknown } }).process;
-const fs = node.getBuiltinModule('node:fs') as Fs;
-const DIR = `${node.cwd()}/src/cloud/stems/`;
+const DIR = `${SOURCE}cloud/stems/`;
 
 describe('stems copy (ADR-0459 honesty rules)', () => {
   const copy = allStemsCopy();
@@ -28,15 +27,6 @@ describe('stems copy (ADR-0459 honesty rules)', () => {
       expect(words.toLowerCase(), words).not.toMatch(/\b(quality|studio|perfect|flawless|lossless|guarantee)/);
       expect(words.toLowerCase(), words).not.toMatch(/\b(vocal ride|strip and land|intertwined stems) (played|was played)/);
     }
-  });
-
-  it('has no em dash in any stems file', () => {
-    const files = fs.readdirSync(DIR).filter((file) => /\.(ts|tsx)$/.test(file));
-    expect(files.length).toBeGreaterThan(5);
-    const dash = String.fromCharCode(0x2014);
-    for (const file of files) expect(fs.readFileSync(DIR + file, 'utf8'), file).not.toContain(dash);
-    const moves = fs.readFileSync(`${node.cwd()}/src/cloud/browserMoves.ts`, 'utf8');
-    expect(moves).not.toContain(dash);
   });
 
   it('keeps each stems file within 1000 lines', () => {

@@ -1,4 +1,4 @@
-/** Module worker running the pitch-preserving time-stretch off-thread (ADR-0459, BF-0459-05).
+/** Module worker running the pitch-preserving time-stretch off-thread (ADR-0459).
  *
  * Spawned by `stretchSpawn.ts` with the Vite module-worker convention. B's entry window arrives
  * as transferred Float32Arrays (one per channel), the WSOLA stretch of stretch.ts runs here
@@ -9,6 +9,7 @@
  * runs without needing a Worker runtime.
  */
 
+import { errorText } from '../../errors';
 import { rampCurve, timeStretch } from '../stretch';
 import type { StretchRamp } from '../stretchLimits';
 
@@ -34,7 +35,7 @@ export function stretchRequest(request: StretchRequest): StretchResponse {
     if (result.status !== 'ready') return { id: request.id, error: result.reason };
     return { id: request.id, channels: result.channels };
   } catch (problem) {
-    return { id: request.id, error: problem instanceof Error ? problem.message : String(problem) };
+    return { id: request.id, error: errorText(problem) };
   }
 }
 

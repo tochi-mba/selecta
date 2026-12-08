@@ -54,7 +54,7 @@ export function seamWords(status: string, verified = false): { words: string; ki
 
 export const isReadyStatus = (status: string) => status === 'ready' || status === 'already_rendered';
 
-export function toDate(value: When | null | undefined): Date | null {
+function toDate(value: When | null | undefined): Date | null {
   if (value === null || value === undefined || value === '') return null;
   const date = typeof value === 'number' ? new Date(value < 1e12 ? value * 1000 : value) : new Date(value);
   return Number.isNaN(date.getTime()) ? null : date;
@@ -102,7 +102,6 @@ export function valueWords(value: unknown): string {
   }
 }
 
-export const plural = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
 
 /** Readable song facts, with "unknown" wherever there's no value. */
 export function bpmWords(bpm: number | null | undefined) {

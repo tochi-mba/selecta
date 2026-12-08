@@ -8,12 +8,12 @@ import time
 from types import SimpleNamespace
 
 import pytest
-from fastapi.testclient import TestClient
+from support.desktop_api import desktop_client
+from support.songs import tagged_flac
 
 from selecta import api_common as api_module
 from selecta import db
 from selecta import requests as song_requests
-from selecta.api import create_app
 from selecta.config import ANALYSIS_VERSION, Settings
 from selecta.seams import SeamStore, request_from
 
@@ -55,7 +55,7 @@ def client(tmp_path, monkeypatch):
         return {"status": "queued", "key": request.key}
 
     monkeypatch.setattr(SeamStore, "submit", submit)
-    test_client = TestClient(create_app(settings, tmp_path / "no-web"))
+    test_client = desktop_client(settings, tmp_path / "no-web")
     test_client.sent = sent
     for song_id in (1, 2, 3):
         assert test_client.post("/api/mix/songs", json={"song_id": song_id}).status_code == 200
@@ -233,7 +233,7 @@ def stocked(client, monkeypatch, tmp_path):
         for i in (1, 2, 3, 4, 5, 6)
     ]
     monkeypatch.setattr("selecta.planner.reel.load_library", lambda _conn, _settings: songs)
-    monkeypatch.setattr("selecta.planner.vibes.traits_of", lambda _songs, _years: {})
+    monkeypatch.setattr("selecta.planner_core.vibes.traits_of", lambda _songs, _years: {})
     # the library is kept until something about it changes, so something has to
     conn = db.connect(Settings(tmp_path).db_path)
     conn.execute("INSERT INTO lyrics(song_id,status) VALUES(1,'instrumental')")
@@ -678,15 +678,7 @@ def test_a_never_play_song_says_so(client, tmp_path):
 
 
 def _flac(path, title):
-    import numpy as np
-    import soundfile as sf
-    from mutagen.flac import FLAC
-
-    path.parent.mkdir(parents=True, exist_ok=True)
-    sf.write(path, np.zeros((6000, 2)), 100, format="FLAC", subtype="PCM_16")
-    tags = FLAC(path)
-    tags["title"], tags["artist"] = title, f"{title} artist"
-    tags.save()
+    tagged_flac(path, title, f"{title} artist")
     old = 1_000_000_000
     import os
 
@@ -714,7 +706,7 @@ def library(tmp_path, monkeypatch):
     scan_folder(conn, root)
     db.set_preference(conn, "library_folders", [str(root)])
     conn.close()
-    return TestClient(create_app(settings, tmp_path / "no-web")), root, ran
+    return desktop_client(settings, tmp_path / "no-web"), root, ran
 
 
 def _wait_for(done, seconds=5.0):

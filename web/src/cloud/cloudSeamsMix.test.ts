@@ -1,6 +1,6 @@
+import type { Request } from '../api';
 import { afterEach, describe, expect, it } from 'vitest';
 import { setFlags } from '../flags';
-import type { Request } from './accountFacts';
 import { cloudExportParts } from './cloudExport';
 import {
   askPair, CloudSeams, earlierMoves, mixSoFar, pairKey, RECENT_MOVES, settledOf, STRAIGHT, type CloudPair, type SeamAnswer, type SettledSeam,

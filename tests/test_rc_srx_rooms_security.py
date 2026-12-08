@@ -7,7 +7,6 @@
 - SEC-RX-4: the static site forbids framing and sniffing.
 """
 
-# ruff: noqa: F811 -- imported pytest fixtures are intentionally requested by test arguments.
 
 from __future__ import annotations
 
@@ -15,11 +14,13 @@ import re
 from pathlib import Path
 
 import yaml
-from cloud_party import ALICE, auth, party  # noqa: F401
+from cloud_party import ALICE, auth
 
 from selecta.rooms import limits
 from selecta.rooms.api_common import CLIENT_IP_HEADER
 from selecta.rooms.codes import generate
+
+pytest_plugins = ("cloud_party",)
 
 ROOT = Path(__file__).resolve().parents[1]
 

@@ -516,12 +516,14 @@ test('the mini-player and bottom bar never overlap, and the last row can always 
     await page.setViewportSize({ width, height });
     await page.getByRole('link', { name: 'Library' }).first().click();
     await expect(page.locator('.mini')).toBeVisible();
-    await page.waitForTimeout(150);
-    // rows off screen only have an estimated height, so the bottom moves as they're reached
-    for (let again = 0; again < 4; again += 1) {
-      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-      await page.waitForTimeout(120);
-    }
+    // rows off screen only have an estimated height, so the bottom moves as they're reached: keep
+    // going to the bottom until the page stops growing
+    let bottom = -1;
+    await expect.poll(async () => {
+      const before = bottom;
+      bottom = await page.evaluate(() => { window.scrollTo(0, document.documentElement.scrollHeight); return document.documentElement.scrollHeight; });
+      return bottom === before;
+    }, { intervals: [120] }).toBe(true);
     const geometry = await page.evaluate(() => {
       const mini = document.querySelector('.mini')!.getBoundingClientRect();
       const nav = document.querySelector('.nav')!.getBoundingClientRect();

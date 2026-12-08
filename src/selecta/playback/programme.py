@@ -1,5 +1,5 @@
 """The session programme as ADR-0458 identities, and alternatives when a track is missing on the
-speaker (ADR-0461, BF-0461-05).
+speaker (ADR-0461).
 
 A programme is the ordered list of catalogue ids the session plays. The session stores each with
 its content hash (`ProgrammeRef`), so the speaker resolves the exact file locally and nobody

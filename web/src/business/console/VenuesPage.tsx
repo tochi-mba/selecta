@@ -17,7 +17,7 @@ import { GuardedAction } from './Guarded';
 import './console.css';
 
 /** Why Add venue is not allowed for this organisation right now, or null. */
-export function addVenueBlocked(org: Org, venueCount: number, now: number, offline: boolean): string | null {
+function addVenueBlocked(org: Org, venueCount: number, now: number, offline: boolean): string | null {
   const blocked = changeBlocked({ org, now, offline });
   if (blocked) return blocked;
   if (org.role !== 'owner' && org.role !== 'admin') return CONSOLE_COPY.viewerReadOnly;

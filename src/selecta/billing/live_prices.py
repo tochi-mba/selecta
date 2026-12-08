@@ -29,7 +29,7 @@ Rules:
 The built-in amounts match `STRIPE_TEST_CATALOG` in `setup_cloud_catalog.py` (what `setup_cloud.py`
 creates in Stripe) and `web/src/cloud/prices.ts`; tests hold the three together.
 
-**The extras** (T-20261130-f0dc): the storage add-ons and the Party Night Pass whose price ids
+**The extras**: the storage add-ons and the Party Night Pass whose price ids
 `SELECTA_STRIPE_OFFER_PRICES` names, and the Lucy packs `SELECTA_STRIPE_PACK_PRICES` names (a pack
 counts when its label is one of `offers.LUCY_PACK_OFFERS`), are read in the same pass once the plan
 prices passed. Each is checked as a plan price is (active, GBP, one whole amount; an add-on at the
@@ -465,6 +465,8 @@ _live = LivePrices()
 
 
 def current(wait: float = 0.0) -> PriceList:
+    """This process's prices. A function, not `_live.current`, so it reads whatever `use` last
+    put in place."""
     return _live.current(wait)
 
 

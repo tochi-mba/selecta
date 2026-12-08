@@ -1,3 +1,4 @@
+import { deviceKey, removeLocal } from '../storage';
 import { cacheClearAll, deleteDatabase, forgetFolder, MEDIA_DB_PREFIX, MediaStore } from '../media';
 import { clearImportMarker } from './importSession';
 import { forgetCached } from './offlineCache';
@@ -23,7 +24,7 @@ import { forgetFingerprintRun } from '../media/fingerprintLog';
  * requested songs and mix feels. */
 const WORKSPACE_KEYS = (workspaceId: string) => [
   `selecta.media-profile.${workspaceId}`,
-  `selecta.device.${workspaceId}`,
+  deviceKey(workspaceId),
   // the songs asked for in a browser mix and the mix feel per pair are this workspace's too
   `selecta-requests:${workspaceId}`,
   `selecta-requests-room:${workspaceId}`,
@@ -46,7 +47,7 @@ export async function forgetWorkspaceOnDevice(workspaceId: string): Promise<void
   await deleteDatabase(`${TONAL_DB_PREFIX}-${workspaceId}`);
   // the upload queue's journal (cloud.move_to_cloud, cloudUploadJournal.ts) and its answers
   await deleteDatabase(`${UPLOADS_DB_PREFIX}-${encodeURIComponent(workspaceId)}`);
-  try { localStorage.removeItem(`selecta.uploads.other-devices.${workspaceId}`); } catch { /* no storage */ }
+  removeLocal(`selecta.uploads.other-devices.${workspaceId}`);
   forgetFingerprintRun(workspaceId);
 }
 
@@ -75,8 +76,8 @@ async function mediaDatabases(): Promise<string[]> {
 
 /** localStorage prefixes "clear everything" removes. The sign-in itself is not here: clearing
  * device data must not be a way to lose the session mid-action, and signing out is its own
- * button. The requested songs and the mix feel per pair use a dash, so they are named too
- * (T-20261124-82ff); the mix outbox's keys are not, since they go with its queued changes. */
+ * button. The requested songs and the mix feel per pair use a dash, so they are named too;
+ * the mix outbox's keys are not, since they go with its queued changes. */
 const DEVICE_PREFIXES = ['selecta.', 'selecta-now', 'selecta-requests:', 'selecta-requests-room:', 'selecta-mix-feel:'];
 
 /** Clear everything SelectaDJ keeps in this browser: every account's song index and folder,

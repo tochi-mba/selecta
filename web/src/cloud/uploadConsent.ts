@@ -1,3 +1,5 @@
+import { changes } from '../store';
+import type { Request } from '../api';
 import type { MediaStore, StoredSong } from '../media/store';
 import { CloudError } from './api';
 
@@ -11,10 +13,9 @@ import { CloudError } from './api';
 // refuses without it. This module is never imported by the device-to-account modules.
 
 /** Plain fetch with full /api paths, as ConnectMusic's `request` is. */
-export type Request = <T>(path: string, init?: RequestInit) => Promise<T>;
 
-export const RIGHTS_PATH = '/api/uploads/rights';
-export const PREVIEW_PATH = '/api/uploads/preview';
+const RIGHTS_PATH = '/api/uploads/rights';
+const PREVIEW_PATH = '/api/uploads/preview';
 /** The most files one dry run takes (`storage.uploads.MAX_BATCH`). */
 export const PREVIEW_BATCH = 500;
 
@@ -36,7 +37,7 @@ export function readUploadRights(request: Request): Promise<UploadRights> {
 
 /** Confirm the wording `shown` (its version and hash), and nothing else: a page showing an older
  * wording is refused by the server (409 `stale_statement`) and must show the new one. */
-export function acceptUploadRights(request: Request, shown: Pick<UploadRights, 'version' | 'wording_sha256'>): Promise<UploadRights> {
+function acceptUploadRights(request: Request, shown: Pick<UploadRights, 'version' | 'wording_sha256'>): Promise<UploadRights> {
   return request<UploadRights>(RIGHTS_PATH, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -126,8 +127,8 @@ export async function candidatesFrom(store: MediaStore, songIds?: readonly numbe
 }
 
 /** What the dry run said of one file (`storage.upload_preview`). */
-export type PreviewStatus = 'ok' | 'in_cloud_library' | 'refused';
-export type PreviewReason = 'song_mismatch' | 'format' | 'too_large' | 'too_long' | 'quota';
+type PreviewStatus = 'ok' | 'in_cloud_library' | 'refused';
+type PreviewReason = 'song_mismatch' | 'format' | 'too_large' | 'too_long' | 'quota';
 type PreviewFile = { index: number; name: string; song_id: number | null; status: PreviewStatus; reason: PreviewReason | null; notes: string[] };
 type PreviewAnswer = {
   files: PreviewFile[];
@@ -213,19 +214,19 @@ export const REFUSAL_WORDS: Record<Exclude<PreviewReason, 'quota'>, string> = {
 };
 
 /** The member's choice for songs once they are uploaded. */
-export type UploadChoice = { keepHere: boolean };
+type UploadChoice = { keepHere: boolean };
 
 /** Start uploading `songs` (the upload queue's start). */
 export type StartUploads = (songs: UploadCandidate[], choice: UploadChoice) => void | Promise<void>;
 
 let boundStart: StartUploads | null = null;
-const listeners = new Set<() => void>();
+const listeners = changes();
 
 /** The upload queue registers its start here once it can run, and null when it stops; the entry
  * points show only while one is bound, so nothing offers an upload this device can't run. */
 export function bindUploadStart(start: StartUploads | null): void {
   boundStart = start;
-  for (const listener of listeners) listener();
+  listeners.emit();
 }
 
 export function uploadStart(): StartUploads | null {
@@ -233,8 +234,7 @@ export function uploadStart(): StartUploads | null {
 }
 
 export function onUploadStart(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => { listeners.delete(listener); };
+  return listeners.subscribe(listener);
 }
 
 /** A refusal's code, for the sheet to say plainly what went wrong. */

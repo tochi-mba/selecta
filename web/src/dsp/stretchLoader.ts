@@ -1,7 +1,7 @@
 import { STRETCH_IMPLEMENTATION } from './stretchLimits';
 
 /** Load the time-stretch module and prove it works before anyone may call it ready
- * (ADR-0459, BF-0459-05).
+ * (ADR-0459).
  *
  * The capability record only marks Tier 2 `time_stretch` ready when this resolves with
  * evidence: the module was actually fetched and loaded on this device, and a quarter second

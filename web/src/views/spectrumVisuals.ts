@@ -4,7 +4,7 @@
  * auto-gain, the song's analysed beat grid and sections, stereo width and the waveform. Motion comes
  * only from those real events; when the analyser hears nothing, nothing is drawn.
  * Design note: docs/engineering/visualizer-design.md. */
-import type { Features } from './visualizer/features';
+import type { Features } from '../feel/musicFeatures';
 import { clearVisualState, type Brush, type Painter, type VisualState } from './visualizer/kit';
 import { bars, horizon, pulse, ribbon, scope, sparkle, stereo, waterfall } from './visualizer/stylesSpectrum';
 import { bursts, grid, lanes, river, shock, tracer, wash } from './visualizer/stylesEvents';

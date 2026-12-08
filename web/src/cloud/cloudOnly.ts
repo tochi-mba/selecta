@@ -1,3 +1,4 @@
+import { writeLocal } from '../storage';
 import type { CloudOnlyRecord, MediaStore } from '../media/store';
 import { countOf } from '../ui/format';
 
@@ -11,7 +12,7 @@ import { countOf } from '../ui/format';
 // from this device again" puts the row back. A song playing right now keeps its decoded sound:
 // the player asks the index for each song as it loads it, so the change applies from the next load.
 
-export type CloudOnlyParts = {
+type CloudOnlyParts = {
   openStore: () => Promise<MediaStore>;
   /** Tell the account what this device holds now (a fresh availability report). */
   onAvailabilityChanged?: () => void | Promise<void>;
@@ -35,7 +36,7 @@ export async function switchToCloudOnly(store: MediaStore, songId: number): Prom
   return store.keepInCloudOnly(songId);
 }
 
-export type PlayHereAnswer =
+type PlayHereAnswer =
   /** The song is on this device's list again and its file opens. */
   | 'restored'
   /** Back on the list, but its file needs choosing again (no handle, or the file moved). */
@@ -61,7 +62,7 @@ export async function playFromThisDeviceAgain(songId: number, parts: CloudOnlyPa
 
 /** The facts the song's details can say: it plays from the cloud library only here, and whether
  * a changed file on this device is still this song ("This device has a newer copy of this file"). */
-export type CloudOnlyFacts = { cloudOnly: boolean; newerCopy: boolean; since: number | null };
+type CloudOnlyFacts = { cloudOnly: boolean; newerCopy: boolean; since: number | null };
 
 export async function cloudOnlyFacts(songId: number, parts: CloudOnlyParts | null = bound): Promise<CloudOnlyFacts> {
   const record = parts ? (await parts.openStore()).cloudOnlyRecord(songId) : null;
@@ -72,11 +73,11 @@ export async function cloudOnlyFacts(songId: number, parts: CloudOnlyParts | nul
 
 const answerKey = (workspaceId: string) => `selecta.uploads.other-devices.${workspaceId}`;
 
-export type OtherDevicesAnswer = 'cloud_only' | 'keep';
+type OtherDevicesAnswer = 'cloud_only' | 'keep';
 
-export type OtherDevicesQuestion = { songIds: number[]; words: string };
+type OtherDevicesQuestion = { songIds: number[]; words: string };
 
-export function otherDevicesWords(count: number): string {
+function otherDevicesWords(count: number): string {
   return count === 1
     ? '1 song on this device is now in your cloud library. Play it from your cloud library only?'
     : `${countOf(count, 'song')} on this device are now in your cloud library. Play them from your cloud library only?`;
@@ -103,7 +104,7 @@ export async function otherDevicesQuestion(given: { store: MediaStore; workspace
 /** The member's answer, kept on this device; "Play them from your cloud library only" switches
  * each song and tells the account once. */
 export async function answerOtherDevices(workspaceId: string, answer: OtherDevicesAnswer, songIds: readonly number[] = [], parts: CloudOnlyParts | null = bound): Promise<number> {
-  try { localStorage.setItem(answerKey(workspaceId), answer); } catch { /* asked again next visit */ }
+  writeLocal(answerKey(workspaceId), answer);
   if (answer !== 'cloud_only' || !parts || !songIds.length) return 0;
   const store = await parts.openStore();
   let switched = 0;

@@ -2,13 +2,13 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setFlags } from '../flags';
 import { MediaStore, runImport, saveWatchedFolder, type DirectoryHandleLike, type WatchedFolder } from '../media';
-import { fakeIndexedDb } from '../media/fakeIndexedDb';
-import { captureRequest, fakeDirectory } from '../media/testFixtures';
+import { fakeIndexedDb } from '../test/fakeIndexedDb';
+import { captureRequest, fakeDirectory } from '../test/mediaFixtures';
 import { FolderPermissionLine, folderPermissionWords } from './FolderPermissionLine';
 import { bindWatch, loadFolders } from './folderWatch';
 import { clearImportSession } from './importSession';
 
-// T-20261125-1343: a watched folder whose permission lapsed is said on every page, with Allow.
+// A watched folder whose permission lapsed is said on every page, with Allow.
 
 const WS = 'ws-lapse';
 let unbind: (() => void) | null = null;

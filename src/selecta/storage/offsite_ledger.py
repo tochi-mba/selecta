@@ -132,7 +132,7 @@ def drain_deletion_mirror(
             )
             if result.sha256.lower() != digest:
                 raise TombstoneLedgerError("R2 did not confirm the tombstone checksum.")
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - recorded on the outbox row and retried
             with transaction(engine) as conn:
                 conn.execute(
                     deletion_mirror_outbox.update()

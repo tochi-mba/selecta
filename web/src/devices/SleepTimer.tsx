@@ -1,12 +1,12 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import type { SessionState } from './playbackWire';
 
-// devices.sleep_timer (ADR-0475 G2 64, T-20261125-f25b): any device sets a deadline on the
+// devices.sleep_timer (ADR-0475 G2 64): any device sets a deadline on the
 // session with `set_sleep`; the server stores it and every device sees it. The speaker pauses
 // once the server clock passes it, and its pause fades the music out as every pause does. Pause
 // and Stop clear the deadline, so a timer never outlives the music it was set for.
 
-export const SLEEP_CHOICES = [15, 30, 45, 60, 90, 120] as const;
+const SLEEP_CHOICES = [15, 30, 45, 60, 90, 120] as const;
 
 type Send = (name: string, args?: Record<string, unknown>) => Promise<boolean>;
 
@@ -17,7 +17,7 @@ export function sleepMinutesLeft(sleepAt: number | null | undefined, serverNow: 
 }
 
 /** The line under the choice: when the music stops, as a clock time on this device. */
-export function sleepWords(sleepAt: number | null | undefined, serverNow: number, clockNow = Date.now() / 1000): string | null {
+function sleepWords(sleepAt: number | null | undefined, serverNow: number, clockNow = Date.now() / 1000): string | null {
   const left = sleepMinutesLeft(sleepAt, serverNow);
   if (left === null || typeof sleepAt !== 'number') return null;
   const at = new Date((sleepAt - serverNow + clockNow) * 1000);

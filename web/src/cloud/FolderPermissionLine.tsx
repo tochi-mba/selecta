@@ -3,7 +3,7 @@ import { Icon } from '../ui/Icon';
 import { IconButton } from '../ui/primitives';
 import { allowFolder, useMusicFolders } from './folderWatch';
 
-/** cloud.music_folders (T-20261125-1343): when the browser stops letting SelectaDJ read a watched
+/** cloud.music_folders: when the browser stops letting SelectaDJ read a watched
  * folder (Chrome asks again in a new session unless Allow on every visit was chosen), its new songs
  * stop arriving. The Library's folder card opens by itself then, but nobody on another page knew,
  * so every page says it once, with Allow as the one next step. Hidden until the set changes. */

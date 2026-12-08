@@ -168,17 +168,16 @@ def shape_for(
 
     # 4. One-drummer hat/swing protection
     drummer = bars >= 4 and one_drummer(a, b, exit_cue.bar, entry_cue.bar, bars)
-    if not drummer and bars >= 4 and pb.strict_one_drummer:
-        if (
-            a.swing_bars is not None
-            and b.swing_bars is not None
-            and a.swing_bars.size
-            and b.swing_bars.size
-        ):
-            sa = _nearby(a.swing_bars, exit_cue.bar, 2, 0.5)
-            sb = _nearby(b.swing_bars, entry_cue.bar, 2, 0.5)
-            if abs(sa - sb) >= 0.05:
-                drummer = True
+    if not drummer and bars >= 4 and pb.strict_one_drummer and (
+        a.swing_bars is not None
+        and b.swing_bars is not None
+        and a.swing_bars.size
+        and b.swing_bars.size
+    ):
+        sa = _nearby(a.swing_bars, exit_cue.bar, 2, 0.5)
+        sb = _nearby(b.swing_bars, entry_cue.bar, 2, 0.5)
+        if abs(sa - sb) >= 0.05:
+            drummer = True
 
     # 5. Brightness-matched filter trajectories (avoid harsh vocal sibilance or muffled intros)
     a_vocal_exit = a.vocal_activity_at(max(exit_cue.bar - 2, 0)) or 0.0

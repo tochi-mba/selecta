@@ -99,7 +99,7 @@ describe('the dual-track plans on the landing page', () => {
     const { container } = open({});
     fireEvent.click(screen.getByRole('button', { name: /^Yearly/ }));
     const text = container.textContent ?? '';
-    expect(text).not.toMatch(/\bwas £|% off|ends in|limited time|hurry|—/i);
+    expect(text).not.toMatch(/\bwas £|% off|ends in|limited time|hurry/i);
   });
 
   it('with cloud.welcome_plans_dual off the earlier strip is shown, Standard and Premium', () => {

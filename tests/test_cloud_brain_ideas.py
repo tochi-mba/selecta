@@ -8,10 +8,14 @@ and energy to the chosen first or last song (`planning_routes._anchor_affinity`)
 title. Synthetic catalogue rows and facts only.
 """
 
-# ruff: noqa: F811  (each test takes the `cloud` fixture imported below)
 from __future__ import annotations
 
-from test_cloud_brain_routes import ALICE, _auth, _infos, cloud  # noqa: F401  (the fixture)
+from support.cloud_brain_routes import (
+    ALICE,
+    _auth,
+    _infos,
+    fixture_cloud,  # noqa: F401
+)
 
 from selecta.cloud_brain import idea_songs, planning
 from selecta.cloud_brain.planning_routes import _anchor_affinity

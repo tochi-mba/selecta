@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Action, Dialog, Drawer, Menu, Problem, Sheet, Skeleton, Status, Tooltip, Workspace } from './controls';
+import { Action, Dialog, Drawer, Menu, Problem, Sheet, Status, Tooltip, Workspace } from './controls';
+import { Skeleton } from './Skeleton';
 import { CopyButton } from './CopyButton';
 import { Icon } from './Icon';
 import { Field, Tabs } from './primitives';

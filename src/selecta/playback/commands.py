@@ -12,7 +12,7 @@ sequence number.
 every remote sees, clamped to the zone's cap (ADR-0450) and applied by the speaker as gain. A
 personal session keeps volume on each device, so the command is unavailable there.
 
-`set_programme` (BF-0461-05) gives the session its programme as ADR-0458 catalogue ids; the
+`set_programme` gives the session its programme as ADR-0458 catalogue ids; the
 session stores each with its content hash (`playback.programme` resolves them) and the speaker
 resolves them locally. Every command's arguments are metadata only: anything that looks like
 audio, a URL or a path is refused here, before a row exists (`envelope.assert_metadata_only`).
@@ -59,7 +59,7 @@ class Command(StrEnum):
 STEER_DIRECTIONS = ("bigger", "calmer", "something_else")
 MIX_COMMANDS = frozenset({Command.STEER, Command.REORDER, Command.APPROVE_REQUEST})
 # What the speaker carries out by following the session. Held for an offline speaker and
-# delivered (or dropped) when it comes back (BF-0461-04); mix commands change the plan itself.
+# delivered (or dropped) when it comes back; mix commands change the plan itself.
 SPEAKER_COMMANDS = frozenset({
     Command.PLAY, Command.PAUSE, Command.SKIP, Command.SEEK, Command.SET_VOLUME,
     Command.SET_PROGRAMME, Command.STOP, Command.SET_SLEEP,

@@ -20,6 +20,7 @@ venue with `guard.require`, so a venue outside the caller's scope answers 404.
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from datetime import date, datetime, time
@@ -38,10 +39,13 @@ from selecta.business.access import BusinessActor, BusinessError, BusinessInvali
 from selecta.business.access import guard as business_guard
 from selecta.business.errors import BusinessError as DomainError
 from selecta.business.errors import NotFound as DomainNotFound
+from selecta.business.hours import HoursError
+from selecta.identity.route_access import NOT_FOUND, business_principal
 from selecta.identity.tokens import Claims
 from selecta.persistence import db_now, new_id, transaction
 
-NOT_FOUND = {"code": "not_found"}
+log = logging.getLogger(__name__)
+
 ENERGY = {"calm": 25, "steady": 50, "lifted": 70, "peak": 90}
 WORDS = sorted(ENERGY.items(), key=lambda item: item[1])
 OPEN = frozenset({"opening", "open", "closing"})
@@ -140,7 +144,10 @@ def _open_now(conn: Connection, workspace_id: str, venue: dict, zone_id: str, no
                              tz=venue["timezone"])
     try:
         return zone_clock.compute(conn, ref, now).state in OPEN
-    except Exception:  # noqa: BLE001 - no hours yet reads as closed
+    except HoursError:
+        return False  # no hours yet reads as closed
+    except Exception:  # noqa: BLE001 - a fault reads as closed too, and is logged
+        log.warning("zone clock failed while applying a schedule", exc_info=True)
         return False
 
 
@@ -258,9 +265,7 @@ def install_routes(
     def acting(
         request: Request, claims: Claims
     ) -> Iterator[tuple[Connection, BusinessActor, float]]:
-        found = principal_for(engine, claims, request.headers.get("x-workspace-id"))
-        if found.workspace.kind != "business":
-            raise HTTPException(status_code=404, detail=dict(NOT_FOUND))
+        found = business_principal(principal_for, engine, request, claims)
         workspace_id = found.workspace.id
         try:
             with transaction(engine, workspace_id) as conn:

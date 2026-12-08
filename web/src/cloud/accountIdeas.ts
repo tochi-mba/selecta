@@ -1,9 +1,11 @@
-import { ApiError, type VibeCard } from '../api';
-import { accountMeasured, answerWithin, askWithin, planningOn, type Request } from './accountFacts';
+import type { Request } from '../api';
+import { ApiError, jsonInit, type VibeCard } from '../api';
+import { warnFailed } from '../errors';
+import { accountMeasured, answerWithin, askWithin, planningOn } from './accountFacts';
 import { ORDER_NEEDS, ORDER_WITHIN_MS, orderBody, planReplaced, type OrderChoices } from './accountOrder';
 import { rememberFeel } from './mixFeel';
 
-export type PlayableLike = { id: number; title: string; playable: boolean; never?: boolean };
+type PlayableLike = { id: number; title: string; playable: boolean; never?: boolean };
 
 export type IdeasPlanner = {
   /** The account's cards for these songs; none when planning is off or can't be had. */
@@ -13,7 +15,7 @@ export type IdeasPlanner = {
 };
 
 /** The most song ids named explicitly before letting the server scan the full workspace catalogue. */
-export const IDEAS_MOST = 5_000;
+const IDEAS_MOST = 5_000;
 
 /** The songs an idea is planned over: playable here, measured in the account, keeping pinned start/end. */
 export function ideaSongs(
@@ -36,7 +38,7 @@ export function ideaSongs(
 const LANGUAGES = new Set(['balanced', 'seamless', 'punchy', 'wordplay']);
 
 export function accountIdeas(request: Request, workspaceId: string, within = ORDER_WITHIN_MS): IdeasPlanner {
-  const post = <T,>(path: string, body: unknown, left: number) => askWithin<T>(request, path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }, left);
+  const post = <T,>(path: string, body: unknown, left: number) => askWithin<T>(request, path, jsonInit('POST', body), left);
   const sample = async (songs: readonly PlayableLike[], started: number, keep: readonly (number | null | undefined)[] = []) => {
     const measured = await answerWithin(accountMeasured(request, workspaceId), within);
     const totalEligible = songs.filter((song) => song.playable && !song.never && measured.has(song.id)).length;
@@ -55,7 +57,8 @@ export function accountIdeas(request: Request, workspaceId: string, within = ORD
         const answer = await post<{ ideas?: VibeCard[] }>('/planning/ideas', payload, left);
         // the browser's own "pick" card stands for a run through every song here
         return (answer?.ideas ?? []).filter((card) => card && typeof card.key === 'string' && card.key !== 'pick');
-      } catch {
+      } catch (error) {
+        warnFailed('mix ideas', error);
         return [];
       }
     },
@@ -64,7 +67,8 @@ export function accountIdeas(request: Request, workspaceId: string, within = ORD
       let sampled: { ids: number[]; totalEligible: number; left: number };
       try {
         sampled = await sample(songs, Date.now(), [choices.start, choices.end]);
-      } catch {
+      } catch (error) {
+        warnFailed('reading the measured songs for an idea', error);
         return null;
       }
       if (sampled.ids.length < ORDER_NEEDS) return null;

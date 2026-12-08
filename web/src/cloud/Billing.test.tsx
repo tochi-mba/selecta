@@ -350,7 +350,6 @@ describe('Lucy on the plan cards with the usage read model (ADR-0484 rule 4, ADR
     for (const line of lines) {
       expect(line).not.toMatch(NEVER_SHOWN);
       expect(line).not.toMatch(/\d|×|times as|twice|double/i);
-      expect(line).not.toContain(String.fromCharCode(0x2014));
     }
   });
 

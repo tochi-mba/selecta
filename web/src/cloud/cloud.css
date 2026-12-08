@@ -11,7 +11,6 @@
   margin: 0 0 var(--space-2);
 }
 .cloud-caps { text-transform: uppercase; }
-.cloud-welcome > p:not(.cloud-eyebrow) { font-size: var(--text-lg); }
 .cloud-actions { display: flex; flex-wrap: wrap; gap: var(--space-snug); margin: var(--space-3) 0; }
 .cloud-feedback {
   padding: var(--space-3) var(--space-4);
@@ -25,7 +24,6 @@
 .cloud-hint,
 .cloud-stream-note { color: var(--text-soft); font-size: var(--text-sm); margin: 0; }
 .cloud-footer { margin-top: auto; padding-top: var(--space-loose); color: var(--text-soft); font-size: var(--text-xs); }
-.cloud-credit { display: block; margin-top: var(--space-dense); font: var(--type-caption); color: var(--text-soft); }
 .cloud-main {
   width: min(var(--content-browse), 100%);
   margin: 0 auto;
@@ -35,15 +33,6 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-5);
-}
-.cloud-top { display: flex; align-items: end; justify-content: space-between; gap: var(--space-4); }
-.cloud-top h1 { margin: 0; font: var(--type-page); }
-.cloud-plan-chip {
-  border: var(--separator) solid var(--edge-decorative);
-  background: var(--surface-raised);
-  border-radius: var(--radius-pill);
-  padding: var(--space-dense) var(--space-3);
-  font-size: var(--text-sm);
 }
 .cloud-import-chip {
   display: flex;
@@ -57,7 +46,6 @@
   margin: var(--space-2) var(--space-4);
   font-size: var(--text-sm);
 }
-.cloud-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-cozy); }
 .cloud-card,
 .cloud-legal,
 .cloud-plan-card,
@@ -73,16 +61,8 @@
 .cloud-upload-panel h2 { margin: 0 0 var(--space-2); font: var(--type-section); }
 .cloud-card p:not(.cloud-eyebrow),
 .cloud-plan-card p:not(.cloud-eyebrow) { color: var(--text-soft); font-size: var(--text-sm); }
-.cloud-card-heading { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); }
-.cloud-card-heading > * { min-width: 0; }
-.cloud-card-heading h2 small { font: var(--type-meta); color: var(--text-soft); }
 /* two actions side by side in a card keep a gap between them */
 .cloud-card > button + button { margin-inline-start: var(--space-2); }
-/* the older Library's counts: each name over its value, side by side */
-.cloud-library-overview { display: flex; flex-wrap: wrap; align-items: start; gap: var(--space-3) var(--space-6); margin: var(--space-4) 0; }
-.cloud-library-overview > div { display: grid; gap: var(--space-1); min-width: 0; }
-.cloud-library-overview .cloud-eyebrow { margin: 0; }
-.cloud-library-overview button { justify-self: start; }
 .cloud-locked {
   display: flex;
   align-items: center;
@@ -91,15 +71,6 @@
   background: linear-gradient(120deg, var(--surface-raised), var(--surface-selected));
 }
 
-/* meters (the older bar; ui/Meter's .meter replaces it page by page) */
-.cloud-meter {
-  height: 9px;
-  border-radius: var(--radius-pill);
-  background: var(--surface-control);
-  overflow: hidden;
-  margin: var(--space-4) 0 var(--space-2);
-}
-.cloud-meter i { display: block; height: 100%; background: var(--status-working); border-radius: inherit; }
 /* a meter: what is counted, the figure, its bar, and when it resets */
 /* the name keeps its own width and the figure wraps between its words: with the figure sized first,
    a narrow card squeezed "Storage" until it broke mid-word ("Stor age") */
@@ -109,8 +80,7 @@
 .cloud-meter-card > :is(h2, h3) { grid-column: 2; margin: 0; font: var(--type-counter); font-size: var(--text-md); color: var(--text); text-align: end; }
 .cloud-meter-card.warn { border-color: var(--status-warning); }
 .cloud-card p.cloud-meter-reset,
-.cloud-card p.cloud-meter-free,
-.cloud-card p.cloud-meter-note { margin: 0; color: var(--text-soft); font-size: var(--text-sm); }
+.cloud-card p.cloud-meter-free { margin: 0; color: var(--text-soft); font-size: var(--text-sm); }
 /* Plan & billing: the meters are rows of one card, so nothing is cramped and no card is taller
    than its neighbour */
 .cloud-meters {
@@ -123,7 +93,6 @@
 .cloud-meters > .cloud-meter-card { border: 0; border-radius: 0; background: none; padding: var(--space-4) 0; }
 .cloud-meters > .cloud-meter-card + .cloud-meter-card { border-top: var(--separator) solid var(--edge-decorative); }
 .cloud-meters > .cloud-meter-card.warn :is(h2, h3) { color: var(--danger); }
-.cloud-section-title { margin: var(--space-3) 0 0; font: var(--type-section); }
 .cloud-over-quota {
   display: flex;
   align-items: center;
@@ -140,13 +109,11 @@
 .cloud-over-quota-actions { display: flex; gap: var(--space-2); flex-wrap: wrap; }
 
 /* sign-up, consent and billing */
-.cloud-onboarding form { display: grid; gap: var(--space-4); margin-top: var(--space-snug); }
 .cloud-check,
 .cloud-legal label { display: flex; align-items: flex-start; gap: var(--space-snug); color: var(--text-soft); }
 .cloud-check input,
 .cloud-legal input { width: auto; min-height: 0; margin-top: var(--space-1); accent-color: var(--selected); }
-.cloud-billing,
-.cloud-settings { display: grid; gap: var(--space-4); }
+.cloud-billing { display: grid; gap: var(--space-4); }
 .cloud-legal { margin: 0; min-width: 0; }
 .cloud-legal p { max-width: var(--content-reading); color: var(--text-soft); margin: 0 0 var(--space-3); }
 .cloud-legal label { display: flex; margin: 0; padding: var(--space-2) 0; color: var(--text); cursor: pointer; }
@@ -155,15 +122,8 @@
 .cloud-legal legend + * { clear: both; }
 .cloud-legal legend h2 { margin: 0; }
 .cloud-legal .cloud-consent-version { margin: var(--space-2) 0 0; font: var(--type-caption); }
-.cloud-current-plan { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3) var(--space-4); flex-wrap: wrap; }
-.cloud-current-plan > div { min-width: 0; flex: 1 1 14rem; }
-.cloud-current-plan h2 { font: var(--type-figure); margin: 0; }
-.cloud-card.cloud-current-plan p:not(.cloud-eyebrow) { margin: var(--space-1) 0 0; }
-.cloud-current-plan .needs-connection { flex-basis: 100%; }
 .cloud-plan-note h2 { font: var(--type-song); }
 .cloud-card.cloud-plan-note p { margin: 0; max-width: var(--content-reading); }
-.cloud-plans-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); margin-top: var(--space-3); }
-.cloud-plans-heading .cloud-section-title { margin: 0; }
 /* monthly or annual: two halves of one control */
 .cloud-interval {
   display: inline-flex;
@@ -240,7 +200,6 @@
 .cloud-danger-row h3 { margin: 0 0 var(--space-1); font: var(--type-song); }
 .cloud-card .cloud-danger-row p { margin: 0; }
 .cloud-danger-row > button { flex: none; }
-.cloud-danger-text,
 .cloud-danger-action { color: var(--danger); border-color: var(--edge-error); }
 /* the question asked in the page before something is ended or removed: a marked aside, not a box */
 .cloud-confirm { padding: 0 0 0 var(--space-4); border-inline-start: var(--marker) solid var(--danger); margin-bottom: var(--space-4); }
@@ -357,7 +316,6 @@
 .cloud-upload-list li span { overflow: hidden; text-overflow: ellipsis; }
 .cloud-upload-list b { font-size: var(--text-sm); }
 .cloud-upload-list small { grid-column: 1 / -1; color: var(--text-soft); }
-.cloud-up-next { margin: var(--space-1) 0 0; color: var(--text-soft); font-size: var(--text-sm); }
 .cloud-unfinished {
   border: var(--separator) solid var(--edge-decorative);
   border-radius: var(--radius);
@@ -537,12 +495,10 @@
 
 @media (max-width: 900px) {
   .cloud-main { padding: var(--space-5) var(--space-4); }
-  .cloud-cards { grid-template-columns: 1fr; }
 }
 
 /* phone: rows and headings stack, actions take the full width */
 @media (max-width: 640px) {
-  .cloud-top,
   .cloud-locked { align-items: flex-start; flex-direction: column; }
   .cloud-plan-grid,
   .cloud-upload-list li,
@@ -557,7 +513,6 @@
   .cloud-spine-step .cloud-actions > * { flex: 1 1 auto; }
   .cloud-over-quota-actions button { white-space: nowrap; }
   .cloud-danger-row > button,
-  .cloud-current-plan > button,
   .cloud-confirm .cloud-actions > button { flex: 1 1 100%; }
   .cloud-meters { padding: 0 var(--space-4); }
   .cloud-card,

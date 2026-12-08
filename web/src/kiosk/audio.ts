@@ -13,7 +13,7 @@
 import type { ZoneCache } from '../business/offline/zoneCache';
 import { createPlayer, type KioskPlayer, type LogEntry, type PlayableSegment } from './player';
 
-export interface KioskAudio {
+interface KioskAudio {
   /** Try to allow sound. Resolves true when the browser lets this page play. */
   unlock(): Promise<boolean>;
   /** True while music is coming out of this player. */
@@ -45,7 +45,7 @@ export async function detectAutoplay(context: AudioContextLike | null, waitMs = 
   }
 }
 
-export function makeAudioContext(): AudioContext | null {
+function makeAudioContext(): AudioContext | null {
   const scope = globalThis as { AudioContext?: new () => AudioContext; webkitAudioContext?: new () => AudioContext };
   const Ctor = scope.AudioContext ?? scope.webkitAudioContext;
   try {

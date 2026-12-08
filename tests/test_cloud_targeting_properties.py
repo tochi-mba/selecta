@@ -173,7 +173,7 @@ def test_a_decision_is_never_on_when_the_plan_does_not_include_the_feature(world
         pulled = RuleSnapshot(
             1,
             {flag_id: (Rule("percentage", {"percent": 100}),)},
-            {flag_id: {u: None for u in USERS}},
+            {flag_id: dict.fromkeys(USERS)},
         )
         prefs = dict.fromkeys(world["registry"], True)
         assert not one(world, flag_id, rules=pulled, user_prefs=prefs).on

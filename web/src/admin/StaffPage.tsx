@@ -1,3 +1,4 @@
+import { errorText } from '../errors';
 import { FormEvent, useEffect, useState } from 'react';
 import { pressKey, when } from './adminApi';
 import { useLoad } from './parts';
@@ -9,18 +10,9 @@ import { AdminTable, Badge, Empty, Problem, Section, Time, words } from './ui';
 type Person = { user_id: string; email: string | null; suspended: boolean; last_session: number | null; mfa: string;
   roles: { id: string; role: string; scope: string; expires_at: number | null; reason: string; since: number; active: boolean }[] };
 type Session = { id: string; user_id: string; email: string; issued_at: number; expires_at: number; you: boolean };
-type Action = { id: string; kind?: string; description: string; reason: string; proposer_id: string; execute_after: number; payload_hash: string };
-
-const ACTION_PERMISSION: Record<string, string> = {
-  emergency_control_disable: 'emergency.controls.disable',
-  flag_broad_rule: 'flags.rules.propose',
-  mass_entitlement_override: 'entitlements.override.mass',
-  owner_assign: 'roles.assign.owner',
-  content_access_grant: 'content.access.grant',
-  account_delete: 'accounts.delete',
-  jobs_expire_queued: 'jobs.cancel',
-};
-const actionPermissionFor = (a: Action) => (a.kind && ACTION_PERMISSION[a.kind]) || 'security.roles.manage';
+/** A waiting action; `permission` is what approving, cancelling or running it needs (the server's
+ * rule for its kind, src/selecta/authz/delayed.py). */
+type Action = { id: string; kind?: string; permission: string; description: string; reason: string; proposer_id: string; execute_after: number; payload_hash: string };
 type Event = { id: string; time: string; actor_id: string | null; action: string; result: string; resource_type: string | null; resource_id: string | null; reason: string | null };
 type Alert = { id: string; kind: string; summary: string; created_at: number; acknowledged_at: number | null };
 
@@ -106,7 +98,7 @@ function AddStaff({ onDone, connected }: { onDone: () => void; connected: boolea
       const person = answer.results.find((r) => r.kind === 'customer');
       if (!person) setError(`No SelectaDJ account uses that email. Ask them to sign in once first${connected ? ', or invite them to the staff organization above' : ''}, then search again.`);
       else setFound({ id: person.id, label: person.label });
-    } catch (problem) { setError((problem as Error).message); }
+    } catch (problem) { setError(errorText(problem)); }
   };
   const give = () => {
     if (!found) return;
@@ -238,7 +230,7 @@ function Actions() {
         empty={<Empty title="Nothing is waiting.">Owner assignments, account deletions, mass overrides and releases of emergency controls wait here for 15 minutes.</Empty>}
         cols={[{ key: 'description', label: 'Action' }, { key: 'reason', label: 'Why' }, { key: 'execute_after', label: 'Runs', render: (a) => <Time at={a.execute_after} /> },
           { key: 'do', label: '', render: (a) => {
-            const perm = actionPermissionFor(a);
+            const perm = a.permission;
             return (
               <span className="admin-actions">
                 <ActionButton permission={perm} onPress={() => cancel(a)}>Cancel</ActionButton>

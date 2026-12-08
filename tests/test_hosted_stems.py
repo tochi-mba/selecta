@@ -171,7 +171,7 @@ def test_in_cloud_mode_a_stems_window_is_split_with_spleeter_never_demucs(tmp_pa
 
     def quarters(audio, *, check_in=None):
         split.append(audio.shape[0])
-        return spleeter.Separation({name: audio / 4 for name in spleeter.STEMS})
+        return spleeter.Separation(dict.fromkeys(spleeter.STEMS, audio / 4))
 
     monkeypatch.setattr(spleeter, "separate", quarters)
     monkeypatch.setattr(stems, "run_demucs", lambda *_: pytest.fail("Demucs ran in Cloud"))
@@ -206,8 +206,8 @@ def _archive() -> Path:
 def test_two_songs_without_lyrics_get_a_long_blend_that_passes_with_real_stems(
         tmp_path, monkeypatch):
     """The to-do's own check: no lyrics, the real seam handler, Spleeter and the audit."""
+    from support.cloud_engine_handlers import KnownBeats, _ctx, _job
     from synth import SR, make_track
-    from test_cloud_engine_handlers import KnownBeats, _ctx, _job
 
     from selecta.analysis.pipeline import Analysers
     from selecta.storage.artifacts import LocalArtifactStore

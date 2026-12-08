@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { setFlags } from '../flags';
 import { libraryPage, type CatalogueSong } from './deviceMusicRequest';
 
-// library.album_year (T-20261125-fc01): the Library sorts by album and by year from the files' own
+// library.album_year: the Library sorts by album and by year from the files' own
 // tags, a search finds a year, and each row carries its album and year.
 
 const song = (id: number, title: string, extra: Partial<CatalogueSong> = {}): CatalogueSong => ({ id, title, artist: 'Rex', available_on: 1, ...extra });

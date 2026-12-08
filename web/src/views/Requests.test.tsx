@@ -6,7 +6,8 @@ import { setStreamLive } from '../cloud/quietPolls';
 import { setFlags } from '../flags';
 import { SetPlayer } from '../player';
 import { fakeBackend, songs } from '../test/backend';
-import { Requests, RequestsState, RequestTag, requestWords, useRequests } from './Requests';
+import { Requests, RequestsState, RequestTag, useRequests } from './Requests';
+import { requestWords } from './requestWords';
 
 const row = (more: Record<string, unknown> = {}) => ({ id: 7, song_id: 9, title: 'Wanted', artist: 'Artist', status: 'waiting', available: 1, ...more });
 const playing = (mix: MixItem[]) => {
@@ -423,7 +424,7 @@ describe('every press shows straight away', () => {
     let answer: (value: Response) => void = () => {};
     const slow = new Promise<Response>((resolve) => { answer = resolve; });
     let first = true;
-    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init?: RequestInit) => {
       if (init?.method === 'DELETE') return new Response(JSON.stringify({ requests: [] }), { status: 200 });
       if (first) { first = false; return new Response(JSON.stringify({ requests: [row()] }), { status: 200 }); }
       return slow;

@@ -1,3 +1,4 @@
+import { errorText } from '../errors';
 import { createContext, KeyboardEvent, ReactNode, useContext, useEffect, useRef, useState } from 'react';
 import { ActionSpec, AdminError, AdminFetch, Me, pressKey } from './adminApi';
 
@@ -94,7 +95,7 @@ export async function careful(ctx: Ctx, run: () => Promise<unknown>, done: strin
     ctx.toast({ text: done, undo, tone: 'ok' });
     return true;
   } catch (problem) {
-    ctx.toast({ text: problem instanceof AdminError ? problem.message : (problem as Error).message, tone: 'bad' });
+    ctx.toast({ text: problem instanceof AdminError ? problem.message : errorText(problem), tone: 'bad' });
     return false;
   }
 }
@@ -153,7 +154,7 @@ export function DangerDialog({ request, environment, onClose }: { request: Dange
       await request.run(reason.trim(), typed.trim());
       if (!over) onClose();
     } catch (problem) {
-      if (!over) setError((problem as Error).message);
+      if (!over) setError(errorText(problem));
     } finally {
       window.clearTimeout(slow);
       submitting.current = false;

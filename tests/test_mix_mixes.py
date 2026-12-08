@@ -7,9 +7,8 @@ import shutil
 import time
 
 import pytest
-from fastapi.testclient import TestClient
 from helpers import song_from_track
-from mix_helpers import (  # noqa: F401
+from mix_helpers import (
     HELPER_WHILE_WAITING,
     _report,
     _request,
@@ -19,13 +18,14 @@ from mix_helpers import (  # noqa: F401
     _vibe_library,
     fake_separator,
 )
+from support.desktop_api import desktop_client
 from synth import make_track
 
 from selecta import db, jobs, mix
 from selecta.api import create_app
 from selecta.config import Settings
 from selecta.lyrics.lrclib import Line
-from selecta.planner.memory import SeamMemory
+from selecta.planner_core.memory import SeamMemory
 from selecta.seams import MIX, PREPARING, CannotRender, SeamRequest, SeamStore
 
 
@@ -114,7 +114,7 @@ def test_cache_pruning_keeps_stems_for_priority_songs_even_over_budget(tmp_path)
 
 def test_storage_says_what_can_be_remade_and_keeps_the_limit_possible(tmp_path):
     settings = Settings(tmp_path)
-    client = TestClient(create_app(settings, tmp_path / "no-web"))
+    client = desktop_client(settings, tmp_path / "no-web")
     (tmp_path / "exports").mkdir()
     (tmp_path / "exports" / "kept.flac").write_bytes(b"0" * 2000)
     folder = tmp_path / "stems" / "window"
@@ -130,7 +130,7 @@ def test_storage_says_what_can_be_remade_and_keeps_the_limit_possible(tmp_path):
 
 
 def test_recommendations_put_the_best_fit_first_and_say_why(tmp_path):
-    from selecta.planner.beam import rank_candidates
+    from selecta.planner_core.beam import rank_candidates
 
     now = _song(tmp_path, "now", "Now", bpm=120.0, camelot="8A")
     same = _song(tmp_path, "same", "Same", bpm=120.0, camelot="8A")
@@ -144,7 +144,7 @@ def test_recommendations_put_the_best_fit_first_and_say_why(tmp_path):
 
 
 def test_recommendations_consider_the_song_on_each_side(tmp_path):
-    from selecta.planner.beam import rank_candidates
+    from selecta.planner_core.beam import rank_candidates
 
     before = _song(tmp_path, "before", "Before", bpm=120.0, camelot="8A")
     after = _song(tmp_path, "after", "After", bpm=100.0, camelot="3B")
@@ -161,7 +161,7 @@ def test_recommendations_consider_the_song_on_each_side(tmp_path):
 
 
 def test_a_shared_phrase_is_named_as_the_reason(tmp_path):
-    from selecta.planner.beam import rank_candidates
+    from selecta.planner_core.beam import rank_candidates
 
     now = _song(tmp_path, "now", "Now", bpm=120.0)
     other = _song(tmp_path, "other", "Other", bpm=90.0, camelot="2B")
@@ -570,7 +570,7 @@ def test_rendering_from_the_words_page_never_jumps_the_mix(client, monkeypatch):
 
 
 def test_a_mix_doesnt_stop_short_when_its_favourite_moves_dont_fit(tmp_path):
-    from selecta.planner.vibes import BY_KEY, build_vibe
+    from selecta.planner_core.vibes import BY_KEY, build_vibe
 
     songs, traits = _vibe_library(tmp_path)
     for i, song in enumerate(songs):
@@ -581,7 +581,7 @@ def test_a_mix_doesnt_stop_short_when_its_favourite_moves_dont_fit(tmp_path):
 
 
 def test_christmas_songs_stay_out_of_every_other_mix(tmp_path):
-    from selecta.planner.vibes import BY_KEY, VIBES, eligible, traits_of
+    from selecta.planner_core.vibes import BY_KEY, VIBES, eligible, traits_of
 
     songs, _ = _vibe_library(tmp_path)
     songs[0].title = "Jingle Bell Rock"
@@ -597,7 +597,7 @@ def test_christmas_songs_stay_out_of_every_other_mix(tmp_path):
 
 
 def test_lyrics_tell_a_sad_song_from_a_party_song(tmp_path):
-    from selecta.planner.vibes import BY_KEY, eligible, traits_of
+    from selecta.planner_core.vibes import BY_KEY, eligible, traits_of
 
     songs, _ = _vibe_library(tmp_path)
     sad, party = songs[0], songs[1]
@@ -613,7 +613,7 @@ def test_lyrics_tell_a_sad_song_from_a_party_song(tmp_path):
 
 
 def test_a_song_not_in_english_gets_no_word_handoffs_but_can_still_ride(tmp_path):
-    from selecta.planner.vibes import _word_move
+    from selecta.planner_core.vibes import _word_move
 
     track = make_track(bpm=120, bars=64, seed=1)
     a = song_from_track(tmp_path, "a", track)
@@ -627,7 +627,7 @@ def test_a_song_not_in_english_gets_no_word_handoffs_but_can_still_ride(tmp_path
 
 
 def test_a_move_that_failed_on_two_songs_isnt_planned_again(tmp_path):
-    from selecta.planner.vibes import BY_KEY, _moves_that_fit
+    from selecta.planner_core.vibes import BY_KEY, _moves_that_fit
 
     track = make_track(bpm=120, bars=64, seed=1)
     a = song_from_track(tmp_path, "a", track)
@@ -642,7 +642,7 @@ def test_a_move_that_failed_on_two_songs_isnt_planned_again(tmp_path):
 
 
 def test_only_a_rap_mix_ever_plans_a_cut():
-    from selecta.planner.vibes import MOVE_WEIGHTS
+    from selecta.planner_core.vibes import MOVE_WEIGHTS
 
     assert [name for name, moves in MOVE_WEIGHTS.items() if "cut_on_one" in moves] == ["punchy"]
 
@@ -755,7 +755,7 @@ def test_a_seam_says_what_was_tried_before_what_it_landed_on(tmp_path, monkeypat
 
 def test_a_bad_human_rating_overrides_a_passed_audit_for_that_pair(tmp_path):
     from selecta.lyrics.lrclib import Line
-    from selecta.planner.vibes import _word_move
+    from selecta.planner_core.vibes import _word_move
 
     store = SeamStore(Settings(tmp_path))
     folder = store.folder("rated-bad")

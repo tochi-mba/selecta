@@ -1,11 +1,12 @@
-// People (ADR-0452 BZ-0452-04/05/09, ADR-0453 D2): who works here, pending invitations and seats.
+// People (ADR-0452, ADR-0453 D2): who works here, pending invitations and seats.
 // Owners and admins manage everyone; a venue manager invites staff and viewers into free seats at
 // their venues. An invitation is emailed when email is set up, and the link is always shown to
 // copy too; owners and admins can buy a paid seat when none is free (business billing on).
 // Removing someone ends their access to the organisation at once; their own SelectaDJ stays.
 
+import { errorText } from '../../errors';
 import { useState } from 'react';
-import { Skeleton } from '../../ui/controls';
+import { Skeleton } from '../../ui/Skeleton';
 import { ConfirmDialog } from '../../ui/ConfirmDialog';
 import { CopyButton } from '../../ui/CopyButton';
 import { LoadFailed } from '../components/LoadFailed';
@@ -18,7 +19,7 @@ const ORG_ROLES: Role[] = ['admin', 'venue_manager', 'staff', 'viewer'];
 const MANAGER_ROLES: Role[] = ['staff', 'viewer'];
 
 /** The roles this person may hand out (nobody grants a role broader than their own). */
-export function invitableRoles(role: Role): Role[] {
+function invitableRoles(role: Role): Role[] {
   if (role === 'owner' || role === 'admin') return ORG_ROLES;
   if (role === 'venue_manager') return MANAGER_ROLES;
   return [];
@@ -52,7 +53,7 @@ export function PeoplePage({ venueId }: { venueId?: string }) {
       setEmail('');
       await people.reload();
     } catch (problem) {
-      setError((problem as Error).message || "The invitation couldn't be made. Try again.");
+      setError(errorText(problem) || "The invitation couldn't be made. Try again.");
     } finally { setWorking(false); }
   };
   const revoke = async (id: string) => {
@@ -67,7 +68,7 @@ export function PeoplePage({ venueId }: { venueId?: string }) {
     if (!seats) return;
     setWorking(true); setError('');
     try { await client.setPaidSeats(seats.paid + 1); await people.reload(); }
-    catch (problem) { setError((problem as Error).message || "Couldn't add a seat. Try again."); }
+    catch (problem) { setError(errorText(problem) || "Couldn't add a seat. Try again."); }
     finally { setWorking(false); }
   };
   const members = (people.data?.members ?? []).filter((member) => !venueId || member.venue_ids === null || member.venue_ids.includes(venueId));

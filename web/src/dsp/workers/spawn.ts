@@ -1,4 +1,4 @@
-/** Spawn helper for the analysis worker (ADR-0459, BF-0459-06).
+/** Spawn helper for the analysis worker (ADR-0459).
  *
  * Uses the Vite module-worker convention, so the bundler finds and splits the worker file:
  * `new Worker(new URL('./analysisWorker.ts', import.meta.url), { type: 'module' })`.

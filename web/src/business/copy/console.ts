@@ -1,7 +1,7 @@
-// HQ console copy (ADR-0453 D7, BZ-0453-08 to -11). Manager-only: the kiosk, guest and display
+import { countOf } from '../../ui/format';
+// HQ console copy (ADR-0453 D7). Manager-only: the kiosk, guest and display
 // bundles never import this module. Plain words, no blame, no exclamation marks, SelectaDJ.
 
-const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
 
 export const CONSOLE_COPY = {
   overviewTitle: (org: string) => org,
@@ -9,7 +9,7 @@ export const CONSOLE_COPY = {
   leaveWallMode: 'Leave wall mode',
   venuesHeading: 'Venues',
   addFirstVenue: 'Add your first venue',
-  pilotFirstVenue: (venues: number) => `Your pilot covers ${plural(venues, 'venue')}. Add it`,
+  pilotFirstVenue: (venues: number) => `Your pilot covers ${countOf(venues, 'venue')}. Add it`,
   noAccess: "You don't have access to any venues yet. Ask your admin",
   addVenue: 'Add venue',
   openVenue: 'Open venue',
@@ -34,7 +34,7 @@ export const CONSOLE_COPY = {
   everyStatus: 'Every status',
   everyTag: 'Every tag',
   searchLabel: 'Search venues by name',
-  shownCount: (shown: number, total: number) => shown === total ? `${plural(total, 'venue')}` : `${shown} of ${plural(total, 'venue')}`,
+  shownCount: (shown: number, total: number) => shown === total ? `${countOf(total, 'venue')}` : `${shown} of ${countOf(total, 'venue')}`,
   noMatch: 'No venues match. Clear the search or filters to see them all',
   statusWords: {
     silent: 'Silent', not_reporting: 'Not reporting', paused_by_staff: 'Paused by staff', playing: 'Playing', closed: 'Closed', needs_you: 'Needs you',
@@ -45,7 +45,7 @@ export const CONSOLE_COPY = {
   addSeats: 'Add seats',
   viewerReadOnly: 'Viewers can look but not change things',
   trialOneVenue: 'The trial covers one venue. Add more when you subscribe',
-  pilotVenueLimit: (venues: number) => `Your pilot covers ${plural(venues, 'venue')}. Ask REX Technologies for more`,
+  pilotVenueLimit: (venues: number) => `Your pilot covers ${countOf(venues, 'venue')}. Ask REX Technologies for more`,
   venuesCaption: 'Every venue in this organisation',
   venueStatus: 'Status',
   zonesColumn: 'Zones',
@@ -64,7 +64,7 @@ export const SCHEDULE_COPY = {
   hourColumn: (hour: string) => hour,
   venueNow: (time: string) => `Now ${time}`,
   selectVenue: (name: string) => `Choose ${name}`,
-  selectedCount: (count: number) => `${plural(count, 'venue')} chosen`,
+  selectedCount: (count: number) => `${countOf(count, 'venue')} chosen`,
   chooseAll: 'Choose all',
   chooseNone: 'Clear choice',
   templateLabel: 'Template',
@@ -84,8 +84,8 @@ export const SCHEDULE_COPY = {
   previewEdit: 'Preview this change',
   diffTitle: 'Check the change',
   diffSummary: (venues: number, open: number) => open
-    ? `Changes ${plural(venues, 'venue')}. ${open} ${open === 1 ? 'is' : 'are'} open now; their change starts at the next block, not mid-song`
-    : `Changes ${plural(venues, 'venue')}. None are open now, so it starts at their next opening`,
+    ? `Changes ${countOf(venues, 'venue')}. ${open} ${open === 1 ? 'is' : 'are'} open now; their change starts at the next block, not mid-song`
+    : `Changes ${countOf(venues, 'venue')}. None are open now, so it starts at their next opening`,
   conflictHeading: 'Someone else changed these',
   changedBy: (who: string, ago: string) => `Changed by ${who} ${ago} ago`,
   theirs: 'Their version',
@@ -95,7 +95,7 @@ export const SCHEDULE_COPY = {
   apply: 'Apply',
   applying: 'Applying',
   cancel: 'Cancel',
-  applied: (venues: number) => `Applied to ${plural(venues, 'venue')}`,
+  applied: (venues: number) => `Applied to ${countOf(venues, 'venue')}`,
   nothingToApply: 'Every venue kept its own version, so nothing changed',
 } as const;
 
@@ -249,7 +249,7 @@ export const EXPORT_COPY = {
   extended: (day: string) => `Grace extended to ${day}`,
 } as const;
 
-// ADR-0449 BZ-0449-08: what each kind of music licence is, in plain words, with the bodies' own
+// ADR-0449: what each kind of music licence is, in plain words, with the bodies' own
 // sites. General information only, never legal advice; the licensing bodies decide what a
 // venue needs.
 export const LICENCE_GUIDE = {

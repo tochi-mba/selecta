@@ -12,7 +12,7 @@ import type { SongDetail } from '../api';
  */
 
 /** Six bands, low to high: sub, bass, low mids, high mids, presence and air. */
-export const BAND_EDGES: readonly [number, number][] = [
+const BAND_EDGES: readonly [number, number][] = [
   [20, 60], [60, 160], [160, 800], [800, 2500], [2500, 6000], [6000, 16000],
 ];
 /** Log-spaced display bins from 30 Hz to 16 kHz. */
@@ -33,7 +33,7 @@ const CEILING_FALL_DB_PER_S = 4;
 
 export type BeatGrid = { beats: number[]; bars: number[]; sections: number[]; beatsPerBar: number };
 
-export type FrameInput = {
+type FrameInput = {
   /** performance.now() in ms. */
   now: number;
   /** Measured dB per FFT bin (0 Hz to Nyquist), or null when the analyser has nothing. */
@@ -110,7 +110,7 @@ function follow(current: number, target: number, dt: number, attackMs: number, r
 const clamp01 = (value: number) => (value < 0 ? 0 : value > 1 ? 1 : value);
 
 /** A-weighting in dB (IEC 61672). */
-export function aWeighting(hz: number): number {
+function aWeighting(hz: number): number {
   if (hz <= 0) return -80;
   const f2 = hz * hz;
   const ra = (12194 ** 2 * f2 * f2)
@@ -137,7 +137,7 @@ function search(times: number[], at: number): number {
   return low;
 }
 
-export type FeatureTracker = { update(input: FrameInput): Features; reset(): void };
+type FeatureTracker = { update(input: FrameInput): Features; reset(): void };
 
 export function createFeatureTracker(): FeatureTracker {
   const bands = [0, 0, 0, 0, 0, 0];
@@ -451,7 +451,7 @@ export function createFeatureTracker(): FeatureTracker {
 
 /** The player's read-only side taps (player.ts getVisualTaps, and the Cloud engine's through
  * cloud/deviceMusicPlayer.ts): unsmoothed left and right analysers. */
-export type VisualTaps = { left: AnalyserNode; right: AnalyserNode };
+type VisualTaps = { left: AnalyserNode; right: AnalyserNode };
 type Readable = {
   getSpectrum(): Uint8Array | null;
   getVisualTaps?: () => VisualTaps | null;

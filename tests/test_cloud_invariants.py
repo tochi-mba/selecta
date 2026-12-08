@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import cloud_db
 import pytest
-from test_cloud_jobs_support import made_provenance, make_store, output, run_to_success, worker
+from support.cloud_jobs import made_provenance, make_store, output, run_to_success, worker
 
 from selecta.audit import invariants
 from selecta.billing import plans

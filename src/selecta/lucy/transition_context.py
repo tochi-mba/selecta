@@ -157,9 +157,7 @@ def _is_blendable(fact: Fact) -> bool:
     conf = fact.get("grid_confidence")
     if isinstance(conf, (int, float)) and conf < 0.62:
         return False
-    if steady is False and (conf is None or conf < 0.75):
-        return False
-    return True
+    return not (steady is False and (conf is None or conf < 0.75))
 
 
 def _pick_predicted_moves(
@@ -205,7 +203,7 @@ def _pick_predicted_moves(
         scored.append((0.82, "tempo_bridge"))
         scored.append((0.79, "tempo_ramp"))
 
-    # Musical FX / energy transitions (always available — key-tolerant!)
+    # Musical FX / energy transitions (always available, key-tolerant)
     if b_has_drop or energy_delta >= 0.10 or harm_label in ("energy boost +2", "power leap +7"):
         scored.append((0.84 if feel in ("punchy", "creative") else 0.78, "drop_swap"))
         scored.append((0.82 if feel in ("punchy", "creative") else 0.76, "hp_tension_cut"))

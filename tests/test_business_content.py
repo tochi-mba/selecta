@@ -10,8 +10,18 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
-import test_business_content_engine as ce
-from test_business_content_engine import NOW, ZONE, entry, snap, song
+from support.business_content_engine import (
+    NOW,
+    ZONE,
+    check_a_save_that_empties_a_block_is_refused_and_a_short_one_warns,
+    check_an_override_never_lifts_clean_only,
+    check_offline_kiosks_tighten_at_once_and_loosen_only_after_reconnect,
+    check_relaxing_never_admits_explicit_blocked_or_out_of_crate_songs,
+    check_staff_volume_is_held_to_the_cap_and_quiet_hours_ramp_down_over_thirty_seconds,
+    entry,
+    snap,
+    song,
+)
 
 from selecta.business.content.engine import RuleRow, allowed
 from selecta.business.content.names import artist_variants
@@ -24,7 +34,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def test_conflicting_advisory_tags_give_unknown(tmp_path):
     """An advisory frame saying both explicit and clean reads as unknown (BZ-0450-02 check)."""
-    from test_business_content_tags import mp3
+    from support.business_content_tags import mp3
 
     from selecta.business.content.tags import explicit_from_tags
 
@@ -65,15 +75,15 @@ def test_lower_scope_cannot_reallow_a_higher_block():
 
 
 def test_relaxation_never_admits_a_refused_song():
-    ce.test_relaxing_never_admits_explicit_blocked_or_out_of_crate_songs()
+    check_relaxing_never_admits_explicit_blocked_or_out_of_crate_songs()
 
 
 def test_save_that_empties_a_block_is_refused():
-    ce.test_a_save_that_empties_a_block_is_refused_and_a_short_one_warns()
+    check_a_save_that_empties_a_block_is_refused_and_a_short_one_warns()
 
 
 def test_tighten_while_kiosk_offline_applies_before_next_song_on_reconnect():
-    ce.test_offline_kiosks_tighten_at_once_and_loosen_only_after_reconnect()
+    check_offline_kiosks_tighten_at_once_and_loosen_only_after_reconnect()
     facts = {s.song_id: s for s in (song("a"), song("b"), song("c"))}
     tighter = snap(entries=[entry("song", "b")], version=2)
     after = horizon_after_change(["a", "b", "c"], tighter, facts=facts, at=NOW, playing_id="a")
@@ -82,7 +92,7 @@ def test_tighten_while_kiosk_offline_applies_before_next_song_on_reconnect():
 
 
 def test_override_cannot_lift_clean_only():
-    ce.test_an_override_never_lifts_clean_only()
+    check_an_override_never_lifts_clean_only()
 
 
 # Lucy's one door into business code: the venue tools (ADR-0450, ADR-0490 LR-0490-10). Their
@@ -136,4 +146,4 @@ def test_bridge_songs_obey_the_rules():
 
 
 def test_quiet_hours_ramp_down_over_thirty_seconds():
-    ce.test_staff_volume_is_held_to_the_cap_and_quiet_hours_ramp_down_over_thirty_seconds()
+    check_staff_volume_is_held_to_the_cap_and_quiet_hours_ramp_down_over_thirty_seconds()

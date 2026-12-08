@@ -7,7 +7,7 @@ import { mixFamily, type PlayableSong } from './deviceMusicMixes';
 import { feelFor } from './mixFeel';
 import { DEFAULT_STEERING, type RecipeStore } from './recipeStore';
 
-// T-20261126-408d: the account's idea cards join the browser's own on Make a Mix, and one builds
+// The account's idea cards join the browser's own on Make a Mix, and one builds
 // as the Desktop builds it: the planner picks and orders the songs.
 
 const SONGS: PlayableSong[] = Array.from({ length: 8 }, (_, at) => ({ id: at + 1, title: `Song ${String.fromCharCode(72 - at)}`, artist: 'Rex', duration: 200, playable: at !== 7 }));

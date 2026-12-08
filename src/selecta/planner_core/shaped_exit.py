@@ -5,7 +5,7 @@ breath, and a loop roll repeats A's last bar ever shorter under a rising filter,
 slams in full. The entry level check compares B just after the overlap with A just before it,
 and for these three cuts "just before" is A already thinned: on two songs at one loudness it read
 the filter drop 9.2 dB, the loop roll 4.0 and the drop swap 3.5 over its 2.5 dB limit, so every
-one failed and was repaired away (T-20261204-ce7f). This pass writes where A's shaping begins as
+one failed and was repaired away. This pass writes where A's shaping begins as
 `meta["entry_from"]`, and both audits (`audit.checks._entry_level`, the browser's `audit.ts`) read
 A before it, as they read A before a drop lift's kill. It changes no sound: only where the check
 listens. The script carries the reading, so the device's audit, which reads no flags, follows it.

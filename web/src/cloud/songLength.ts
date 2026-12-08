@@ -1,12 +1,13 @@
+import type { Request } from '../api';
+import { warnFailed } from '../errors';
 import type { CatalogueSong } from './deviceMusicRequest';
 
-// T-20261125-8ab8: a song whose length the import could not probe (some video rips) has none in
+// A song whose length the import could not probe (some video rips) has none in
 // the catalogue, so it showed 0:00 and could not be seeked. Once the browser engine has decoded it
 // for playback, that length is known for certain. It is saved through the catalogue's own
 // registration, an upsert by content hash (src/selecta/local_media/store.py register_songs), sent
 // with every field the row already has, so only the missing length changes.
 
-type Request = <T>(path: string, init?: RequestInit) => Promise<T>;
 type Row = CatalogueSong & { sample_rate?: number | null };
 
 /** Each song is tried once a visit: a refusal is not worth repeating on every render. */
@@ -42,7 +43,8 @@ export async function saveSongLength(request: Request, songId: number, seconds: 
       body: JSON.stringify({ songs: [registrationOf(row, Math.round(seconds * 1000) / 1000)] }),
     });
     return true;
-  } catch {
+  } catch (error) {
+    warnFailed('saving a song length', error);
     return false;
   }
 }

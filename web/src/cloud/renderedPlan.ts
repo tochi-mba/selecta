@@ -40,7 +40,7 @@ export function renderWaitMs(answer: CandidatesAnswer | { options?: { option: Pa
 }
 
 /** The seam record's account of how the studio got there: no audio, nothing personal. */
-export function studioNote(made: MadeSeam): NonNullable<SeamSchedule['studio']> {
+function studioNote(made: MadeSeam): NonNullable<SeamSchedule['studio']> {
   return {
     move: made.move,
     passed: made.passed,

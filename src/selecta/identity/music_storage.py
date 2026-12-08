@@ -14,7 +14,7 @@ outages, quota limits, kill switches, or expiring staff previews never mutate th
 Only a switch to ``device`` starts a migration: one item for every song with a cloud original,
 each verified as a device saves or finds its copy (RestoreCloudLibrary reports them). A switch to
 ``cloud`` starts none: songs on the member's devices stay there until they are uploaded, and
-nothing uploads them by itself, so a count of them would never move (T-20261129-39ab).
+nothing uploads them by itself, so a count of them would never move.
 """
 
 from __future__ import annotations
@@ -215,9 +215,10 @@ def fence_device_mode(conn: Connection, workspace_id: str, now: float) -> dict[s
         if job.state in (JobState.QUEUED, JobState.WAITING_DEPS, JobState.RETRY_SCHEDULED):
             flag_gates.park(conn, job, now)
             fenced_jobs += 1
-        elif job.state in (JobState.LEASED, JobState.RUNNING, JobState.VALIDATING):
-            if flag_gates.stop_running(conn, job.id, now):
-                fenced_jobs += 1
+        elif job.state in (
+            JobState.LEASED, JobState.RUNNING, JobState.VALIDATING
+        ) and flag_gates.stop_running(conn, job.id, now):
+            fenced_jobs += 1
     return {"aborted_uploads": int(aborted_uploads), "fenced_jobs": fenced_jobs}
 
 
@@ -230,7 +231,7 @@ def _inventory_items(
     """One item for every song of a switch to ``device``: pending where a cloud original is to be
     saved or found on a device, verified where the song never went to the cloud. A song's cloud
     original is its copy as the rest of the account finds it (`store.cloud_copies`): an upload of
-    its own file or of one of its other known files, never a venue's (T-20261129-744e)."""
+    its own file or of one of its other known files, never a venue's."""
     from selecta.local_media import store
 
     song_rows = conn.execute(
@@ -334,7 +335,7 @@ def switch_mode(
     if target_mode == DEVICE:
         fenced = fence_device_mode(conn, workspace_id, now)
         _start_restore(conn, workspace_id, next_rev, actor_user_id, approval_kind, now)
-    # a switch to Cloud storage starts no transfer (module docstring, T-20261129-39ab)
+    # a switch to Cloud storage starts no transfer (module docstring)
     outbox.emit(
         conn,
         TOPIC,

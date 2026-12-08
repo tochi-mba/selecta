@@ -9,9 +9,9 @@ import { clearToasts } from '../ui/toasts';
 /**
  * ADR-0069 (S3-0069-06): React StrictMode mounts, unmounts and mounts again in development. That must
  * not leave a second sound source behind: mounting makes no AudioContext or audio element of its own,
- * and swapping between the phone and desk layouts adds none either. (PF-21: in the browser the one
- * player opens its single context ahead of Play while idle on Listen and Edit; App skips that under
- * unit tests, and player.test.ts proves prepare() makes at most one.)
+ * and swapping between the phone and desk layouts adds none either. (PF-21: on Listen and Edit the
+ * one player opens its single context ahead of Play while idle; these tests hold that back, and
+ * player-prepare.test.ts proves prepare() makes at most one.)
  */
 
 function phone(start: boolean) {
@@ -38,11 +38,12 @@ beforeEach(() => {
   clearToasts();
   contexts = 0;
   window.history.pushState({}, '', '/listen');
+  vi.spyOn(SetPlayer.prototype, 'prepare').mockImplementation(() => {});
   vi.stubGlobal('AudioContext', class {
     constructor() { contexts += 1; }
   });
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 describe('S3-0069-06 StrictMode and layout swaps', () => {
   it('a StrictMode mount and a layout swap make no AudioContext and no audio element before Play', async () => {

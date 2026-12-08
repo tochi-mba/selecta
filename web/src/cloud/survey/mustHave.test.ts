@@ -30,9 +30,9 @@ describe('the must-have survey: the questions', () => {
     expect(flag.routes).toEqual(['GET /api/account/survey', 'POST /api/account/survey', 'POST /api/account/survey/dismiss']);
   });
 
-  it('never writes an em dash or "coming soon"', () => {
+  it('never writes "coming soon"', () => {
     const said = [...Object.values(WORDS), FEELING_QUESTION, ...WRITTEN.map((one) => one.label), ...FEELINGS.map((one) => one.label)].join(' ');
-    expect(said).not.toMatch(/—|coming soon|not yet/i);
+    expect(said).not.toMatch(/coming soon|not yet/i);
     expect(said).toContain('SelectaDJ');
   });
 });

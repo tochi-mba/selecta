@@ -1,8 +1,9 @@
-// The business checkout (ADR-0447 BZ-0447-04, -06): the owner confirms they buy for a business,
+// The business checkout (ADR-0447): the owner confirms they buy for a business,
 // accepts the versioned business terms, gives the invoice details and VAT number, picks monthly
 // or yearly and whether to start with the trial, then enters the card on Stripe's own page.
 // Coming back with `?checkout=done&session_id=...` finishes the subscription on the server.
 
+import { errorText } from '../../errors';
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { BILLING_COPY as COPY } from '../copy/console';
 import { useBusiness } from '../context';
@@ -61,7 +62,7 @@ export function CheckoutCard({ summary }: { summary: BillingSummary }) {
       if (answer.blocked || !answer.url) { setStatus(answer.message ?? COPY.detailsUnavailable); return; }
       navigate.to(answer.url);
     } catch (problem) {
-      setStatus((problem as Error).message);
+      setStatus(errorText(problem));
     } finally {
       setBusy(false);
     }

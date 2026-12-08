@@ -100,7 +100,7 @@ describe('named stem windows', () => {
     expect(gated.cannotSplit()).toBe('not measured here');
     expect(await gated.voice({ songId: 1 }, climbing(2), { songId: 1, startMs: 0, endMs: 1000 })).toBeNull();
     expect(separate).not.toHaveBeenCalled();
-    const slow: StemSeparator = (channels, options) => new Promise((_, reject) => {
+    const slow: StemSeparator = (_channels, options) => new Promise((_, reject) => {
       if (options?.signal) calls.push(options.signal);
       options?.signal?.addEventListener('abort', () => reject(Object.assign(new Error('cancelled'), { name: 'AbortError' })));
     });

@@ -7,15 +7,17 @@
 // genre and year and changes nothing else, so a corrected title is never undone. Each song read is
 // marked with the reader's version, found or not, so it is read once.
 
+import type { Request } from '../api';
+import { warnFailed } from '../errors';
 import { breathe } from './breathe';
 import { assertNoPath } from './identity';
 import type { FileFacts } from './folderCheck';
-import { postJson, type Request } from './importer';
+import { postJson } from './importer';
 import type { MediaStore, StoredSong } from './store';
 import { readFileTags, TAGS_READ } from './tags';
 
 /** Files read again in one folder check at most, so a check stays short; the rest go next time. */
-export const FILL_PER_CHECK = 400;
+const FILL_PER_CHECK = 400;
 const BATCH = 100;
 
 type Filled = { content_sha256: string; title: string; artist: string; genre?: string; release_year?: number; fill_only: true };
@@ -95,7 +97,8 @@ export async function fillTagsFromFile(request: Request, store: MediaStore, song
     const now = await store.get(songId);
     if (now) await store.put({ ...now, tagsRead: TAGS_READ });
     return true;
-  } catch {
+  } catch (error) {
+    warnFailed('filling song tags', error);
     return false;
   }
 }

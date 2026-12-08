@@ -2,16 +2,16 @@
 // block moves a few pixels every 10 minutes. Under reduced motion or Still it stays put, and a
 // slow fade between songs (kiosk.css) does the job instead.
 
-export const SHIFT_EVERY_MS = 10 * 60 * 1000;
+const SHIFT_EVERY_MS = 10 * 60 * 1000;
 /** Small offsets in px, visited in turn; never more than 6 px from centre. */
-export const SHIFTS: readonly [number, number][] = [[0, 0], [4, -3], [-4, 3], [3, 4], [-3, -4], [6, 0], [-6, 0]];
+const SHIFTS: readonly [number, number][] = [[0, 0], [4, -3], [-4, 3], [3, 4], [-3, -4], [6, 0], [-6, 0]];
 
-export function motionStill(win: Window = window): boolean {
+function motionStill(win: Window = window): boolean {
   const reduced = typeof win.matchMedia === 'function' && win.matchMedia('(prefers-reduced-motion: reduce)').matches;
   return reduced || win.document.documentElement.dataset.motion === 'still';
 }
 
-export type BurnIn = { stop(): void; step(): void; apply(): void; offset(): [number, number] };
+type BurnIn = { stop(): void; step(): void; apply(): void; offset(): [number, number] };
 
 /** Shifts `target` every 10 minutes while `enabled()` holds and motion is allowed. */
 export function startBurnIn(target: () => HTMLElement | null, enabled: () => boolean, win: Window = window): BurnIn {

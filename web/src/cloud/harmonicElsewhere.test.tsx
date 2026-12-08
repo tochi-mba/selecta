@@ -1,14 +1,15 @@
+import type { Request } from '../api';
 import { render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { setFlags } from '../flags';
 import { fakeBackend } from '../test/backend';
-import { forgetAccountMeasured, type Request } from './accountFacts';
+import { forgetAccountMeasured } from './accountFacts';
 import { ACCOUNT_BASE, accountDiscoveries } from './accountDiscoveries';
 import { BrowserHarmonicMatches } from './BrowserHarmonicMatches';
 import { discoveriesFamily, type AccountProgress, type BrowserDiscovery, type DiscoverySong } from './deviceMusicDiscoveries';
 import { elsewhereWords } from './harmonicWords';
 
-// cloud.harmonic_elsewhere (T-20261130-14fb): a chord match the account found whose song is held
+// cloud.harmonic_elsewhere: a chord match the account found whose song is held
 // only on another of the member's devices is listed to answer, with that device named and Hear off.
 
 const ON = { 'cloud.brain': true, 'discover.harmonic': true, 'cloud.harmonic_matches': true, 'cloud.device_analysis': true, 'cloud.harmonic_elsewhere': true };

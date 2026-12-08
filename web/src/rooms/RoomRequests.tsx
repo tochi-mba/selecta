@@ -1,10 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { Action, Skeleton } from '../ui/controls';
+import { Action } from '../ui/controls';
+import { Skeleton } from '../ui/Skeleton';
 import { countOf, ELLIPSIS } from '../ui/format';
 import { Icon } from '../ui/Icon';
 import { navigate } from '../router';
 import { showToast } from '../ui/toasts';
-import type { RequestRow, Stage } from '../views/Requests';
+import type { RequestRow, Stage } from '../views/requestWords';
 import { useRoomLive, type RoomAsk, type RoomControl } from './useRoomSession';
 import { feelOn } from '../feel/root';
 import { FOLD_FALLBACK_MS, glideFrom, useFeelPart } from './feelHooks';
@@ -23,9 +24,9 @@ import './rooms.css';
 
 type Row = { request: RequestRow; stage: Stage };
 /** The waits before each re-ask for the browser's list while an accepted request has no row in it. */
-export const MISSING_WAITS_MS = [0, 2000, 4000, 4000, 8000, 16000, 30000];
+const MISSING_WAITS_MS = [0, 2000, 4000, 4000, 8000, 16000, 30000];
 /** After this many re-asks (ten seconds) a row stops saying "Getting ready". */
-export const STUCK_AFTER_ASKS = 4;
+const STUCK_AFTER_ASKS = 4;
 export const STILL_ARRIVING = 'This request is still on its way to this browser, so it can’t be added here. SelectaDJ keeps trying.';
 
 /** The browser's Requests list and what it can do with a row; null where there is no such list

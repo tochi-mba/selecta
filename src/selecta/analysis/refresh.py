@@ -1,4 +1,4 @@
-"""Older songs' bar features measured again in spare time (T-20261204-c728, T-20261126-07b5).
+"""Older songs' bar features measured again in spare time.
 
 A song analysed before the drum pattern and swing (`features.rhythm_bars`) or the tone bars
 (`features.tone_bars`) came has no rhythm opinion and no tone match: its features file lacks

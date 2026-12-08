@@ -7,9 +7,9 @@ import { flagOn } from '../flags';
 import type { EngineStarter } from './deviceMusicPlayer';
 
 // The shell player's engine starter, kept out of deviceMusicPlayer.ts so that file stays under the
-// file-length cap (T-20261125-b2cd).
+// file-length cap.
 
-// ADR-0479 phase 1 (cloud.seam_lead, deviceMusicPlayer.ts SEAM_LEAD_FLAG)
+// ADR-0479 (cloud.seam_lead, deviceMusicPlayer.ts SEAM_LEAD_FLAG)
 const seamLeadOn = () => flagOn('cloud.seam_lead');
 // one measuring worker for the page, made the first time a song needs its level
 let levels: Levels | null = null;
@@ -61,7 +61,7 @@ export const startBrowserEngine: EngineStarter = async (resolve, queueLength, se
       },
     }) : undefined;
     // queueLength lets an unavailable track skip with a notice instead of ending the set (ADR-0458)
-    // cloud.seam_lead (ADR-0479 phase 1): plan each transition as its song starts, and play every
+    // cloud.seam_lead (ADR-0479): plan each transition as its song starts, and play every
     // song at one level; both read the flag as they run, so a change needs no new speaker
     const speaker = engine.createSpeaker({
       audio: opened, probe, resolve, queueLength, seam, decoded,

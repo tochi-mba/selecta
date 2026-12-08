@@ -19,6 +19,7 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
+from support.homes import fixture_home_for_every_test  # noqa: F401
 
 from selecta import db, flags
 from selecta.analysis.pipeline import features_path, load_features
@@ -39,16 +40,6 @@ MANIFEST = {
 }
 BOTH = "+core.engine_store"
 NO_AUDIO = "+core.engine_store -library.audio_identity"
-
-
-@pytest.fixture(autouse=True)
-def home(tmp_path, monkeypatch):
-    monkeypatch.setenv("SELECTA_HOME", str(tmp_path / "home"))
-    settings = Settings(tmp_path / "home")
-    settings.home.mkdir(parents=True)
-    yield settings
-    flags.use(None)
-    library.forget(settings.db_path)
 
 
 def _song(settings: Settings, fixture: str, song_id: int = 1) -> Path:

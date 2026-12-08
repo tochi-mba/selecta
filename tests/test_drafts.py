@@ -7,10 +7,9 @@ from collections import Counter
 from types import SimpleNamespace
 
 import pytest
-from fastapi.testclient import TestClient
+from support.desktop_api import desktop_client
 
 from selecta import db, mix
-from selecta.api import create_app
 from selecta.config import ANALYSIS_VERSION, Settings
 from selecta.eta import JobClock, mix_time_left, time_ahead
 
@@ -780,7 +779,7 @@ def client(tmp_path, monkeypatch):
         return {"status": "queued", "key": request.key}
 
     monkeypatch.setattr(SeamStore, "submit", submit)
-    test_client = TestClient(create_app(settings, tmp_path / "no-web"))
+    test_client = desktop_client(settings, tmp_path / "no-web")
     test_client.sent = sent
     return test_client
 
@@ -965,7 +964,7 @@ def test_a_feeling_can_be_kept_as_a_draft_without_touching_whats_playing(
 ):
     client.post("/api/mix/songs", json={"song_id": 6})
     monkeypatch.setattr(
-        "selecta.planner.vibes.eligible", lambda _vibe, songs, _traits: list(range(100))
+        "selecta.planner_core.vibes.eligible", lambda _vibe, songs, _traits: list(range(100))
     )
 
     class Planned:
@@ -973,13 +972,13 @@ def test_a_feeling_can_be_kept_as_a_draft_without_touching_whats_playing(
             self.song = type("Song", (), {"id": song_id})
 
     monkeypatch.setattr(
-        "selecta.planner.vibes.build_vibe",
+        "selecta.planner_core.vibes.build_vibe",
         lambda *_args, **_kwargs: (
             [Planned(1), Planned(2)],
             {2: {"move": "echo_out"}},
         ),
     )
-    from selecta.planner.vibes import VIBES
+    from selecta.planner_core.vibes import VIBES
 
     key = VIBES[0].key
     made = client.post(f"/api/vibes/{key}/build?as_draft=true")

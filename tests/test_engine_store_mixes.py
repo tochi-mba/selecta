@@ -18,24 +18,14 @@ import zipfile
 from pathlib import Path
 
 import pytest
+from support.homes import fixture_home_for_every_test  # noqa: F401
 
 from selecta import backup, db, flags, mix
-from selecta.config import Settings
 from selecta.engine_store import library
 from selecta.mix_backend import SqliteMixes, opened
 
 FLAG_ON = "+core.engine_store"
 MIX_TABLES = ("queue", "drafts", "preferences", "playback_skips")
-
-
-@pytest.fixture(autouse=True)
-def home(tmp_path, monkeypatch):
-    monkeypatch.setenv("SELECTA_HOME", str(tmp_path / "home"))
-    settings = Settings(tmp_path / "home")
-    settings.home.mkdir(parents=True)
-    yield settings
-    flags.use(None)
-    library.forget(settings.db_path)
 
 
 def _songs(conn: sqlite3.Connection, count: int = 8) -> None:

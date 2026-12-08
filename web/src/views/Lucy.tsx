@@ -1,8 +1,10 @@
+import { randomId } from '../ids';
+import { errorText } from '../errors';
 import { KeyboardEvent, memo, ReactNode, RefObject, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { answerWithin, ApiError, MixData, problemKind, ProblemKind } from '../api';
 import { useApi } from '../requestContext';
 import { confirmExtraUsage, useLucyUsage } from '../cloud/lucyUsage';
-import { lucy, lucyTransport, newId } from '../lucy/client';
+import { lucy, lucyTransport } from '../lucy/client';
 import { useLucyHost } from '../lucy/LucyHost';
 import { isRunActive } from '../lucy/reducer';
 import type { ConversationScope, LucyStatus, Selection } from '../lucy/types';
@@ -11,7 +13,8 @@ import { useConversation } from '../lucy/useConversation';
 import { RUN_WORDS } from '../lucy/words';
 import { navigate, setQuery, useLocationText } from '../router';
 import { PageLink } from '../shell/PageLink';
-import { Drawer, Problem, Skeleton } from '../ui/controls';
+import { Drawer, Problem } from '../ui/controls';
+import { Skeleton } from '../ui/Skeleton';
 import { Icon } from '../ui/Icon';
 import { useReducedMotion } from '../ui/useReducedMotion';
 import { Approve } from './LucyApprove';
@@ -106,7 +109,7 @@ function savedHistoryOpen(): boolean {
 
 /** Only what Lucy needs from the app, all of it stable, so the player's once-a-second updates don't
  * redraw the conversation. */
-export type LucyProps = {
+type LucyProps = {
   conversation: string | null; setMixData: ViewProps['setMixData']; player: ViewProps['player']; request?: ViewProps['request'];
   /** Cloud (ADR-0476): the account's own settings card in place of the bring-your-own-AI one. */
   settingsPanel?: ReactNode;
@@ -173,7 +176,7 @@ export function Lucy({ conversation, setMixData, player, request, settingsPanel,
       setStatusProblem(null);
     } catch (error) {
       if (error instanceof ApiError && error.status === 404) setStatusProblem({ kind: 'old', message: error.message });
-      else setStatusProblem({ kind: problemKind(error), message: (error as Error).message });
+      else setStatusProblem({ kind: problemKind(error), message: errorText(error) });
     }
   }, []);
   useEffect(() => { void readStatus(); }, [readStatus]);
@@ -279,7 +282,7 @@ export function Lucy({ conversation, setMixData, player, request, settingsPanel,
         navigate(`/mixes/lucy/${made.id}${window.location.search}`, { replace: true });
       }
       const again = attempt.current?.conversation === id && attempt.current.text === text ? attempt.current : null;
-      const mine = again ?? { conversation: id, clientId: newId(), text };
+      const mine = again ?? { conversation: id, clientId: randomId(), text };
       attempt.current = mine;
       // A send that never answers must not leave "Sending…" for ever: after the limit it reads as
       // "didn't answer" and Send works again with the same client id, so the server never takes it
@@ -314,7 +317,7 @@ export function Lucy({ conversation, setMixData, player, request, settingsPanel,
         // Sending again uses the same name, so the server won't take it twice if it did arrive.
         message = 'SelectaDJ didn’t answer, so it may not have arrived. Press Send to try again.';
       } else {
-        message = (error as Error).message;
+        message = errorText(error);
         attempt.current = null;
       }
       setPending({ conversation: id, text, state: 'failed', message });
@@ -345,7 +348,7 @@ export function Lucy({ conversation, setMixData, player, request, settingsPanel,
   const askLucy = useRef<(text: string) => Promise<void>>(async () => {});
   askLucy.current = async (text: string) => {
     if (!conversation) return;
-    const accepted = await answerWithin(lucy.sendTurn(conversation, { client_id: newId(), text, expected_revision: view.proposal?.currentId ?? null }));
+    const accepted = await answerWithin(lucy.sendTurn(conversation, { client_id: randomId(), text, expected_revision: view.proposal?.currentId ?? null }));
     sticky.sent();
     setPending({ conversation, text, state: 'sent', turn: accepted.turn.id });
   };

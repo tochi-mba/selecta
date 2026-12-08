@@ -1,4 +1,4 @@
-/** K-weighted integrated loudness and true peak (ADR-0459 Tier 1, BF-0459-02).
+/** K-weighted integrated loudness and true peak (ADR-0459 Tier 1).
  *
  * Integrated loudness follows ITU-R BS.1770-4 as the Python reference (pyloudnorm in
  * `src/selecta/analysis/features.py::loudness`) does: a two-stage K-weighting filter whose
@@ -16,10 +16,10 @@
 export const LOUDNESS_IMPLEMENTATION = 'bs1770-k-weighted-gated-400ms-v1';
 export const TRUE_PEAK_IMPLEMENTATION = 'true-peak-4x-polyphase-fir-48tap-v1';
 
-export const ABSOLUTE_GATE_LUFS = -70;
-export const RELATIVE_GATE_LU = 10;
-export const BLOCK_SECONDS = 0.4;
-export const BLOCK_STEP_SECONDS = 0.1;
+const ABSOLUTE_GATE_LUFS = -70;
+const RELATIVE_GATE_LU = 10;
+const BLOCK_SECONDS = 0.4;
+const BLOCK_STEP_SECONDS = 0.1;
 
 export interface BiquadCoefficients {
   b0: number;
@@ -30,7 +30,7 @@ export interface BiquadCoefficients {
 }
 
 /** The BS.1770 pre-filter (high shelf) designed from its analog prototype at this rate. */
-export function kWeightShelf(sampleRate: number): BiquadCoefficients {
+function kWeightShelf(sampleRate: number): BiquadCoefficients {
   const gainDb = 3.999843853973347;
   const centreHz = 1681.974450955533;
   const q = 0.7071752369554196;
@@ -50,7 +50,7 @@ export function kWeightShelf(sampleRate: number): BiquadCoefficients {
 }
 
 /** The BS.1770 RLB high-pass stage at this rate. */
-export function kWeightHighpass(sampleRate: number): BiquadCoefficients {
+function kWeightHighpass(sampleRate: number): BiquadCoefficients {
   const centreHz = 38.13547087602444;
   const q = 0.5003270373238773;
   const omega = (2 * Math.PI * centreHz) / sampleRate;

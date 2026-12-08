@@ -1,4 +1,4 @@
-// The print sheet (ADR-0451, BZ-0451-02): a table card per zone and one poster, built in the
+// The print sheet (ADR-0451): a table card per zone and one poster, built in the
 // browser from the existing QR encoder and printed (or saved as a PDF) with the browser's own
 // print dialog. Every word is escaped: venue and zone names come from people.
 

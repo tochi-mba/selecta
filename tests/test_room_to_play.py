@@ -10,7 +10,7 @@ from mix_helpers import _two_songs
 from selecta import db, mix
 from selecta.config import ANALYSIS_VERSION, Settings
 from selecta.mix import chain_with_room, settle_chain, with_room
-from selecta.planner.memory import SeamMemory
+from selecta.planner_core.memory import SeamMemory
 from selecta.seams import SeamRequest, SeamStore, _bar_cue_render, request_from
 
 
@@ -285,7 +285,7 @@ def test_not_having_room_says_nothing_about_whether_two_songs_work():
 
 
 def memory_rules():
-    from selecta.planner.memory import RULES_VERSION
+    from selecta.planner_core.memory import RULES_VERSION
 
     return RULES_VERSION
 
@@ -378,7 +378,7 @@ def test_memory_only_reads_what_has_changed(tmp_path, monkeypatch):
 
 
 def _local_room(cloud_engine, clock, monkeypatch):
-    from test_cloud_playback_fakes import USER, WORKSPACE, follow_clock
+    from support.cloud_playback_fakes import USER, WORKSPACE, follow_clock
 
     from selecta.local_media import store as local_store
     from selecta.persistence import transaction
@@ -436,7 +436,7 @@ def test_a_requested_song_joins_the_programme_by_identity(cloud_engine, clock, m
 
 
 def test_a_song_missing_on_the_speaker_offers_what_it_holds(cloud_engine, clock, monkeypatch):
-    from test_cloud_playback_fakes import RecordingEvents
+    from support.cloud_playback_fakes import RecordingEvents
 
     from selecta.playback import fencing, ports, session
 

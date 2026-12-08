@@ -1,4 +1,4 @@
-// Import surface capability tests (ADR-0458, BF-0458-01).
+// Import surface capability tests (ADR-0458).
 //
 // Which pickers a browser offers is decided by testing the capability, never by sniffing the
 // user agent: `webkitdirectory` arrived on iOS Safari 18.4, Chrome Android grew pickers at 132,

@@ -1,4 +1,4 @@
-"""The Party Night Pass (PR #210 Phase 6, flag `billing.party_pass`): crediting and spending.
+"""The Party Night Pass (flag `billing.party_pass`): crediting and spending.
 
 One one-off payment, through Checkout in payment mode as a Lucy pack is, buys one room on Pro's
 terms for a host on Free or Plus. The pass lasts 24 hours from when it was paid
@@ -25,9 +25,9 @@ import sqlalchemy as sa
 from sqlalchemy.engine import Connection
 
 from selecta.billing import offers
-from selecta.billing.schema import insert_ignore, party_passes, stripe_customers
+from selecta.billing.schema import party_passes, stripe_customers
 from selecta.billing.stripe_sync import payment_session_refs
-from selecta.persistence import new_id
+from selecta.persistence import insert_ignore, new_id
 
 log = logging.getLogger(__name__)
 

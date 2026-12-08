@@ -1,4 +1,4 @@
-// Shared tablets and PINs (ADR-0453 D10, BZ-0453-14). With staff PINs on, the first action after
+// Shared tablets and PINs (ADR-0453 D10). With staff PINs on, the first action after
 // 2 minutes idle (or the first action at all) asks for a PIN; the action then runs, attributed to
 // the PIN holder. With PINs off, actions go straight through and are attributed to the tablet.
 //
@@ -9,9 +9,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { BusinessClient } from '../client';
 import type { Role } from '../types';
 
-export const PIN_IDLE_MS = 2 * 60 * 1000;
+const PIN_IDLE_MS = 2 * 60 * 1000;
 
-export type PinHolder = { name: string; role: Role | null };
+type PinHolder = { name: string; role: Role | null };
 
 export function usePinGate({ pinsOn, client, orgId, venueId }: { pinsOn: boolean; client: BusinessClient; orgId: string; venueId: string }) {
   const [holder, setHolder] = useState<PinHolder | null>(null);

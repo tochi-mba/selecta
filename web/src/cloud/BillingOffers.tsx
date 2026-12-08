@@ -1,3 +1,4 @@
+import type { Api } from './api';
 import { useEffect, useState } from 'react';
 import { accountFlagOn } from '../flags';
 import { Account, bytes, CloudError, idempotencyKey } from './api';
@@ -8,14 +9,13 @@ import { Consent, consentComplete, NO_CONSENT } from './checkout';
 import { formatPence, LUCY_PACK_OFFERS, PARTY_PASS, STORAGE_ADDONS, TRIAL_LOCKER, yearlySavingPence, type StorageAddonId } from './prices';
 import { receiptDate } from './PurchaseCelebration';
 
-// What Plan and billing sells beside the plans (PR #210 Phase 6), each its own card and its own
+// What Plan and billing sells beside the plans, each its own card and its own
 // flag, and each card gone until the server says it is on sale here:
 // - Cloud storage add-ons (billing.storage_addons): only for accounts with the hosted grant.
 // - The Party Night Pass (billing.party_pass): on Free or Plus, one Pro room within 24 hours.
 // - Lucy packs (billing.lucy_packs): Boost and Marathon on the existing prepaid path.
 // Every price shown is the whole price: no fee is added later.
 
-type Api = <T>(path: string, init?: RequestInit, workspaceId?: string) => Promise<T>;
 type Interval = 'month' | 'year';
 
 type AddonView = {
@@ -36,7 +36,7 @@ type PacksView = {
   available: boolean;
   reason: string | null;
   consent_version: string | null;
-  /** `price`: Stripe's amount once the service read it, else the built-in one (T-20261130-f0dc). */
+  /** `price`: Stripe's amount once the service read it, else the built-in one. */
   catalogue: { price_id: string; units: number; label: string; price?: number | null }[];
 };
 
@@ -138,7 +138,7 @@ export function StorageAddons({ account, api, workspaceId, offline }: { account:
   );
 }
 
-export function PartyPassCard({ account, api, workspaceId, offline }: { account: Account; api: Api; workspaceId: string; offline?: string }) {
+function PartyPassCard({ account, api, workspaceId, offline }: { account: Account; api: Api; workspaceId: string; offline?: string }) {
   const on = listedOn(account, 'billing.party_pass');
   const view = useOffer<PassView>(api, workspaceId, '/billing/party-pass', on);
   const [consent, setConsent] = useState<Consent>(NO_CONSENT);
@@ -185,7 +185,7 @@ function packPrice(pack: { label: string; price?: number | null }): number | nul
   return LUCY_PACK_OFFERS.find((offer) => offer.label.toLowerCase() === pack.label.trim().toLowerCase())?.pence ?? null;
 }
 
-export function LucyPacksCard({ account, api, workspaceId, offline }: { account: Account; api: Api; workspaceId: string; offline?: string }) {
+function LucyPacksCard({ account, api, workspaceId, offline }: { account: Account; api: Api; workspaceId: string; offline?: string }) {
   const on = listedOn(account, 'billing.lucy_packs');
   const view = useOffer<PacksView>(api, workspaceId, '/billing/lucy-packs', on);
   const [chosen, setChosen] = useState('');

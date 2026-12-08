@@ -448,7 +448,7 @@ def _song_tags(path: str, sniffed: str) -> dict[str, str]:
 
 
 def _isrc_tag(path: str) -> str | None:
-    """The file's ISRC tag (ADR-0449 BZ-0449-07), normalised, or None; read in the sandbox for
+    """The file's ISRC tag (ADR-0449), normalised, or None; read in the sandbox for
     the same reason as the explicit tag. A tag problem never refuses a good file."""
     from selecta.business.isrc_tags import read_from_file
 
@@ -459,7 +459,7 @@ def _isrc_tag(path: str) -> str | None:
 
 
 def _explicit_tag(path: str) -> str:
-    """The file's own advisory tag (ADR-0450 BZ-0450-02), read here inside the sandbox so the
+    """The file's own advisory tag (ADR-0450), read here inside the sandbox so the
     server never parses an uploaded file's tags itself. Unreadable tags read as `unknown`."""
     from selecta.business.content.tags import explicit_from_tags
 
@@ -523,7 +523,7 @@ def main() -> int:
         answer = {"ok": False, "code": rejected.code}
     except MemoryError:
         answer = {"ok": False, "code": FAILED}
-    except Exception:
+    except Exception:  # noqa: BLE001 - the sandbox answers corrupt for any decoder fault
         answer = {"ok": False, "code": CORRUPT}
     sys.stdout.write(json.dumps(answer) + "\n")
     sys.stdout.flush()

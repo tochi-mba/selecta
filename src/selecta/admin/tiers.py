@@ -156,7 +156,7 @@ def _build() -> Mapping[str, ActionSpec]:
         permissions.get(spec.permission)
         if spec.id in out:
             raise ValueError(f"action {spec.id} declared twice")
-        if spec.tier in (Tier.DANGEROUS,) and spec.confirm is None:
+        if spec.tier == Tier.DANGEROUS and spec.confirm is None:
             raise ValueError(f"dangerous action {spec.id} needs a confirm kind")
         out[spec.id] = spec
     for spec in out.values():

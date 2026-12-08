@@ -1,3 +1,5 @@
+import { randomId } from '../ids';
+import { errorText } from '../errors';
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { ApiError, MixData, type Request } from '../api';
 import { flagOn, useFlags } from '../flags';
@@ -7,7 +9,7 @@ import { useApi } from '../requestContext';
 import { prefs } from '../state/prefs';
 import { anOverlayIsOpen, shortcutFor } from '../state/shortcuts';
 import { showProblem } from '../ui/toasts';
-import { lucy, lucyTransport, newId } from './client';
+import { lucy, lucyTransport } from './client';
 import { moodFromView, OUTCOME_MS, type FaceOutcome, type Mood } from './face/moods';
 import { serializePageContext, type LucyPageContext } from './pageStarters';
 import { EMPTY_VIEW, isRunActive, type LucyView } from './reducer';
@@ -15,9 +17,9 @@ import type { StreamState } from './stream';
 import type { ChatAction, LucyStatus, Revision } from './types';
 import { useConversation, type LoadState } from './useConversation';
 
-export type LucyOverlayMode = 'closed' | 'spotlight' | 'drawer' | 'booth';
+type LucyOverlayMode = 'closed' | 'spotlight' | 'drawer' | 'booth';
 
-export type LucyHostValue = {
+type LucyHostValue = {
   /** Whether omnipresent Lucy is enabled in this build and shell mode. */
   available: boolean;
   mode: LucyOverlayMode;
@@ -255,14 +257,14 @@ export function LucyHostProvider({
         setConversationId(target);
       }
       await lucy.sendTurn(target, {
-        client_id: newId(),
+        client_id: randomId(),
         text: words,
         expected_revision: view.proposal?.currentId ?? null,
         page_context: serializePageContext(activeCtx),
       });
       if (textOverride === undefined) setDraft('');
     } catch (error) {
-      setSendError(error instanceof ApiError ? error.message : (error as Error).message || 'Could not reach Lucy.');
+      setSendError(error instanceof ApiError ? error.message : errorText(error) || 'Could not reach Lucy.');
       setOutcome({ kind: 'failed', at: Date.now() });
     } finally {
       setSending(false);

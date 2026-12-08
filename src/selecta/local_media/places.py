@@ -1,4 +1,4 @@
-"""Where each catalogue song is kept, for the Library (`library.places`, plan phase 2).
+"""Where each catalogue song is kept, for the Library (`library.places`).
 
 A song's cloud copy is `store.cloud_copies`: a live upload of this workspace under one of the
 song's hashes, never a venue's upload or another workspace's. This module adds what the Library
@@ -17,6 +17,7 @@ import sqlalchemy as sa
 from fastapi import Request
 from sqlalchemy.engine import Connection
 
+from selecta.flags.rules import app_rules
 from selecta.local_media import store
 from selecta.local_media.hashes_schema import local_song_hashes
 from selecta.local_media.schema import local_songs
@@ -32,7 +33,7 @@ def decided(request: Request, conn: Connection, principal: Any, flag_id: str) ->
     An app without a rule cache answers the build's setting."""
     from selecta import flags
 
-    rules = getattr(request.app.state, "flag_rules", None)
+    rules = app_rules(request.app)
     if rules is None:
         return flags.on(flag_id)
     from selecta.flags import cloud_gate

@@ -118,7 +118,7 @@ test('MP-0275-01 display, page, section, song title, metadata and caption are di
     const scope = await metrics(page, '.vibe-card .vibe-scope');
     await open(page, '/library');
     const song = await metrics(page, '.library-rows .song-open b');
-    const meta = await metrics(page, '.library-rows .song-name > span');
+    const meta = await metrics(page, '.library-rows .song-name > span[dir]');
     const facts = await metrics(page, '.library-rows .song-columns');
     const where = `at ${width}px`;
     expect(display.size, where).toBeGreaterThan(pageTitle.size);
@@ -428,8 +428,8 @@ async function contrast(page: Page, selector: string) {
 }
 
 const SECONDARY: Array<[string, string, string[]]> = [
-  ['/library', '.library-rows .song-open b', ['.library-rows .song-name > span', '.library-rows .song-columns', '.library-rows .song-readiness .status', '.library-rows .song-why', '.library-summary span']],
-  ['/mix/current/edit', '.timeline .song-select b', ['.timeline .song-name > span', '.timeline .song .facts', '.timeline .song .count', '.editor-scope .scope-words']],
+  ['/library', '.library-rows .song-open b', ['.library-rows .song-name > span[dir]', '.library-rows .song-columns', '.library-rows .song-readiness .status', '.library-rows .song-why', '.library-summary span']],
+  ['/mix/current/edit', '.timeline .song-select b', ['.timeline .song-name > span[dir]', '.timeline .song .facts', '.timeline .song .count', '.editor-scope .scope-words']],
   ['/listen', '.listen-identity .track-title', ['.listen-identity .artist', '.listen-identity .eyebrow', '.next-song span', '.transition-truth .status']],
 ];
 
@@ -652,7 +652,7 @@ test('MP-0275-08 RTL, CJK, emoji, accents and mixed-script punctuation keep thei
     expect(emoji.boxes['«en']!.lines, where).toBe(1);
     expect(emoji.boxes['vivo»']!.lines, where).toBe(1);
     expect(emoji.boxes['¿Qué tal?']!.left).toBeLessThan(emoji.boxes['¿Qué tal?']!.right);
-    const accent = await glyphs(page, `${row(EMOJI)} .song-name > span`, [DECOMPOSED, 'ö', 'Zoë']);
+    const accent = await glyphs(page, `${row(EMOJI)} .song-name > span[dir]`, [DECOMPOSED, 'ö', 'Zoë']);
     expect(accent.text, where).toBe(ACCENT_ARTIST);
     expect(accent.text.normalize('NFC'), 'the decomposed accent was normalised away').not.toBe(accent.text);
     if (accent.boxes['ö']) expect(accent.boxes['ö']!.width, `${where}: the diaeresis took its own space`).toBeLessThan(accent.em * 0.9);
@@ -696,7 +696,7 @@ test('MP-0275-08 RTL, CJK, emoji, accents and mixed-script punctuation keep thei
   await expect(page.locator('.listen-identity .artist')).toHaveText(ACCENT_ARTIST);
   await open(page, '/mix/current/edit');
   for (const id of [5, 4, 3, 2]) await expect(page.locator('.timeline .song-select b', { hasText: NAMES[id].title.slice(0, 8) })).toHaveText(NAMES[id].title);
-  const rtl = await page.locator('.timeline .song-name > span', { hasText: ARABIC_ARTIST }).evaluate((element) => getComputedStyle(element).direction);
+  const rtl = await page.locator('.timeline .song-name > span[dir]', { hasText: ARABIC_ARTIST }).evaluate((element) => getComputedStyle(element).direction);
   expect(rtl).toBe('rtl');
   await open(page, '/library');
   await page.getByRole('button', { name: `Details for ${ARABIC}`, exact: true }).click();

@@ -5,7 +5,11 @@ from __future__ import annotations
 import numpy as np
 import pytest
 from brain_helpers import arrays_for, facts_body
-from test_cloud_brain_routes import ALICE, _auth, cloud  # noqa: F401
+from support.cloud_brain_routes import (
+    ALICE,
+    _auth,
+    fixture_cloud,  # noqa: F401
+)
 
 from selecta import flags
 from selecta.discovery.chord_index import (
@@ -96,7 +100,7 @@ def test_vocal_safe_shift_and_musical_ranking_prefer_natural_keys():
 
 
 @pytest.mark.parametrize("past", ["sheets", "threshold"])
-def test_catch_up_never_deadlocks_past_sheets_cache_limit(cloud, monkeypatch, past):  # noqa: F811
+def test_catch_up_never_deadlocks_past_sheets_cache_limit(cloud, monkeypatch, past):
     """Regression test for the 6,000-song SHEETS LRU deadlock: with `Sheets(most=4)` and
     12 songs, `/api/harmonic-matches/sweep` uses `song_chord_signatures` + `ChordIndex` cleanly.
     `threshold`: the same through `harmonic.INDEX_FROM`, with a cache that holds every song."""

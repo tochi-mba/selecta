@@ -1,3 +1,4 @@
+import { isAbort } from '../../errors';
 import { captureArt } from '../../media/art';
 import { fileSha256 } from '../../media/identity';
 import { announce } from '../../ui/controls';
@@ -67,7 +68,6 @@ export const UPLOAD_TUNING: {
 /** The member said no to an organisation's upload statement. */
 class Declined extends Error {}
 
-const isAbort = (problem: unknown) => (problem as { name?: string } | null)?.name === 'AbortError';
 
 function sleep(ms: number, signal: AbortSignal): Promise<void> {
   return new Promise((resolve) => {
@@ -135,8 +135,8 @@ function judge(problem: unknown): Verdict {
   return { kind: 'fail', why: 'other', words: plainMessage(problem) };
 }
 
-/** An organisation's upload statement, from a refused plan (ADR-0449 BZ-0449-04). */
-export function attestationOf(problem: unknown): Attestation | null {
+/** An organisation's upload statement, from a refused plan (ADR-0449). */
+function attestationOf(problem: unknown): Attestation | null {
   const value = (problem ?? {}) as { code?: string; payload?: unknown };
   const payload = (value.payload ?? {}) as { detail?: unknown };
   const detail = (payload.detail ?? payload) as { code?: string; statement?: unknown; statement_version?: unknown };

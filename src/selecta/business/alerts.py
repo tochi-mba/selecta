@@ -1,4 +1,4 @@
-"""Silent-zone and offline alerts for kiosk zones (ADR-0445 BZ-0445-10).
+"""Silent-zone and offline alerts for kiosk zones (ADR-0445).
 
 `sweep` runs from the maintenance loop every 30 s while `business.kiosk` is on. For each zone
 with a paired kiosk it works out whether the zone is **silent** or **unreachable** and moves

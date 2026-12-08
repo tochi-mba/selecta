@@ -28,6 +28,8 @@ from collections.abc import Sequence
 
 import numpy as np
 
+from selecta.numbers import js_round
+
 EDIT_RAMP_SECONDS = 0.01
 SEAM_RAMP_SECONDS = 0.03
 FADE_RAMP_SECONDS = 3.0
@@ -36,11 +38,6 @@ FADE_RAMP_SECONDS = 3.0
 before the one before it ends, one rising and the other falling, equal-power."""
 LINEAR = "linear"
 EQUAL_POWER = "equal_power"
-
-
-def js_round(value: float) -> int:
-    """JavaScript's `Math.round` (half up), which the browser uses for every sample position."""
-    return math.floor(value + 0.5)
 
 
 def ramp_samples(rate: int) -> int:

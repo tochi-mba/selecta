@@ -91,7 +91,7 @@ export function stemAudio(context: BaseAudioContext, stems: SeamStems): Map<Stem
 }
 
 /** Where a stem's echo tail is kept while it rings, and how it is let go when its source ends. */
-export type Ringing = {
+type Ringing = {
   tails: Map<AudioBufferSourceNode, EffectReturn[]>;
   letRing(source: AudioBufferSourceNode): void;
 };

@@ -33,12 +33,12 @@ import soundfile as sf
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from selecta.analysis.pipeline import Analysers  # noqa: E402
-from selecta.storage.artifacts import LocalArtifactStore  # noqa: E402
-from selecta.storage.keys import original_key  # noqa: E402
-from selecta.work.model import Job  # noqa: E402
-from selecta.workers import engine_handlers  # noqa: E402
-from selecta.workers.context import AttemptSignals, JobContext  # noqa: E402
+from selecta.analysis.pipeline import Analysers
+from selecta.storage.artifacts import LocalArtifactStore
+from selecta.storage.keys import original_key
+from selecta.work.model import Job
+from selecta.workers import engine_handlers
+from selecta.workers.context import AttemptSignals, JobContext
 
 WS = "ws-bench"
 AUDIO = {".wav", ".flac", ".mp3", ".m4a", ".aac", ".ogg", ".aiff", ".aif"}

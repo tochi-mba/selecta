@@ -1,6 +1,6 @@
 /**
  * Loads the feel system's page sheets (styles/pageFeel.ts) with a root that draws pages: the local
- * app, the Cloud's signed-in root and the Cloud shell opened with no connection (T-20261130-0241).
+ * app, the Cloud's signed-in root and the Cloud shell opened with no connection.
  * main.tsx used to load them, so the sign-in page waited for them; now they come with the pages,
  * still before every sheet a page brings.
  *

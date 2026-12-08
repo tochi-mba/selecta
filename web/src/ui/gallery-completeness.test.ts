@@ -8,7 +8,7 @@ import { GALLERY_KINDS, GALLERY_SKELETONS } from './gallery/specimens';
  * VITE_SELECTA_GALLERY=1 build) or the cloud harness gallery (harness/CloudGallery.tsx,
  * `/harness?page=gallery`), or is named below with the reason it is not a specimen. A component
  * has to be drawn (`<Name`), not just imported. A new ui/ export fails here until it is shown or
- * explained, so the gallery cannot quietly fall behind the components (the gap ADR-0462 BF-0462-07
+ * explained, so the gallery cannot quietly fall behind the components (the gap ADR-0462
  * used to claim was closed).
  */
 const GALLERIES = [
@@ -23,6 +23,8 @@ const MODULES = SOURCE_FILES.filter((file) => /^ui\/[^/]+\.tsx?$/.test(file) && 
 /** Exports that are not specimens, and why. Hooks, data helpers and app-level switches are used by
  * the components shown; they have no look of their own. */
 const NOT_SHOWN: Record<string, string> = {
+  // ui/amounts.ts: words, no look of their own
+  sizeWords: 'the size words upload, stems and library rows show', money: 'the price words billing and the consoles show',
   // ui/AudioPreview.tsx
   AudioPreview: 'plays a real song preview; the gallery holds no audio, so it is inspected on Links and Requests',
   // ui/ConfirmDialog.tsx
@@ -53,6 +55,8 @@ const NOT_SHOWN: Record<string, string> = {
   GLOSSARY: 'the glossary words, shown through GlossaryDialog', glossaryOn: 'a flag check', glossaryTerm: 'a lookup', foldText: 'search folding', searchGlossary: 'search behind GlossaryDialog',
   // ui/Icon.tsx
   ICON_NAMES: 'the glyph list; docs/engineering/icon-inventory.md and icon-geometry.test.ts own it', ICON_SLOTS: 'the slot sizes, checked by icon-geometry.test.ts', ICON_STROKES: 'the slot strokes, checked by icon-geometry.test.ts',
+  // ui/softwarePaint.ts
+  markSoftwarePaint: 'marks a page drawn without a graphics card, started once by the app; it draws nothing',
   // ui/lowPower.ts
   SLOW_FRAME_MS: 'low-power tuning', WINDOW_FRAMES: 'low-power tuning', SLOW_SHARE: 'low-power tuning', REST_MS: 'low-power tuning', struggling: 'low-power detection',
   lowPowerActive: 'low-power state', useLowPower: 'low-power hook', keepFullMotion: 'low-power preference', watchLowPower: 'low-power watcher started by the app', resetLowPower: 'test reset',

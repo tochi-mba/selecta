@@ -3,7 +3,7 @@ import { releaseAudio, takeAudio } from '../audio/focus';
 import { useFlag } from '../flags';
 import { Icon } from '../ui/Icon';
 
-/** library.row_preview (T-20261125-2dad): Play over a Library row's cover plays a short stretch of
+/** library.row_preview: Play over a Library row's cover plays a short stretch of
  * the song, and bars over the cover move with what is actually playing. It takes the sound like
  * every other preview (audio/focus.ts): starting it pauses the mix, which carries on when the
  * preview ends, and any other preview stops. It has its own element, so the meter on it never
@@ -11,8 +11,8 @@ import { Icon } from '../ui/Icon';
  * on this computer; browser-first Cloud plays the file on this device, never anything uploaded. */
 
 /** How long a preview plays, and how far into the song it starts. */
-export const PREVIEW_SECONDS = 15;
-export const PREVIEW_FROM = 0.35;
+const PREVIEW_SECONDS = 15;
+const PREVIEW_FROM = 0.35;
 
 /** Where a song's preview plays from, as an address the preview element can open, or null when it
  * cannot be previewed here. */
@@ -149,11 +149,12 @@ export function PreviewButton({ songId, duration, name }: { songId: number; dura
   const preview = useContext(RowPreviewContext);
   if (!preview) return null;
   const playing = preview.playing === songId;
+  const label = playing ? `Stop the preview of ${name}` : `Preview ${name}`;
   // over the row's cover (feel-library.css places it), outside the row's own open button
   return (
     <span className="lw-preview-at" data-previewing={playing ? '' : undefined}>
       {playing && <PreviewBars />}
-      <button type="button" className="lw-preview" aria-pressed={playing} aria-label={playing ? `Stop the preview of ${name}` : `Preview ${name}`}
+      <button type="button" className="lw-preview" aria-pressed={playing} aria-label={label} title={label}
         onClick={(event) => { event.stopPropagation(); if (!playing) previewMeter(); preview.toggle(songId, duration, name); }}>
         <Icon name={playing ? 'pause' : 'play'} size="toolbar" />
       </button>

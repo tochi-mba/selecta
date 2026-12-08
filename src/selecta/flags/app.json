@@ -36,7 +36,7 @@
     },
     "app.auto_low_motion": {
       "label": "Lower motion on a struggling device",
-      "about": "When frames keep arriving late, decorative movement switches to Still for this visit. Nothing is hidden, and Workspace can bring full motion back.",
+      "about": "When frames keep arriving late, decorative movement switches to Still for this visit. Nothing is hidden, and Workspace can bring full motion back. A browser that draws without a graphics card (WebGL refused for a major performance caveat) also leaves out see-through blurs from the start, since each one is drawn by hand there.",
       "surfaces": ["workshop"]
     },
     "app.classic_nav": {

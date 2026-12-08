@@ -1,3 +1,4 @@
+import { errorText } from '../errors';
 import { FormEvent, ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Status } from '../ui/controls';
 import { AdminError, age, Reading } from './adminApi';
@@ -53,7 +54,7 @@ export function Command({ label, run, danger, note, disabled }: { label: string;
       await run(reason.trim());
       if (!over) { setOpen(false); setReason(''); setError(''); }
     } catch (problem) {
-      if (!over) setError((problem as Error).message);
+      if (!over) setError(errorText(problem));
     } finally {
       if (slowRef.current !== undefined) { window.clearTimeout(slowRef.current); slowRef.current = undefined; }
       submitting.current = false;
@@ -97,7 +98,7 @@ export function useLoad<T>(load: () => Promise<T>, deps: unknown[]) {
     // offers Try again. An answer that comes later still lands.
     const slow = window.setTimeout(() => { if (mine === latest.current) setError(READ_TOO_LONG); }, READ_LIMIT_MS);
     try { const next = await load(); if (mine === latest.current) { setData(next); setError(''); } }
-    catch (problem) { if (mine === latest.current) setError(problem instanceof AdminError ? problem.message : (problem as Error).message); }
+    catch (problem) { if (mine === latest.current) setError(problem instanceof AdminError ? problem.message : errorText(problem)); }
     finally { window.clearTimeout(slow); }
   }, deps);
   useEffect(() => { void reload(); }, [reload]);
@@ -108,6 +109,3 @@ export function Panel({ title, children, actions }: { title: string; children: R
   return <section className="admin-panel" aria-label={title}><div className="admin-panel-head"><h2>{title}</h2>{actions}</div>{children}</section>;
 }
 
-export function Failure({ error }: { error: string }) {
-  return error ? <p className="admin-error" role="alert">{error}</p> : null;
-}

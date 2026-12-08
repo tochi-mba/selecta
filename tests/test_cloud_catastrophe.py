@@ -33,10 +33,10 @@ from concurrent.futures import ThreadPoolExecutor
 import pytest
 import sqlalchemy as sa
 from cloud_admin_kit import Tokens, make_due, make_world
-from test_cloud_billing_fakes import PRICE_MAP, FakeStripe, event, subscription
-from test_cloud_jobs_chaos import _attempts, _kill_part_way, _output, assert_fenced_out
-from test_cloud_jobs_support import make_store, worker
-from test_cloud_storage_fakes import FakeS3
+from support.cloud_billing_fakes import PRICE_MAP, FakeStripe, event, subscription
+from support.cloud_jobs import make_store, worker
+from support.cloud_jobs_chaos import _attempts, _kill_part_way, _output, assert_fenced_out
+from support.cloud_storage_fakes import FakeS3
 
 from selecta.admin import state
 from selecta.admin.schema import staff_change_windows

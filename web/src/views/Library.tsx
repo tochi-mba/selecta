@@ -1,3 +1,5 @@
+import { countOf } from '../ui/format';
+import { errorText } from '../errors';
 import { words } from '../copy';
 import { ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { HolderContext } from '../devices/controller';
@@ -11,7 +13,8 @@ import { setQuery as setAddressQuery, useQueryParam } from '../router';
 import { setPrefs, usePrefs } from '../state/prefs';
 import { orderOf } from '../state/readiness';
 import { operationId } from '../state/async';
-import { Action, Dialog, Problem, Skeleton } from '../ui/controls';
+import { Action, Dialog, Problem } from '../ui/controls';
+import { Skeleton } from '../ui/Skeleton';
 import { SearchField } from '../ui/primitives';
 import { BrowserLibraryEmpty, BrowserLibraryHead, BrowserLibraryMeta, BrowserLibraryToolbar, type LibraryBrowserChrome } from './LibraryBrowser';
 import { useTaste } from '../cloud/taste';
@@ -308,7 +311,7 @@ export function Library({ mix, now, player, setMixData, setView, notify, status,
       const page = await get<LibraryPage>(url(cursor));
       if (mine !== asked.current) return;
       // The last page removes "Show more songs". If it had focus, hand focus to the first song that
-      // just arrived, so a keyboard user carries on from where the new songs start (SF-0226-05).
+      // just arrived, so a keyboard user carries on from where the new songs start.
       const fromMore = !page.next && !!document.activeElement?.closest('.library-more');
       const firstNew = page.songs.find((song) => !pageBySong.current.has(song.id));
       const pageIndex = pageCursors.current.length;
@@ -487,7 +490,7 @@ export function Library({ mix, now, player, setMixData, setView, notify, status,
     } catch (error) {
       if (error instanceof ApiError && error.status < 500 && error.code !== 'answer_timeout') buildOperations.current.delete(signature);
       if (error instanceof ApiError && error.code === 'mix_changed') refreshMix();
-      if (hereNow.current) notify((error as Error).message || 'Couldn’t build that mix. Try again.');
+      if (hereNow.current) notify(errorText(error) || 'Couldn’t build that mix. Try again.');
     } finally {
       buildingNow.current = false;
       setBuilding(false);
@@ -733,7 +736,7 @@ export function Library({ mix, now, player, setMixData, setView, notify, status,
       {filter === 'not_yet' && left > 0 && (
         <div className="row wrap analyse-all">
           <span className="hint">
-            {left} song{left === 1 ? '' : 's'} left. {analysisWords(status.eta?.analysis)}
+            {countOf(left, 'song')} left. {analysisWords(status.eta?.analysis)}
           </span>
           {status.analysis_running ? (
             <button onClick={() => setView('Workshop')}>Analysing now, see progress</button>

@@ -374,7 +374,7 @@ def ideas(
     chosen = language if language != "balanced" else None
     candidates = candidate_vibes(songs, traits)
     if not any(song.lines for song in songs):
-        # Cloud fetches no lyrics (T-20261125-9d62), so unless a device sent some, an idea chosen
+        # Cloud fetches no lyrics, so unless a device sent some, an idea chosen
         # by lyric themes or hooks matches nothing however many songs are added. On staging
         # 2026-11-29 a library of 36 analysed songs was told "Getting ready needs 6 more":
         # a card that can never come true is left out instead.

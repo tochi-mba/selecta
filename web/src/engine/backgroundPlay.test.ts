@@ -3,7 +3,7 @@ import { createEngineContext, isUnsupported } from './context';
 import { buildGraph } from './graph';
 import { createScheduler, LoadedTrack } from './scheduler';
 import { confirmDeviceOutput, createEngineStore, keepSoundWhenHidden, registerDeviceOutputStore, resetDeviceOutputForTests } from './state';
-import { bufferOfSeconds, FakeAudioBuffer, FakeAudioContext, FakeDocument, FakeEvents, manualTimers, settle } from './testAudio';
+import { bufferOfSeconds, FakeAudioBuffer, FakeAudioContext, FakeDocument, FakeEvents, manualTimers, settle } from '../test/audio';
 
 // devices.background_play in the engine: the scheduler keeps time on the audio clock as well as
 // on timers, a refused wake is said as an interruption and a working one ends it, and a hidden tab

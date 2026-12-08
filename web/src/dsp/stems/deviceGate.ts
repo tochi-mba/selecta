@@ -1,4 +1,4 @@
-/** This device's own stem evidence, gathered in one place (ADR-0459 Tier 3, BF-0459-07).
+/** This device's own stem evidence, gathered in one place (ADR-0459 Tier 3).
  *
  * The signed licence record (capability.ts STEMS_LICENCE_RECORD) clears the model for every
  * device; each device still proves itself before it splits a song:
@@ -13,6 +13,7 @@
  * and the stems surfaces read `stemDeviceReason()` to say plainly why a device is not fast enough.
  */
 
+import { randomId } from '../../ids';
 import { STEMS_LICENCE_RECORD, stemSeparationEvidenceState, type StemEvidence, type Tier3EvidenceState } from '../capability';
 import type { StemSeparator } from '../workers/stemsSpawn';
 import {
@@ -24,7 +25,7 @@ import {
   type KeyValueStore,
 } from './gate';
 import { stemModelVerifiedHere } from './model';
-import { observable, type Observable } from './observable';
+import { observable, type Observable } from '../../store';
 
 const DEVICE_KEY = 'selecta.dsp.stems.deviceId';
 export const STEMS_FAILED_REASON = 'the stem splitter could not run on this device';
@@ -38,9 +39,7 @@ function defaultStore(): KeyValueStore | null {
 }
 
 function freshId(): string {
-  const random = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-    ? crypto.randomUUID()
-    : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+  const random = randomId();
   return `stems-${random}`;
 }
 

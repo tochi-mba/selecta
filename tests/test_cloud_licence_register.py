@@ -78,7 +78,7 @@ def _loaders() -> list[Path]:
     return sorted(
         path for path in (ROOT / "src" / "selecta").rglob("*.py")
         if LOADS_WEIGHTS.search(path.read_text("utf-8"))
-        and path.name not in {"licence_register.py"}
+        and path.name != "licence_register.py"
     )
 
 

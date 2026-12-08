@@ -1,5 +1,5 @@
 import { quietInBackground } from './backgroundPlay';
-import { extrapolate, type SessionState, type SessionView } from './usePlaybackDevice';
+import { extrapolate, type SessionState, type SessionView } from './playbackWire';
 
 export { quietInBackground };
 
@@ -19,7 +19,7 @@ export type RemoteSession = SessionState & { programme: NonNullable<SessionState
 export type RemoteEntry = { index: number; songId: number; title: string; artist: string; durationMs: number | null; known: boolean };
 
 /** Previous restarts the song once it is this far in; before that it goes back one. */
-export const PREVIOUS_RESTARTS_AFTER_MS = 3000;
+const PREVIOUS_RESTARTS_AFTER_MS = 3000;
 export const UP_NEXT_SHOWN = 5;
 
 /** The session to steer from here, or null: remote control must be on, another device must be the
@@ -118,11 +118,6 @@ export function stateWords(view: SessionView, session: RemoteSession): string | 
   return null;
 }
 
-/** m:ss, for the two ends of the seek bar. */
-export function clock(ms: number): string {
-  const total = Math.max(0, Math.floor(ms / 1000));
-  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
-}
 
 /** The library rows as a book, by song id. */
 export function bookOf(songs: readonly ({ id: number } & SongDetails)[]): Map<number, SongDetails> {

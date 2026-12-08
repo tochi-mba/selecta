@@ -1,10 +1,10 @@
-// The kiosk entry's fence (ADR-0453 D1, ADR-0445 BZ-0445-01): the kiosk bundle must hold no
+// The kiosk entry's fence (ADR-0453 D1, ADR-0445): the kiosk bundle must hold no
 // React and no manager code. `rooms.vite.ts` runs `forbiddenModules` over the real build and
 // fails it on any hit; kioskBundle.test.ts runs the same rule over the kiosk's source imports.
 // The only files from web/src/business the kiosk may load are the offline zone cache and the
 // offline clock, which import nothing themselves.
 
-export const KIOSK_ALLOWED_BUSINESS = ['src/business/offline/zoneCache.ts', 'src/business/offline/offlineClock.ts'] as const;
+const KIOSK_ALLOWED_BUSINESS = ['src/business/offline/zoneCache.ts', 'src/business/offline/offlineClock.ts'] as const;
 
 const FORBIDDEN: RegExp[] = [
   /[\\/]node_modules[\\/]react[\\/]/,
@@ -23,7 +23,7 @@ export function allowedInKiosk(path: string): boolean {
   return !FORBIDDEN.some((pattern) => pattern.test(normal));
 }
 
-export type FenceChunk = { type: 'chunk'; fileName: string; isEntry: boolean; name: string; imports: string[]; dynamicImports: string[]; moduleIds?: string[]; modules?: Record<string, unknown> };
+type FenceChunk = { type: 'chunk'; fileName: string; isEntry: boolean; name: string; imports: string[]; dynamicImports: string[]; moduleIds?: string[]; modules?: Record<string, unknown> };
 export type FenceItem = FenceChunk | { type: 'asset'; fileName: string };
 
 /** Every module the entry loads (its chunk and every chunk it imports) that breaks the fence. */

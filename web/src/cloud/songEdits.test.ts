@@ -1,5 +1,5 @@
+import type { Request } from '../api';
 import { describe, expect, it } from 'vitest';
-import type { Request } from './accountFacts';
 import { songEditsProvider } from './songEdits';
 
 // The account's song edits for the shared engine (planner.song_edits): numbers out, numbers in,

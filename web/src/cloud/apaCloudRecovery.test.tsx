@@ -1,12 +1,13 @@
 import { renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { FADE_MS, Speaker, usePlaybackDevice } from '../devices/usePlaybackDevice';
+import { usePlaybackDevice } from '../devices/usePlaybackDevice';
+import { FADE_MS, Speaker } from '../devices/playbackWire';
 import type { Api } from './api';
 import { recoveringSpeaker } from './recoveringSpeaker';
 
 // AV-0419-05: lease transfer to another device, and media failure recovery with an honest
 // message, for the session speaker. (The legacy Library player and its own recovery were
-// retired with useCloudPlayer.ts, T-20261126-73f9.)
+// retired with useCloudPlayer.ts.)
 
 afterEach(() => vi.restoreAllMocks());
 

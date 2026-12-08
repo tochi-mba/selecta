@@ -9,8 +9,11 @@ from __future__ import annotations
 
 import pytest
 import sqlalchemy as sa
-from test_business_zone_sessions import BAR, ELSEWHERE
-from test_cloud_playback_fakes import USER, WORKSPACE
+
+# Each test runs on SQLite and again on PostgreSQL with row-level security (ADR-0454 gate P2).
+from support.business_db import fixture_sqlite_and_postgres_engine  # noqa: F401
+from support.business_zone_sessions import BAR, ELSEWHERE
+from support.cloud_playback_fakes import USER, WORKSPACE
 
 from selecta.persistence import transaction
 from selecta.playback import zone_session
@@ -18,7 +21,7 @@ from selecta.playback.model import LEASE_SECONDS, Position, UnknownZone
 from selecta.playback.session import HeartbeatOutcome
 
 # The zone-session fixtures (engine, zones, phone, tablet) without redefining them here.
-pytest_plugins = ("test_business_zone_sessions",)
+pytest_plugins = ("support.business_zone_sessions",)
 
 
 def test_two_kiosks_paired_to_one_zone_one_holds_the_lease(engine, zones, clock):

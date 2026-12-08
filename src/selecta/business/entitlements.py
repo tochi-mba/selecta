@@ -37,7 +37,6 @@ from zoneinfo import ZoneInfo
 import sqlalchemy as sa
 from sqlalchemy.engine import Connection
 
-from selecta.billing.schema import insert_ignore
 from selecta.business.commercial_audit import audit, notice
 from selecta.business.commercial_facts import (
     BILLING_ROLES,
@@ -52,7 +51,7 @@ from selecta.business.commercial_schema import (
     biz_usage_counters,
     biz_venue_billing,
 )
-from selecta.persistence import new_id
+from selecta.persistence import insert_ignore, new_id
 
 GB = 1_000_000_000
 BASE_STORAGE_BYTES = 250 * GB
@@ -80,7 +79,7 @@ LUCY_MODEL_CLASS: Mapping[str, str] = {"quick": "haiku", "planning": "sonnet", "
 RENDER_AHEAD_MAX_S = 4 * 3600.0
 # Per-zone daily CPU budget for render-ahead, in reference-worker seconds. 90 CPU minutes covers
 # a 14-hour opening at roughly one 20 s seam render every 3 minutes, with room for re-renders.
-# An estimate (ADR-0448 BZ-0448-10 replaces it with scouting measurements).
+# An estimate (ADR-0448 replaces it with scouting measurements).
 RENDER_CPU_BUDGET_S_PER_ZONE_DAY = 90 * 60.0
 STAGGER_WINDOW_S = 30 * 60.0
 COST_ALERT_LEVELS = (0.5, 0.8)

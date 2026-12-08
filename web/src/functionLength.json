@@ -1,0 +1,22 @@
+{
+ "App.tsx": 291,
+ "cloud/BrowserHarmonicMatches.tsx": 181,
+ "cloud/CloudApp.tsx": 176,
+ "cloud/CloudShell.tsx": 385,
+ "cloud/ConnectMusic.tsx": 176,
+ "dsp/seamScript.ts": 236,
+ "engine/render.ts": 156,
+ "feel/musicFeatures.ts": 191,
+ "rooms/RoomPanel.tsx": 270,
+ "shell/Shell.tsx": 243,
+ "views/Library.tsx": 333,
+ "views/Lucy.tsx": 250,
+ "views/LucyApprove.tsx": 158,
+ "views/LucyDrawer.tsx": 159,
+ "views/Mix.tsx": 351,
+ "views/Mixes.tsx": 212,
+ "views/MixSetup.tsx": 164,
+ "views/Now.tsx": 335,
+ "views/SeamInspector.tsx": 159,
+ "views/Studio.tsx": 204
+}

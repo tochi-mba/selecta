@@ -11,6 +11,7 @@ import pytest
 from cloud_helpers import make_cloud_app
 from fastapi.testclient import TestClient
 from mix_helpers import _same_songs, _song_row, _takes
+from support.desktop_api import desktop_client
 
 from selecta import db, flags
 from selecta.api import create_app
@@ -37,7 +38,7 @@ def app_client(tmp_path):
         _song_row(conn, song_id, f"Artist {song_id}", f"Song {song_id}")
     conn.commit()
     conn.close()
-    return TestClient(create_app(settings, tmp_path / "no-web"))
+    return desktop_client(settings, tmp_path / "no-web")
 
 
 def _call(client: TestClient, route: str):
@@ -166,7 +167,7 @@ def test_choosing_a_move_thats_off_is_refused(app_client):
 
 
 def test_the_planner_never_picks_a_move_thats_off(tmp_path):
-    from selecta.planner.vibes import BY_KEY, seam_choices
+    from selecta.planner_core.vibes import BY_KEY, seam_choices
 
     planned = _same_songs(tmp_path, 9)
     for item in planned:
@@ -179,7 +180,7 @@ def test_the_planner_never_picks_a_move_thats_off(tmp_path):
 
 
 def test_with_stems_off_the_planner_makes_no_stem_moves(tmp_path):
-    from selecta.planner.vibes import BY_KEY, seam_choices
+    from selecta.planner_core.vibes import BY_KEY, seam_choices
     from selecta.seam_kinds import STEM_MOVES
 
     planned = _same_songs(tmp_path, 9)
@@ -215,13 +216,13 @@ def test_with_stems_off_nothing_is_separated(tmp_path):
 
 
 def _cards(songs, traits):
-    from selecta.planner.vibes import candidate_vibes
+    from selecta.planner_core.vibes import candidate_vibes
 
     return [vibe.key for vibe in candidate_vibes(songs, traits)]
 
 
 def test_without_mix_ideas_only_selectas_pick_is_left():
-    from selecta.planner.vibes import resolve_vibe
+    from selecta.planner_core.vibes import resolve_vibe
 
     flags.use("-mixes.ideas")
     assert _cards([], {}) == ["pick"]
@@ -229,7 +230,7 @@ def test_without_mix_ideas_only_selectas_pick_is_left():
 
 
 def test_seasonal_and_wordplay_ideas_have_their_own_flags():
-    from selecta.planner.vibes import resolve_vibe
+    from selecta.planner_core.vibes import resolve_vibe
 
     flags.use("-mixes.seasonal -mixes.wordplay_showcase")
     assert resolve_vibe("christmas") is None and resolve_vibe("wordplay") is None
@@ -237,7 +238,7 @@ def test_seasonal_and_wordplay_ideas_have_their_own_flags():
 
 
 def test_without_single_genre_journeys_a_journey_draws_from_everything():
-    from selecta.planner.vibes import COHESIVE_JOURNEYS, resolve_vibe
+    from selecta.planner_core.vibes import COHESIVE_JOURNEYS, resolve_vibe
 
     flags.use("-mixes.genre_variants")
     cards = _cards([], {})

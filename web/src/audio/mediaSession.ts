@@ -19,7 +19,7 @@ let artLooking: number | null = null;
 let described: { session: MediaSession; songId: number; init: MediaMetadataInit } | null = null;
 let unwatch: (() => void) | null = null;
 
-/** T-20261125-cb9d: when the catalogue's answer for the playing song changes (a cover staff hid,
+/** When the catalogue's answer for the playing song changes (a cover staff hid,
  * an image that no longer loads, a cover chosen), a catalogue cover, or no cover, is replaced at
  * once rather than at the next song. A picture from the file itself always wins and stays. */
 function watchCatalog(): void {

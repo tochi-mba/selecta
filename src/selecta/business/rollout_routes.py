@@ -1,4 +1,4 @@
-"""Business pricing and release-gate routes (ADR-0441 BZ-0441-05 and -09, ADR-0454 BZ-0454-13/14).
+"""Business pricing and release-gate routes (ADR-0441, ADR-0454).
 
 - `GET /api/business/pricing?currency=GBP`: the per-venue price ex VAT, extra zones and seats,
   annual prices, the volume tier, the Enterprise threshold and the trial, from
@@ -23,6 +23,7 @@ from selecta.authz.check import Actor, authorize
 from selecta.business import plan_catalogue, rollout
 from selecta.flags import cloud_gate
 from selecta.flags.rules import RulesCache
+from selecta.identity.route_access import principal_of
 from selecta.identity.tokens import Claims
 from selecta.persistence import transaction
 
@@ -39,7 +40,7 @@ def install_routes(
 
     @app.get("/api/business/pricing")
     def business_pricing(request: Request, claims: SignedIn, currency: str = "GBP"):
-        found = principal_for(engine, claims, request.headers.get("x-workspace-id"))
+        found = principal_of(principal_for, engine, request, claims)
         with transaction(engine, found.workspace.id) as conn:
             cloud_gate.require(conn, found, rollout.SIGNUPS, rules)
         try:

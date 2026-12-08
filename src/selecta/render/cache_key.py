@@ -1,11 +1,11 @@
-"""Exact resolved-spec cache key for deterministic Cloud transition clips (Phase 6).
+"""Exact resolved-spec cache key for deterministic Cloud transition clips.
 
 The key is computed strictly AFTER the musical planner has chosen a candidate and resolved its
 complete `TransitionScript`. Candidate generation, ranking, variety, and repair loops never
 read or query this key or any cache state.
 
 Key inputs:
-- Ordered verified source identities `(a_sha256, b_sha256)` — strictly non-commutative
+- Ordered verified source identities `(a_sha256, b_sha256)`, strictly non-commutative
   (`(A, B) != (B, A)`).
 - Full canonical resolved `TransitionScript`: exact source cues, warps, overlap, sample rate,
   gain/EQ/filter/FX curves and settings, per-part `gain_db`, stem window refs (if any),
@@ -145,9 +145,9 @@ def is_cacheable(script: TransitionScript, a_sha256: str | None, b_sha256: str |
     if not (_HEX64.match(a_sha256.lower()) and _HEX64.match(b_sha256.lower())):
         return False
     meta = script.meta if isinstance(script.meta, dict) else {}
-    if meta.get("private_asset") or meta.get("non_deterministic") or meta.get("uncacheable"):
-        return False
-    return True
+    return not (
+        meta.get("private_asset") or meta.get("non_deterministic") or meta.get("uncacheable")
+    )
 
 
 def canonical_script(
@@ -207,6 +207,7 @@ def seam_cache_key(
             analysis_version=analysis_version,
         ),
     }
+    # its bytes are every stored render cache key: never change the settings
     encoded = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
     return hashlib.sha256(encoded).hexdigest()
 

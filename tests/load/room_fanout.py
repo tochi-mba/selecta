@@ -309,7 +309,7 @@ def serve(port: int) -> None:
 def start_server(port: int) -> subprocess.Popen:
     if port not in SMOKE_PORTS:
         raise SystemExit(f"Smoke ports are {SMOKE_PORTS.start}-{SMOKE_PORTS.stop - 1}")
-    log = tempfile.TemporaryFile()
+    log = tempfile.TemporaryFile()  # noqa: SIM115 - the server writes to it until it stops
     # The server's own clean-up can't delete its SQLite file on Windows while the engine holds
     # it, so it makes its temporary folders in one of ours, removed once it has exited.
     scratch = tempfile.mkdtemp(prefix="room-fanout-")

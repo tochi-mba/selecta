@@ -1,3 +1,4 @@
+import { writeLocal } from '../storage';
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { HolderContext } from '../devices/controller';
 import { dirPicker, makeResolver, type ImportSummary } from '../media';
@@ -32,7 +33,7 @@ export function remoteLineWords(playable: number, connected: number, holder: { n
 }
 
 /** R7: said once, on a browser that cannot keep folder access between visits. */
-export const KEEP_WORDS = 'This browser can’t keep access to your music between visits. When a song is needed again, SelectaDJ asks you to choose it.';
+const KEEP_WORDS = 'This browser can’t keep access to your music between visits. When a song is needed again, SelectaDJ asks you to choose it.';
 
 type ConnectProps = Omit<Parameters<typeof ConnectMusic>[0], 'variant' | 'ref'>;
 
@@ -46,7 +47,7 @@ export function whereWords(cloudStorage: boolean, uploads = true): string | null
   if (!cloudStorage) return null;
   const device = 'Your songs live in two places. Songs from your music folder stay on this device: Connect music adds them.';
   // an account switched to On this device keeps the songs it uploaded, and they play, but it
-  // uploads no more, so nothing says Add music uploads (T-20261129-5d34)
+  // uploads no more, so nothing says Add music uploads
   return uploads
     ? `${device} Songs you upload are kept in Cloud storage and play on any of your devices: Add music uploads them.`
     : `${device} Songs kept in Cloud storage play on any of your devices.`;
@@ -127,7 +128,7 @@ export function CloudLibrary({ shared, connected, connect, cloudStorage = false,
     void openStore().then((opened) => opened.all()).then((songs) => { if (live) setKeptHere(songs.length); }).catch(() => undefined);
     return () => { live = false; };
   }, [openStore, playable]);
-  const sayKept = () => { setKeepSaid(true); try { localStorage.setItem(KEEP_SAID, '1'); } catch { /* said for this visit */ } };
+  const sayKept = () => { setKeepSaid(true); writeLocal(KEEP_SAID, '1'); };
   const doneWords = (summary: ImportSummary) => {
     if (playable === 0 && summary.imported + summary.duplicates > 0) return summaryWords(summary);
     const failed = summary.failed ? ` ${countOf(summary.failed, 'file')} could not be read.` : '';

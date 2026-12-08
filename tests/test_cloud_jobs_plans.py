@@ -12,7 +12,7 @@ import time
 
 import pytest
 import sqlalchemy as sa
-from test_cloud_jobs_support import count_jobs, make_store, run_to_success, statements, worker
+from support.cloud_jobs import count_jobs, make_store, run_to_success, statements, worker
 
 from selecta.audit import invariants
 from selecta.persistence import transaction

@@ -1,3 +1,5 @@
+import { writeLocal } from '../storage';
+import { changes } from '../store';
 // The fingerprint log (ADR-0469 amendment): what each file of an import cost, and what was
 // reused, so the owner can watch "one song, one fingerprint" work.
 //
@@ -8,7 +10,7 @@
 
 export type HashHow = 'memo' | 'computed';
 
-export type FingerprintLine = {
+type FingerprintLine = {
   name: string;
   /** The first 8 characters of the SHA-256, enough to tell files apart in a log. */
   hash: string;
@@ -23,7 +25,7 @@ export type FingerprintLine = {
   registered: 'new' | 'known' | 'failed' | 'pending';
 };
 
-export type FingerprintTotals = {
+type FingerprintTotals = {
   files: number;
   reused: number;
   computed: number;
@@ -46,7 +48,7 @@ export type FingerprintTotals = {
   kept: boolean;
 };
 
-export type FingerprintRunLog = { totals: FingerprintTotals; lines: FingerprintLine[] };
+type FingerprintRunLog = { totals: FingerprintTotals; lines: FingerprintLine[] };
 
 /** Lines kept per run: the totals count every file, the list keeps the latest. */
 const MAX_LINES = 5000;
@@ -54,15 +56,15 @@ const MAX_LINES = 5000;
 const DEFAULT_BYTES_PER_MS = 150 * 1024;
 
 const runs = new Map<string, FingerprintRunLog>();
-const listeners = new Set<() => void>();
+const listeners = changes();
 let version = 0;
 
 function notify(): void {
   version += 1;
-  for (const listener of listeners) listener();
+  listeners.emit();
 }
 
-export function debugFingerprints(): boolean {
+function debugFingerprints(): boolean {
   try { return typeof localStorage !== 'undefined' && localStorage.getItem('selecta.debug.fingerprint') === '1'; } catch { return false; }
 }
 
@@ -184,7 +186,7 @@ export function finishFingerprintRun(workspaceId: string): void {
   run.totals.finishedAt = Date.now();
   const hashMs = hashMsByRun.get(workspaceId) ?? 0;
   if (run.totals.computed >= 3 && hashMs > 0) {
-    try { localStorage.setItem(RATE_KEY, String(run.totals.bytesRead / hashMs)); } catch { /* estimate from the default next time */ }
+    writeLocal(RATE_KEY, String(run.totals.bytesRead / hashMs));
   }
   say('import finished:', totalsWords(run.totals), `(${((run.totals.finishedAt - run.totals.startedAt) / 1000).toFixed(1)} s wall time)`);
   notify();
@@ -202,8 +204,7 @@ export function forgetFingerprintRun(workspaceId: string): void {
 }
 
 export function subscribeFingerprints(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => { listeners.delete(listener); };
+  return listeners.subscribe(listener);
 }
 
 export function fingerprintVersion(): number {

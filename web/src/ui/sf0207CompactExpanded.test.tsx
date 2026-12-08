@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { MixItem } from '../api';
 import { mixReadiness } from '../state/readiness';
 import { MixSignature, SeamDiagram, SongMotif } from './MusicObjects';
+import { fs, SOURCE } from '../test/sheets';
 
 /**
  * Flow SF-0207-05, the automatable part: the player, the mix card and the editor draw the Thread with
@@ -12,10 +13,7 @@ import { MixSignature, SeamDiagram, SongMotif } from './MusicObjects';
  */
 
 // Same disk access as sf0207ThreadContract.test.tsx: the app's tsconfig has no Node types.
-type Fs = { readFileSync(path: string, encoding: 'utf8'): string };
-const node = (globalThis as unknown as { process: { cwd(): string; getBuiltinModule(id: string): unknown } }).process;
-const fs = node.getBuiltinModule('node:fs') as Fs;
-const read = (file: string) => fs.readFileSync(`${node.cwd()}/src/${file}`, 'utf8');
+const read = (file: string) => fs.readFileSync(`${SOURCE}${file}`, 'utf8');
 
 /** Classes that only size a form. Anything else on the element is grammar and must match. */
 const SIZE_ONLY = new Set(['compact', 'large']);

@@ -1,3 +1,5 @@
+import { changes } from '../store';
+import type { Request } from '../api';
 import { useSyncExternalStore } from 'react';
 import { flagListed, useFlags } from '../flags';
 
@@ -16,9 +18,8 @@ import { flagListed, useFlags } from '../flags';
 // The signed-in Cloud app connects the account's own request (CloudSignedIn). Local mode never
 // does, so nothing here asks a server that has none of these routes, and no heart is drawn there.
 
-export type Request = <T>(path: string, init?: RequestInit) => Promise<T>;
 
-export type TasteSummary = {
+type TasteSummary = {
   favourite_song_ids: number[];
   often_skipped_song_ids: number[];
   /** song id (as text) to its prior, between -0.15 and 0.32 */
@@ -31,11 +32,11 @@ export type ListeningEvent = { song_id: number; event: 'complete' | 'skip'; hear
 /** What the browser's mixes use: each song's prior, and the songs to rest. */
 export type MixTaste = { priors: ReadonlyMap<number, number>; skipped: ReadonlySet<number> };
 
-export const SUMMARY_KEEP_MS = 60_000;
-export const SUMMARY_WITHIN_MS = 5_000;
+const SUMMARY_KEEP_MS = 60_000;
+const SUMMARY_WITHIN_MS = 5_000;
 /** Events wait for this many, or this long, before they are sent. */
 export const LISTEN_BATCH = 8;
-export const LISTEN_WAIT_MS = 30_000;
+const LISTEN_WAIT_MS = 30_000;
 const MOST_WAITING = 50;
 
 let ask: Request | null = null;
@@ -48,20 +49,19 @@ let learning = true;
 let waiting: ListeningEvent[] = [];
 let sendTimer: ReturnType<typeof setTimeout> | undefined;
 let version = 0;
-const listeners = new Set<() => void>();
+const listeners = changes();
 
 function told() {
   version += 1;
-  for (const listener of listeners) listener();
+  listeners.emit();
 }
 
 function subscribe(listener: () => void) {
-  listeners.add(listener);
-  return () => { listeners.delete(listener); };
+  return listeners.subscribe(listener);
 }
 
 const summaryOn = () => flagListed('learning.taste_graph');
-export const favouritesOn = () => !!ask && summaryOn() && flagListed('learning.favourites');
+const favouritesOn = () => !!ask && summaryOn() && flagListed('learning.favourites');
 const listeningOn = () => !!ask && summaryOn() && flagListed('learning.listening_events');
 
 function adopt(next: TasteSummary) {
@@ -205,7 +205,7 @@ export async function tasteForMixes(): Promise<MixTaste | null> {
   return { priors, skipped: new Set(found.often_skipped_song_ids ?? []) };
 }
 
-export type TasteView = {
+type TasteView = {
   /** the summary has been read, so a heart can say the truth */
   ready: boolean;
   favourites: boolean;

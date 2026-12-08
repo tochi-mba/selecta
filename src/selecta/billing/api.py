@@ -20,12 +20,7 @@ from selecta import flags
 from selecta.admin import state as emergency_state
 from selecta.authz.roles import WorkspaceAction
 from selecta.billing import live_prices, offers, stripe_sync
-from selecta.billing.schema import (
-    checkout_consents,
-    insert_ignore,
-    stripe_customers,
-    subscriptions,
-)
+from selecta.billing.schema import checkout_consents, stripe_customers, subscriptions
 from selecta.billing.stripe_sync import PricePlan, StripeRefused, parse_price_map
 from selecta.billing.webhooks import (
     HttpStripeClient,
@@ -35,8 +30,9 @@ from selecta.billing.webhooks import (
     process_event,
     store_event,
 )
+from selecta.identity.route_access import allowed_principal
 from selecta.identity.tokens import Claims
-from selecta.persistence import db_now, new_id, transaction
+from selecta.persistence import db_now, insert_ignore, new_id, transaction
 
 
 class CheckoutRequest(BaseModel):
@@ -159,13 +155,6 @@ def install_routes(
 ) -> None:
     """Install billing routes on the Cloud app. Price and consent policy remain server-owned."""
 
-    def billing_principal(claims: Claims, request: Request) -> Any:
-        """The caller, refused unless their workspace role may manage billing."""
-        principal = principal_for(engine, claims, request.headers.get("x-workspace-id"))
-        if not principal.can(WorkspaceAction.BILLING_MANAGE):
-            raise HTTPException(status_code=403, detail={"code": "billing_not_permitted"})
-        return principal
-
     def stripe() -> HttpStripeClient:
         key = os.environ.get("SELECTA_STRIPE_SECRET_KEY", "").strip()
         if not key:
@@ -195,7 +184,9 @@ def install_routes(
         )
         if origin is None:
             raise HTTPException(status_code=400, detail={"code": "untrusted_origin"})
-        principal = billing_principal(claims, request)
+        principal = allowed_principal(principal_for, engine, request, claims,
+                                      WorkspaceAction.BILLING_MANAGE,
+                                      refusal="billing_not_permitted")
         prices = _checkout_prices()
         # the current catalogue version's price, never one of a version not released yet
         price_id = offers.checkout_price(prices, body.plan, body.interval)
@@ -296,7 +287,9 @@ def install_routes(
         idempotency_key: str = Header(alias="Idempotency-Key", min_length=1, max_length=255),
         claims: Claims = Depends(current_claims),
     ):
-        principal = billing_principal(claims, request)
+        principal = allowed_principal(principal_for, engine, request, claims,
+                                      WorkspaceAction.BILLING_MANAGE,
+                                      refusal="billing_not_permitted")
         return_url = body.return_url or (
             request.headers.get("origin", "").rstrip("/") + "/account/billing"
         )

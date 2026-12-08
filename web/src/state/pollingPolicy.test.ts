@@ -1,22 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { CACHE_OWNERS, POLLING } from './pollingPolicy';
+import { fs, SOURCE, SOURCE_FILES } from '../test/sheets';
 
 /**
  * T0068 (ADR-0005): the polling policy and the typed client are enforced from the source, so a new
  * timer, poll or direct server call can't appear without being written into pollingPolicy.ts.
  */
 // Same disk access as importBoundaries.test.ts: the app's tsconfig has no Node types.
-type Fs = {
-  readFileSync(path: string, encoding: 'utf8'): string;
-  readdirSync(path: string, options: { recursive: true }): string[];
-  existsSync(path: string): boolean;
-};
-const node = (globalThis as unknown as { process: { cwd(): string; getBuiltinModule(id: string): unknown } }).process;
-const fs = node.getBuiltinModule('node:fs') as Fs;
-const SOURCE = `${node.cwd()}/src/`;
 
-const files = fs.readdirSync(SOURCE, { recursive: true })
-  .map((name) => name.replace(/\\/g, '/'))
+const files = SOURCE_FILES
   .filter((name) => /\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name) && !name.startsWith('test/'));
 const read = (file: string) => fs.readFileSync(SOURCE + file, 'utf8');
 

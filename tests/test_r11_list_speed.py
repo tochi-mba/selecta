@@ -202,7 +202,7 @@ def test_the_cache_walk_counts_what_it_always_counted(tmp_path):
     assert walked == _old_window_dirs(root)
     sizes = {folder.name: size for folder, size, _ in walked}
     assert sizes == {"plain": 152, "marked": 1018, "linked": 150}
-    assert dict((f.name, t) for f, _, t in walked)["marked"] == 1_000_000
+    assert {f.name: t for f, _, t in walked}["marked"] == 1_000_000
 
 
 def test_a_held_clock_reads_once_and_lets_go_after(tmp_path, monkeypatch):

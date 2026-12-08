@@ -8,7 +8,7 @@ from pathlib import Path
 import httpx
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "infra" / "deploy"))
-import smoke  # noqa: E402
+import smoke
 
 
 def test_pages_smoke_checks_dedicated_entries_and_rejects_spa_fallback():

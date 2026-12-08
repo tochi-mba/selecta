@@ -5,7 +5,7 @@ import cloudSites from '../../e2e-cloud/layout-sweep-sites.cloud.ts?raw';
 import localSweep from '../../e2e/layout-sweep.e2e.ts?raw';
 import { DESTINATIONS, MORE_DESTINATIONS } from './manifest';
 
-/** Plan "two places", phase 1: every route and surface the inventory lists, and every place in the
+/** Every route and surface the inventory lists, and every place in the
  * navigation, is drawn by a layout sweep at phone to wide widths, or the sweep says in SKIPPED why
  * not. A new page without either fails here, so the sweep cannot quietly fall behind. */
 

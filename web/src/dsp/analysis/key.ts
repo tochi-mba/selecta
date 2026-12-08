@@ -1,5 +1,5 @@
 /** Key estimate: FFT chroma plus Krumhansl-Schmuckler template matching
- * (ADR-0459 Tier 2, BF-0459-03).
+ * (ADR-0459 Tier 2).
  *
  * Implementation 'lightweight-chroma-v1'. This is the chroma second opinion of the native
  * engine (`src/selecta/analysis/key.py::chroma_key`), never the neural S-KEY model, and no
@@ -16,7 +16,7 @@ import { realMagnitudeSpectrum } from '../fft';
 export const KEY_IMPLEMENTATION = 'lightweight-chroma-v1';
 
 export const KEY_FRAME_SIZE = 4096;
-export const KEY_HOP_SIZE = 1024;
+const KEY_HOP_SIZE = 1024;
 
 /** Pitch-class names, matching `_NAMES` in src/selecta/analysis/key.py (index 0 = C). */
 export const PITCH_NAMES = [

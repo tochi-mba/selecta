@@ -52,7 +52,7 @@ def upgrade() -> None:
                     WHERE id = NEW.id AND seq IS NULL;
                 RETURN NULL;
             END $$
-        """)
+        """)  # noqa: S608 - LOCK_KEY is a fixed number
         op.execute("""
             CREATE CONSTRAINT TRIGGER outbox_commit_order AFTER INSERT ON outbox_events
             DEFERRABLE INITIALLY DEFERRED FOR EACH ROW

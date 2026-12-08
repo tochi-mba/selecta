@@ -1,13 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { fs, SOURCE } from '../test/sheets';
 
-// T-20261206-66fc: polish.css resets a pressed button's transform (button:active { transform:
+// Polish.css resets a pressed button's transform (button:active { transform:
 // none }). A build-moment song placed with transform lost its centring while held, jumping half
 // its size, so a release near its edge missed it. Placed with the translate property, the press
 // reset leaves it where it is.
-type Fs = { readFileSync(path: string, encoding: 'utf8'): string };
-const node = (globalThis as unknown as { process: { cwd(): string; getBuiltinModule(id: string): unknown } }).process;
-const fs = node.getBuiltinModule('node:fs') as Fs;
-const css = fs.readFileSync(`${node.cwd()}/src/styles/feel-listen.css`, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+const css = fs.readFileSync(`${SOURCE}styles/feel-listen.css`, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
 
 function rules(selectorPart: string): string[] {
   return [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
@@ -36,7 +34,7 @@ describe('a build-moment song stays still while pressed (T-20261206-66fc)', () =
   });
 
   it('is still what the pressed-button reset touches, so that reset cannot move it', () => {
-    const polish = fs.readFileSync(`${node.cwd()}/src/styles/polish.css`, 'utf8');
+    const polish = fs.readFileSync(`${SOURCE}styles/polish.css`, 'utf8');
     expect(polish).toMatch(/button:active:not\(:disabled\)\s*\{\s*transform:\s*none;/);
   });
 });

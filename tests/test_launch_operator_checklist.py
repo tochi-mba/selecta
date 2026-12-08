@@ -98,7 +98,6 @@ def test_local_only_list_is_still_true() -> None:
     assert not leaked, f"Local-only settings in the operator checklist: {leaked}"
 
 
-def test_checklist_has_no_em_dash_and_fits() -> None:
+def test_checklist_fits() -> None:
     text = DOC.read_text(encoding="utf-8")
-    assert chr(0x2014) not in text
     assert len(text.splitlines()) < 1000

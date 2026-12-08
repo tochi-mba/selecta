@@ -1,3 +1,4 @@
+import { errorText } from '../errors';
 import { type PointerEvent, useEffect, useRef, useState } from 'react';
 import { ApiError, SongRow, Status } from '../api';
 import { useApi } from '../requestContext';
@@ -61,7 +62,7 @@ export function MixSetup({ status, mix, refreshStatus, notify, onClose, songs, o
   // only the last thing moved gets saved, and an answer to an older save can't move it back
   const arcSaves = useRef(0);
   const drawing = useRef<{ id: number; previous: number[] | null } | null>(null);
-  // SF-0243-02/03: a stroke in progress is a sketch. Nothing is saved until the finger or mouse lets
+  // A stroke in progress is a sketch. Nothing is saved until the finger or mouse lets
   // go, and Escape, a cancelled pointer or leaving the page puts the shape back as it was.
   const [drawingNow, setDrawingNow] = useState(false);
   const arcWrites = useRef(0);
@@ -177,7 +178,7 @@ export function MixSetup({ status, mix, refreshStatus, notify, onClose, songs, o
     } catch (error) {
       if (mine === languageVersion.current) {
         setMixLanguage(languageConfirmed.current);
-        setProblem((error as Error).message);
+        setProblem(errorText(error));
         if (changedElsewhere(error)) {
           const steering = await newerSteering();
           languageConfirmed.current = steering.mix_language;
@@ -199,7 +200,7 @@ export function MixSetup({ status, mix, refreshStatus, notify, onClose, songs, o
     } catch (error) {
       if (mine === stemsVersion.current) {
         setStemFrequency(stemsConfirmed.current);
-        setProblem((error as Error).message);
+        setProblem(errorText(error));
         if (changedElsewhere(error)) {
           const steering = await newerSteering();
           stemsConfirmed.current = steering.stems;
@@ -225,7 +226,7 @@ export function MixSetup({ status, mix, refreshStatus, notify, onClose, songs, o
     } catch (error) {
       if (mine === destinationVersion.current) {
         setDestination(destinationConfirmed.current);
-        setProblem((error as Error).message);
+        setProblem(errorText(error));
         if (changedElsewhere(error)) {
           const steering = await newerSteering();
           const newer = steering.target

@@ -8,7 +8,7 @@ import { ApiError, type MixData, type MixItem } from '../api';
 import { JOINS_BY_HAND } from '../cloud/deviceMusicRequests';
 import type { PlayerLike } from '../playerContract';
 import { BrowserRequests } from './BrowserRequests';
-import type { RequestRow, Stage } from './Requests';
+import type { RequestRow, Stage } from './requestWords';
 import { clearToasts, Toaster } from '../ui/toasts';
 
 const row = (over: Partial<RequestRow> = {}): RequestRow => ({

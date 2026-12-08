@@ -149,7 +149,7 @@ MIX_EXPORT_TYPES = frozenset({"export", "export.render"})
 
 def _require_mix_exports(connection: Connection, workspace_id: str) -> None:
     """Business mix exports are off unless the owner and `business.mix_exports` allow them
-    (ADR-0449 BZ-0449-10); personal workspaces are unaffected."""
+    (ADR-0449); personal workspaces are unaffected."""
     from selecta import flags
     from selecta.business.derived_limits import require_mix_exports
 
@@ -160,8 +160,8 @@ def _require_mix_exports(connection: Connection, workspace_id: str) -> None:
 
 
 def _within_analysis_allowance(connection: Connection, spec: JobSpec, now: float) -> JobSpec:
-    """A business organisation analyses up to 10,000 new songs a local day (ADR-0448
-    BZ-0448-06); songs a live zone needs come first, the rest wait for local midnight. Personal
+    """A business organisation analyses up to 10,000 new songs a local day (ADR-0448);
+    songs a live zone needs come first, the rest wait for local midnight. Personal
     workspaces, and every workspace while `business.entitlements` is off, are unchanged."""
     from dataclasses import replace
 

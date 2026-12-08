@@ -1,4 +1,4 @@
-import { money } from './adminApi';
+import { money } from '../ui/amounts';
 import { useLoad } from './parts';
 import { ActionButton, careful, REASONS, useConsole, write } from './safety';
 import { AdminTable, Badge, CopyId, Empty, Problem, Section, Time, words } from './ui';

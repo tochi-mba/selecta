@@ -1,3 +1,5 @@
+import { writeLocal } from '../storage';
+import { errorText } from '../errors';
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { feelOn } from '../feel/root';
 import { accountFlagOn } from '../flags';
@@ -9,7 +11,7 @@ import { SettingsCard } from './AccountLayout';
 // 5). This offers the rename once, quietly: answered or dismissed, it does not come back in this
 // browser. Only the owner sees it, and only while the name is still the starting one.
 
-export const STARTING_NAME = 'Personal';
+const STARTING_NAME = 'Personal';
 const SEEN = 'selecta.workspaceNameOffered';
 /** With the feel system's motion on, how long the offer stays after a rename, so the Rename
  * button's drawn tick (ui/controls.tsx, about 900ms) is seen before the card goes. */
@@ -20,7 +22,7 @@ function offered(): boolean {
 }
 
 function remember() {
-  try { localStorage.setItem(SEEN, '1'); } catch { /* shown again next visit, nothing lost */ }
+  writeLocal(SEEN, '1');
 }
 
 export function WorkspaceNameOffer({ account, rename }: {
@@ -48,7 +50,7 @@ export function WorkspaceNameOffer({ account, rename }: {
         leaving.current = window.setTimeout(() => setGone(true), SAVED_MS);
       } else close();
     } catch (error) {
-      setProblem((error as Error).message || 'That did not save. Try again.');
+      setProblem(errorText(error) || 'That did not save. Try again.');
       return false; // reported here: the Rename button draws no tick
     }
   };

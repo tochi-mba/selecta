@@ -1,4 +1,4 @@
-/** Module worker running the lightweight analysis off-thread (ADR-0459, BF-0459-06).
+/** Module worker running the lightweight analysis off-thread (ADR-0459).
  *
  * Spawned by `spawn.ts` with the Vite module-worker convention. PCM arrives as a transferred
  * Float32Array (zero copy), the onset/tempo/key estimates run here, and a small result goes
@@ -10,6 +10,8 @@
  * asynchronously (onnxruntime-web), for a `song` asked with `beatModel`.
  */
 
+import { hex } from '../../ids';
+import { errorText } from '../../errors';
 import { detectOnsets } from '../analysis/onsets';
 import { estimateKey, type KeyEstimate } from '../analysis/key';
 import { estimateTempo, type TempoEstimate } from '../analysis/tempo';
@@ -22,9 +24,9 @@ import { beatThisSource } from '../analysis/beatThis/source';
 import { FEATURE_SR } from '../analysis/features';
 import { measureSong, measureSongAsync, type SongFacts } from '../analysis/song';
 
-/** `profile` (whole-song tonal profile, cloud.browser_harmonic) is only run when asked for. */
-/** `loudness` (the whole song's level, cloud.seam_lead) reads `channels`, not `pcm`. */
-/** `song` (whole-song facts, cloud.device_analysis) reads `channels` at `sampleRate`; asked
+/** `profile` (whole-song tonal profile, cloud.browser_harmonic) is only run when asked for.
+ * `loudness` (the whole song's level, cloud.seam_lead) reads `channels`, not `pcm`.
+ * `song` (whole-song facts, cloud.device_analysis) reads `channels` at `sampleRate`; asked
  * with `profile` and an empty `pcm`, the profile is made from the same signal. */
 export type AnalysisTask = 'onsets' | 'tempo' | 'key' | 'profile' | 'loudness' | 'song';
 
@@ -97,7 +99,7 @@ export function analyse(request: AnalysisRequest): AnalysisResponse {
       response.profile = tonalProfile(request.pcm, request.sampleRate);
     }
   } catch (problem) {
-    response.error = problem instanceof Error ? problem.message : String(problem);
+    response.error = errorText(problem);
   }
   return response;
 }
@@ -119,12 +121,12 @@ export function keptBeatSource(kept: BeatEstimate | undefined): SyncBeatSource |
 
 async function sha256Hex(bytes: ArrayBuffer): Promise<string> {
   const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
-  return Array.from(digest, (byte) => byte.toString(16).padStart(2, '0')).join('');
+  return hex(digest);
 }
 
 /** The runtime over the verified model in private storage, checked again by hash here: a file
  * changed on disk since it was verified is refused. */
-export async function loadVerifiedBeatRuntime(sha256: string): Promise<BeatRuntime> {
+async function loadVerifiedBeatRuntime(sha256: string): Promise<BeatRuntime> {
   const bytes = await readBeatModelBytes();
   if (!bytes) throw new Error('the beat model is not in this browser\'s storage');
   if ((await sha256Hex(bytes)) !== sha256) throw new Error('the beat model in storage does not match its fingerprint');
@@ -160,7 +162,7 @@ export async function analyseRequest(
   } catch (problem) {
     runtime = null;
     const fallback = analyse({ ...request, beatModel: undefined });
-    fallback.beatFallback = problem instanceof Error ? problem.message : String(problem);
+    fallback.beatFallback = errorText(problem);
     return fallback;
   }
 }
@@ -173,7 +175,7 @@ type WorkerScope = {
 const scope = globalThis as unknown as Partial<WorkerScope> & { window?: unknown };
 
 /** The message body as an AnalysisRequest, or null when it is not a well-formed one. */
-export function trustedRequest(event: MessageEvent<AnalysisRequest>): AnalysisRequest | null {
+function trustedRequest(event: MessageEvent<AnalysisRequest>): AnalysisRequest | null {
   const request: unknown = event.data;
   if (typeof request !== 'object' || request === null) return null;
   const { id, sampleRate, pcm } = request as Partial<AnalysisRequest>;

@@ -12,7 +12,7 @@ import httpx
 import pytest
 import sqlalchemy as sa
 from catalog_kit import ALBUM, ISRC, RECORDING, SINGLE, Replay, add_song, isrc_replay, musicbrainz
-from test_cloud_storage_fakes import FakeS3
+from support.cloud_storage_fakes import FakeS3
 
 from selecta import flags
 from selecta.catalog import client, service

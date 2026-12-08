@@ -1,9 +1,10 @@
+import { countOf } from '../ui/format';
 import { CSSProperties, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { feelOn, onFeelChange } from '../feel/root';
 import { isSettled, PlanGroup } from '../lucy/reducer';
 import { useRerunCard } from '../lucy/reruns';
 import type { Card, Permission, Progress } from '../lucy/types';
-import { CARD_WORDS, durationWords, humanize, plural, valueWords } from '../lucy/words';
+import { CARD_WORDS, durationWords, humanize, valueWords } from '../lucy/words';
 import { Action, Status } from '../ui/controls';
 import { Icon } from '../ui/Icon';
 import { CardRerun } from './LucyCardRerun';
@@ -23,7 +24,7 @@ function countWords(card: Card): string {
   const total = typeof card.count === 'number' ? card.count : null;
   const shown = typeof card.returned === 'number' ? card.returned : null;
   if (total !== null && shown !== null && shown < total) return `Showing ${shown} of ${total}${card.capped ? ', the list was cut short' : ''}`;
-  if (total !== null) return `${plural(total, 'result')}${card.capped ? ', the list was cut short' : ''}`;
+  if (total !== null) return `${countOf(total, 'result')}${card.capped ? ', the list was cut short' : ''}`;
   if (shown !== null) return `Showing ${shown}${card.capped ? ', the list was cut short' : ''}`;
   return '';
 }
@@ -181,8 +182,8 @@ export function PlanGroupView({ group, cards, still }: { group: PlanGroup; cards
   const working = cards.find((card) => card.status === 'running' || card.status === 'progress' || card.status === 'retrying');
   const settled = group.done || cards.every((card) => isSettled(card.status));
   const summary = settled
-    ? `${done} of ${plural(cards.length, 'step')} done${failed ? `, ${failed} didn’t work` : ''}${group.duration_ms ? ` · took ${durationWords(group.duration_ms)}` : ''}`
-    : working ? `Working on: ${titleOf(working)} (${done} of ${cards.length} done)` : `${done} of ${plural(cards.length, 'step')} done`;
+    ? `${done} of ${countOf(cards.length, 'step')} done${failed ? `, ${failed} didn’t work` : ''}${group.duration_ms ? ` · took ${durationWords(group.duration_ms)}` : ''}`
+    : working ? `Working on: ${titleOf(working)} (${done} of ${cards.length} done)` : `${done} of ${countOf(cards.length, 'step')} done`;
   const short = milestones(cards);
   const toggleAll = () => {
     setFocusedStep(null);
@@ -199,7 +200,7 @@ export function PlanGroupView({ group, cards, still }: { group: PlanGroup; cards
       <div className="lucy-plan-head">
         <p className="lucy-plan-summary">{summary}</p>
         <button type="button" className="quiet lucy-plan-toggle" aria-expanded={open} aria-controls={regionId} onClick={toggleAll}>
-          <span>{open ? 'Show less' : `Show all ${plural(cards.length, 'step')}`}</span>
+          <span>{open ? 'Show less' : `Show all ${countOf(cards.length, 'step')}`}</span>
           <Icon name={open ? 'up' : 'down'} size="compact" className="lucy-chevron" />
         </button>
       </div>
@@ -249,7 +250,7 @@ export function PlanGroupView({ group, cards, still }: { group: PlanGroup; cards
               {short.length < cards.length && (
                 <li>
                   <button type="button" className="lucy-milestone-more" onClick={toggleAll}>
-                    and {plural(cards.length - short.length, 'more step')}
+                    and {countOf(cards.length - short.length, 'more step')}
                   </button>
                 </li>
               )}

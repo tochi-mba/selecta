@@ -7,7 +7,6 @@ export * from './deviceGate';
 export * from './gate';
 export * from './model';
 export * from './named';
-export * from './observable';
 export * from './prefetch';
 export * from './shared';
 export * from './windows';

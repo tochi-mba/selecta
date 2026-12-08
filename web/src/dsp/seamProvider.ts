@@ -1,4 +1,4 @@
-/** The seam provider the browser scheduler asks for each transition (ADR-0459, BF-0459-04).
+/** The seam provider the browser scheduler asks for each transition (ADR-0459).
  *
  * For one transition it is handed the two decoded songs. It runs the lightweight analysis
  * (onsets, tempo) on a bounded slice of each, the tail of the outgoing song and the head of the
@@ -7,7 +7,7 @@
  * the local player reads it). Every schedule it hands out is recorded, so a surface and the
  * browser tests can name what was scheduled, never what was heard.
  *
- * Stretched entries (BF-0459-05): when the script asks for B to be stretched to A's tempo, the
+ * Stretched entries: when the script asks for B to be stretched to A's tempo, the
  * provider renders that clip (B's entry window, along the schedule's ramp) before handing the
  * schedule over, off-thread in the worker provider. If the stretch fails or runs out of time, the
  * seam is scripted again without it and the schedule says why, so nothing claims a stretch that
@@ -18,6 +18,8 @@
  * reason recorded.
  */
 
+import { errorText } from '../errors';
+import type { MusicSource } from '../media/resolve';
 import { detectOnsets } from './analysis/onsets';
 import { DEFAULT_HORIZON_S, WorkerBudget, workerCalibrationState, WORKER_CALIBRATION_IMPLEMENTATION, type WorkerCalibration } from './budget';
 import { estimateTempo } from './analysis/tempo';
@@ -36,14 +38,14 @@ import { flagOn } from '../flags';
 import { lockPhase, PHASE_LIMIT_MS } from './phaseLock';
 
 /** At most this much of each song is analysed for one seam. */
-export const ANALYSE_SECONDS = 60;
+const ANALYSE_SECONDS = 60;
 /** A shrunk budget never analyses less than this: below about 15 s of a song the onset grid's
  * support drops under MIN_GRID_SUPPORT on real music (measured on pop at 126 BPM: 0.85 at 60 s,
  * 0.50 at 15 s, 0.40 at 10 s), and a short slice would be blamed on the song's beat. */
 export const MIN_ANALYSE_SECONDS = 20;
 /** With `patient`, a block may take this many times its calibrated time, and at least this long. */
-export const PATIENT_FACTOR = 6;
-export const PATIENT_MIN_MS = 8000;
+const PATIENT_FACTOR = 6;
+const PATIENT_MIN_MS = 8000;
 /** An onset within this distance of a grid line votes for that phase. */
 const PHASE_TOLERANCE_SECONDS = 0.03;
 const PHASE_STEPS = 64;
@@ -54,7 +56,6 @@ export const CLIP_CONTEXT_SECONDS = 0.1;
 /** The clip must reach this far past the handover for the 30 ms crossfade into native B. */
 const HANDOVER_MARGIN_SECONDS = 0.05;
 
-export type MusicSource = 'device' | 'hosted';
 /** The seam settings a mix item carries (api.ts SeamSettings), as far as the browser reads them. */
 export type SeamSettingsLike = { move?: string | null; bars?: number | null; exit_bar?: number | null; entry_bar?: number | null };
 
@@ -126,7 +127,7 @@ export function pulseStrength(pcm: Float32Array, frame = 1024): number {
 /** Below this pulse strength there is no beat to match, whatever the tempo estimate says. */
 export const MIN_PULSE = 0.05;
 /** At least this share of the grid's beats inside the analysed slice must sit on an onset. */
-export const MIN_GRID_SUPPORT = 0.5;
+const MIN_GRID_SUPPORT = 0.5;
 
 /** The share of grid beats inside [from, to) that have an onset within 60 ms. */
 export function gridSupport(beats: readonly number[], onsetTimes: readonly number[], from: number, to: number): number {
@@ -166,7 +167,7 @@ function timingFromAnalysis(buffer: PcmLike, slice: SliceFacts, offset: number, 
   return { beats, tempo, durationSeconds: buffer.duration };
 }
 
-export type SeamProviderOptions = {
+type SeamProviderOptions = {
   /** The seam settings for the transition into the song at `toIndex` (mix[toIndex].seam). */
   settingsFor(toIndex: number): SeamSettingsLike | null | undefined;
   /** What this device can do, read from its capability record when the seam is planned. */
@@ -188,7 +189,7 @@ export type SeamProviderOptions = {
   phaseLock?: () => boolean;
 };
 
-export const PHASE_LOCK_FLAG = 'cloud.phase_lock';
+const PHASE_LOCK_FLAG = 'cloud.phase_lock';
 const phaseLockOn = (options: SeamProviderOptions) => (options.phaseLock ?? (() => flagOn(PHASE_LOCK_FLAG)))();
 
 /** The request as cloud.phase_lock scripts it. */
@@ -196,11 +197,11 @@ function locking(request: ScriptRequest, on: boolean): ScriptRequest {
   return on ? { ...request, phaseLimitMs: PHASE_LIMIT_MS, foldTempo: true } : request;
 }
 
-export type SeamRequestLike = { fromIndex: number; from: PcmLike; toIndex: number; to: PcmLike; fromLevel?: number; toLevel?: number };
+type SeamRequestLike = { fromIndex: number; from: PcmLike; toIndex: number; to: PcmLike; fromLevel?: number; toLevel?: number };
 
 /** B's input window and the ramp for a schedule's stretched entry: the clip's lead-in starts
  * up to CLIP_CONTEXT_SECONDS before B's entry and its tail runs as far past the handover. */
-export function clipInput(schedule: SeamSchedule, to: PcmLike): { channels: Float32Array[]; ramp: StretchRamp; skipSeconds: number } {
+function clipInput(schedule: SeamSchedule, to: PcmLike): { channels: Float32Array[]; ramp: StretchRamp; skipSeconds: number } {
   const stretch = schedule.stretch;
   if (!stretch) throw new Error('the seam has no stretched entry');
   const rate = to.sampleRate;
@@ -241,7 +242,7 @@ export function recordable(schedule: SeamSchedule): SeamSchedule {
 
 /** The same seam scripted again without the stretch, saying why it could not be prepared. */
 function unstretched(request: ScriptRequest, problem: unknown): SeamSchedule {
-  const reason = `the stretch could not be prepared: ${problem instanceof Error ? problem.message : String(problem)}`;
+  const reason = `the stretch could not be prepared: ${errorText(problem)}`;
   const schedule = scriptSeam({ ...request, abilities: { ...request.abilities, stretch: { ok: false, reason } } });
   const instead = schedule.kind === 'fade' ? 'fade' : 'unstretched';
   return { ...schedule, degraded: [...(schedule.degraded ?? []), { wanted: 'stretch', instead, reason }] };
@@ -316,7 +317,7 @@ export function makeSeamProvider(options: SeamProviderOptions) {
 
 export type WorkerSeamProvider = ((request: SeamRequestLike) => Promise<SeamSchedule>) & { dispose(): void };
 
-export type WorkerSeamProviderOptions = SeamProviderOptions & {
+type WorkerSeamProviderOptions = SeamProviderOptions & {
   /** Override for a worker factory in browser integration and verification harnesses. */
   workerFactory?: () => Worker;
   /** Override for the stretch worker's factory, likewise. */
@@ -534,7 +535,7 @@ export function makeWorkerSeamProvider(options: WorkerSeamProviderOptions): Work
       }
       worker?.terminate();
       worker = null;
-      const reason = problem instanceof Error ? problem.message : String(problem);
+      const reason = errorText(problem);
       budgetState(reason);
       const schedule = {
         ...fadeSchedule(Math.max(30, request.from.duration - 5), 0, `seam analysis worker failed: ${reason}`),
@@ -591,7 +592,7 @@ export function calibrateAnalysis(samples = 3, seconds = 4, sampleRate = 44100):
   return WorkerBudget.fromBenchmark(times);
 }
 
-export type WorkerCalibrationOptions = {
+type WorkerCalibrationOptions = {
   /** Required stable device identity; calibration without it is not reusable evidence. */
   deviceId: string;
   samples?: number;

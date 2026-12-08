@@ -36,11 +36,11 @@ from selecta.business.dayparts import (
     replan_from,
     target_at,
 )
-from selecta.planner import arc as arc_module
-from selecta.planner.beam import plan_set
-from selecta.planner.vibes import BY_KEY
+from selecta.planner_core import arc as arc_module
+from selecta.planner_core.beam import plan_set
+from selecta.planner_core.recipes import all_recipes
+from selecta.planner_core.vibes import BY_KEY
 from selecta.session import Steering, steer
-from selecta.styles import all_recipes
 
 LONDON = ZoneInfo("Europe/London")
 A_VIBE = next(iter(BY_KEY))

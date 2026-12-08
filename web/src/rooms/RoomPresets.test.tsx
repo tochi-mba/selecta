@@ -1,3 +1,4 @@
+import type { Api } from '../cloud/api';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { setFlags } from '../flags';
@@ -10,7 +11,6 @@ const PRESETS = [
   { id: 'builtin:house_party', name: 'House Party', builtin: true, settings: { rounds: true, learn_from_guests: false } },
   { id: 'p1', name: 'Friday', builtin: false, settings: { rounds: false, learn_from_guests: true } },
 ];
-type Api = <T>(path: string, init?: RequestInit, workspaceId?: string) => Promise<T>;
 const api = (answer: (path: string, init?: RequestInit) => unknown) => vi.fn(async (path: string, init?: RequestInit) => answer(path, init)) as unknown as Api & ReturnType<typeof vi.fn>;
 
 afterEach(() => setFlags(null));

@@ -3,7 +3,7 @@ import { FlacDetails, validateFlac } from './flacDecode';
 import { renderMix, RenderFailure, RenderOptions } from './render';
 import { EncodedWav, encodeWavSliced, validateWav, WavBits, WavCancelled, WavDetails } from './wav';
 
-/** The whole local export, render to checked file (ADR-0457, BF-0457-06).
+/** The whole local export, render to checked file (ADR-0457).
  *
  * Render (with the offline limiter), encode, then re-read the finished bytes and check them
  * against the rendered duration. Only a file that passed every step is handed back; the

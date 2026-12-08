@@ -1,4 +1,4 @@
-/** The local-first onboarding spine's state (ADR-0463 BF-0463-02).
+/** The local-first onboarding spine's state (ADR-0463).
  *
  * Connect music, check it on this device, check the device can play, choose where the sound
  * goes, start sound, hear the check tone, keep the screen awake, then optionally pair a remote.
@@ -40,7 +40,7 @@ export type SpineState = {
 
 export const FRESH: SpineState = { version: 1, step: 'connect', outcomes: {} };
 
-export const STORAGE_PREFIX = 'selecta.onboarding.';
+const STORAGE_PREFIX = 'selecta.onboarding.';
 export const storageKey = (workspaceId: string) => `${STORAGE_PREFIX}${workspaceId}`;
 
 export type KeyValue = { getItem(key: string): string | null; setItem(key: string, value: string): void };

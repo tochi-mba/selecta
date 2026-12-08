@@ -1,3 +1,6 @@
+import { jsonInit } from '../api';
+import { isAbort } from '../errors';
+import type { Request } from '../api';
 import { assertNoPath, fileSha256, normalise } from './identity';
 import { AUDIO_ID_PATTERN, fileIdentity } from './audioIdentity';
 import { flagOn } from '../flags';
@@ -9,7 +12,7 @@ import type { ImportJournal } from './importJournal';
 import { runJournalled } from './journalledImport';
 import type { ImportFingerprints, ImportReuse } from './fingerprints';
 
-// The import pipeline (ADR-0458, BF-0458-01 and BF-0458-02).
+// The import pipeline (ADR-0458).
 //
 // Files are hashed and registered incrementally, in batches, with honest per-file progress and
 // a working cancel, because a 5,000-track library must neither freeze the page nor lie about
@@ -18,7 +21,6 @@ import type { ImportFingerprints, ImportReuse } from './fingerprints';
 // event; everything registered before the pause is validly imported.
 
 /** The same injected request shape the Cloud views use: never fetch directly. */
-export type Request = <T>(path: string, init?: RequestInit) => Promise<T>;
 
 export const AUDIO_EXTENSIONS = new Set(['mp3', 'm4a', 'aac', 'flac', 'wav', 'ogg', 'oga', 'opus', 'aiff', 'aif', 'wma']);
 
@@ -146,13 +148,9 @@ export async function noteSource(store: MediaStore, songId: number, source: Song
 
 /** Metadata-only JSON mutation through the injected client. FastAPI must see JSON; relying on
  * the browser's text/plain default would turn an otherwise valid import into a 422. */
-export const postJson = <T>(request: Request, path: string, body: unknown): Promise<T> => request<T>(path, {
-  method: 'POST',
-  headers: { 'content-type': 'application/json' },
-  body: JSON.stringify(body),
-});
+export const postJson = <T>(request: Request, path: string, body: unknown): Promise<T> => request<T>(path, jsonInit('POST', body));
 
-export function extensionOf(name: string): string {
+function extensionOf(name: string): string {
   const dot = name.lastIndexOf('.');
   return dot < 0 ? '' : name.slice(dot + 1).toLowerCase();
 }
@@ -168,7 +166,7 @@ export function stemOf(name: string): string {
 
 /** Names from the filename alone: "Artist - Title" patterns, with a leading track number
  * ("01." or "001 - ") dropped from either slot, else the stem as the title. */
-export function namesFromFilename(name: string): { artist: string; title: string } {
+function namesFromFilename(name: string): { artist: string; title: string } {
   const trackNumber = /^\s*\d{1,4}\s*[.)-]?\s*$/;
   const split = stemOf(name).split(' - ').filter((part) => part.trim());
   if (split.length && trackNumber.test(split[0])) split.shift();
@@ -182,7 +180,7 @@ export function namesFromFilename(name: string): { artist: string; title: string
 /** A tagged title without the file's track number or a repeat of its own artist: "019 - Tiesto -
  * Beautiful Places" by Tiesto is "Beautiful Places" (the server's catalogue_link.tidy_title does
  * the same for older devices and uploads). A title that is only a number or the artist stays. */
-export function tidyTitle(title: string, artist: string): string {
+function tidyTitle(title: string, artist: string): string {
   const original = title.trim();
   let cleaned = original.replace(/^(?:\d{1,3}(?:\.\s*|_\s*|\)\s*|\s+[-\u2013]\s+))+/, '').trim();
   const name = artist.trim().toLowerCase();
@@ -330,10 +328,6 @@ export async function collect(source: ImportSource, signal?: AbortSignal): Promi
     }
   }
   return { candidates, skipped };
-}
-
-export function isAbort(error: unknown): boolean {
-  return typeof error === 'object' && error !== null && (error as { name?: string }).name === 'AbortError';
 }
 
 /** One file's registration: its content fingerprint and display tags, with blanks recovered

@@ -96,7 +96,7 @@ export class PeakCollector {
 }
 
 /** librosa.pitch_tuning(frequencies, resolution=0.01, bins_per_octave=12) on float32 input. */
-export function pitchTuning(frequencies: number[]): number {
+function pitchTuning(frequencies: number[]): number {
   const positive = frequencies.filter((value) => value > 0);
   if (positive.length === 0) return 0;
   const edges = new Float64Array(101);

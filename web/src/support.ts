@@ -30,7 +30,7 @@ export async function loadSupportEmail(fetcher: typeof fetch = fetch, origin = '
 
 /** The facts about this browser that help support and say nothing about the person: no name,
  * email, account, device, folder or song. Matches what Diagnostics copies for support. */
-export function browserFacts(): Record<string, unknown> {
+function browserFacts(): Record<string, unknown> {
   const nav = typeof navigator === 'undefined' ? null : navigator;
   const win = typeof window === 'undefined' ? null : window;
   return {

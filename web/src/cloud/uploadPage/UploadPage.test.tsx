@@ -157,7 +157,7 @@ describe('Upload music (cloud.upload_page)', () => {
     expect(fake.calls.filter((call) => call.startsWith('DELETE /uploads/left-'))).toHaveLength(32);
   });
 
-  // storage.clear_uploads_together (T-20261129-96dc)
+  // storage.clear_uploads_together
   async function clearAll(count: number) {
     await userEvent.click(within(await screen.findByRole('region', { name: `${count} uploads did not finish` })).getByRole('button', { name: 'Clear them' }));
     await userEvent.click(screen.getAllByRole('button', { name: 'Clear them' }).at(-1)!);
@@ -272,7 +272,7 @@ describe('carrying on after a reload (cloud.upload_resume)', () => {
     const note = await screen.findByRole('region', { name: 'If this page reloads, 2 songs need choosing again' });
     expect(note).toHaveTextContent('This device has room for a copy of the next songs only');
     expect(within(note).getByText('a.mp3')).toBeInTheDocument();
-    expect(document.body).not.toHaveTextContent(/—|not yet|coming soon/i);
+    expect(document.body).not.toHaveTextContent(/not yet|coming soon/i);
   });
 
   it('tries the browser’s own picker again, plainly, before the plain file input', async () => {
@@ -363,7 +363,7 @@ describe('songs on their way in (cloud.upload_pipeline)', () => {
     const list = await screen.findByRole('list', { name: 'Every song in this upload' });
     expect(list).toHaveTextContent('Tems - Free Mind');
     expect(list).toHaveTextContent('Ready to mix');
-    expect(document.body).not.toHaveTextContent(/2,000|left out|\u2014/);
+    expect(document.body).not.toHaveTextContent(/2,000|left out/);
   });
 
   it('is the page as before with the flag off', async () => {

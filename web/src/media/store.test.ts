@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { StoredSong } from './store';
 import { cacheEvict, cacheRead, cacheWrite, isQuotaError, MediaStore, StorageFullError } from './store';
-import { bytesFile } from './testFixtures';
+import { bytesFile } from '../test/mediaFixtures';
 
 const song = (songId: number, hash = `hash-${songId}`): StoredSong => ({
   songId,

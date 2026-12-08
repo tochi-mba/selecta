@@ -18,9 +18,9 @@
 .bzf-preview { border: var(--separator) solid var(--edge-decorative); border-radius: var(--radius-sm); padding: var(--space-3) var(--space-4); display: grid; gap: var(--space-2); }
 .bzf-preview h3 { margin: 0; font: var(--type-section); }
 .bzf-preview p { margin: 0; font-weight: var(--weight-strong); }
-@media (max-width: 767px) {
+@media (max-width: 760px) {
   .bzf-hours-grid thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-  .bzf-hours-grid tr { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); padding-block: var(--space-2); border-bottom: var(--separator) solid var(--edge-decorative); }
+  .bzf-hours-grid tr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-2); padding-block: var(--space-2); border-bottom: var(--separator) solid var(--edge-decorative); }
   .bzf-hours-grid th, .bzf-hours-grid td { display: block; border: 0; padding: 0; }
   .bzf-hours-grid th[scope='row'], .bzf-hours-grid td:last-child { grid-column: 1 / -1; }
 }

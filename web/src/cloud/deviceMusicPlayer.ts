@@ -1,3 +1,5 @@
+import type { MusicSource } from '../media/resolve';
+import type { Api } from './api';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { MixItem } from '../api';
 import * as provider from '../dsp/seamProvider';
@@ -5,15 +7,17 @@ import { LOAD_NEXT_WITHIN } from '../engine/scheduler';
 import { browserMovesAllowed, browserMovesOn, browserStemMovesAllowed } from './browserMoves';
 import { flagOn } from '../flags';
 import { isOnline } from './connection';
-import { stemWindow, type Observable, type PrefetchState, type StemPrefetcher } from '../dsp/stems';
+import { stemWindow, type PrefetchState, type StemPrefetcher } from '../dsp/stems';
+import type { Observable } from '../store';
 import type { StemReading } from '../dsp/stemSchedule';
 import { usePlayerStems } from './stems/usePlayerStems';
-import type { MusicSource, SeamRecord, SeamSettingsLike } from '../dsp/seamProvider';
+import type { SeamRecord, SeamSettingsLike } from '../dsp/seamProvider';
 
 /** A scheduled seam and the two songs (by id) it joined when it was planned. */
 export type PlayedRecord = SeamRecord & { pair?: readonly [number | null, number | null] };
 import { playbackStatusText, type PlaybackStatus } from '../copy';
-import { Api, extrapolate, levelOf, Position, SessionView, StartAt, usePlaybackDevice } from '../devices/usePlaybackDevice';
+import { usePlaybackDevice } from '../devices/usePlaybackDevice';
+import { extrapolate, levelOf, Position, SessionView, StartAt } from '../devices/playbackWire';
 import type { BrowserSpeaker, EngineState } from '../engine';
 import { workerCalibrationState, type WorkerCalibration } from '../dsp/budget';
 import { mediaDeviceId } from './ConnectMusic';
@@ -38,7 +42,7 @@ import { ListeningTracker } from './listeningTracker';
 import { liveMergeOn, useLiveMerge } from './liveMerge';
 import type { PlayingPlace } from '../engine/programmeMerge';
 
-/** The shell player for local-first Cloud (ADR-0462 BF-0462-06): the browser engine's speaker
+/** The shell player for local-first Cloud (ADR-0462): the browser engine's speaker
  * (ADR-0457 BrowserSpeaker) driven through the ADR-0415 playback session (usePlaybackDevice),
  * presented as the same PlayerLike the local shell and views already use.
  *
@@ -49,7 +53,7 @@ import type { PlayingPlace } from '../engine/programmeMerge';
  *   claims audible sound, only a person's sound-check confirmation does.
  * - The spectrum and the visualizer taps come from the engine's analyser as a read-only side
  *   branch (ADR-0477), and only while this device makes the sound; otherwise they are null.
- * - Planned transitions (BF-0459-04): the speaker gets a seam provider (dsp/seamProvider.ts) that
+ * - Planned transitions: the speaker gets a seam provider (dsp/seamProvider.ts) that
  *   scripts each seam from the mix's seam settings and this device's capability record; the
  *   state's `nextReady`/`seamAt`/`inSeam` come from the schedule actually handed to the
  *   scheduler, never from a wish.
@@ -166,8 +170,8 @@ export function nowStateFrom(facts: PlayerFacts, sound: { volume: number; muted:
 
 /** What the player can ask of the device session and the engine. */
 export type PlayerActions = {
-  /** Make this device the speaker (from a press); resolves with a sentence when it could not. */
-  /** `insist`: the person chose this device over the one playing (Play here instead): take over
+  /** Make this device the speaker (from a press); resolves with a sentence when it could not.
+   * `insist`: the person chose this device over the one playing (Play here instead): take over
    * from whichever device the session names now, without asking again. */
   playHere(startAt?: StartAt, insist?: boolean | 'free'): Promise<string>;
   command(name: 'play' | 'pause' | 'skip' | 'seek' | 'set_volume', args?: Record<string, unknown>): Promise<void>;
@@ -257,7 +261,7 @@ export class LocalFirstPlayer implements PlayerLike {
     const timeless = (state: NowState) => JSON.stringify({ ...state, songTime: 0 });
     if (timeless(next) === timeless(this.state) && Math.abs(next.songTime - this.state.songTime) < 0.2) return;
     this.state = next;
-    // read only: says a hand-over played to its end here, on screen, once it has (T-20261125-ebda)
+    // read only: says a hand-over played to its end here, on screen, once it has
     this.heard({ phase: this.facts.speaking ? next.phase : 'idle', position: next.position, inSeam: next.inSeam }, pageOnScreen());
     // learning.listening_events: songs heard to the end, or skipped early, while this device plays them
     this.listening.observe(this.facts.speaking, next, this.facts.mix);
@@ -481,8 +485,8 @@ export class LocalFirstPlayer implements PlayerLike {
   }
 }
 
-/** What the seam provider is told about the programme (BF-0459-04, BF-0465-03). */
-export type SeamWiring = {
+/** What the seam provider is told about the programme. */
+type SeamWiring = {
   /** The seam settings for the transition into the song at `toIndex` (mix[toIndex].seam). */
   settingsFor(toIndex: number): SeamSettingsLike | null | undefined;
   /** Which music path a resolved song came from. */
@@ -512,17 +516,15 @@ export type EngineStarter = (
   decoded?: (id: number | string, buffer: AudioBuffer) => void,
 ) => Promise<{ speaker: BrowserSpeaker; refusal: string | null } | { speaker: null; refusal: string }>;
 
-export { startBrowserEngine } from './browserEngineStarter';
-
 /** How many scheduled seams the hook remembers for surfaces and tests. */
-export const SEAMS_KEPT = 128;
+const SEAMS_KEPT = 128;
 /** A jump to the transition lands this long before the seam starts. */
-export const JUMP_LEAD_SECONDS = 4;
+const JUMP_LEAD_SECONDS = 4;
 
 const offlinePlaybackOn = () => flagOn('cloud.offline_playback');
 /** An idle page stops redrawing its player position (see the timer in useLocalFirstPlayer). */
 export const IDLE_REST_FLAG = 'cloud.idle_rest';
-/** ADR-0479 phase 1: early seam planning, song levels and patient analysis. */
+/** ADR-0479: early seam planning, song levels and patient analysis. */
 export const SEAM_LEAD_FLAG = 'cloud.seam_lead';
 const seamLeadOn = () => flagOn(SEAM_LEAD_FLAG);
 
@@ -650,7 +652,7 @@ export function useLocalFirstPlayer({ api, workspaceId, mix, remoteControl, reso
     workspaceId,
     decodedAt: async (index) => (await speakerNow.current?.decodedAt(index)) ?? null,
     level: (buffer) => (seamLeadOn() ? songLevels().of(buffer) : Promise.resolve(1)),
-    // a request's song, not in the mix yet: only this device's own file (T-20261126-a246)
+    // a request's song, not in the mix yet: only this device's own file
     songHere: async (songId) => {
       const found = await (await resolver())?.(songId);
       if (!found?.held || (found.source ?? 'device') !== 'device') return null;
@@ -764,7 +766,7 @@ export function useLocalFirstPlayer({ api, workspaceId, mix, remoteControl, reso
     insisting.current = false;
   }, [speaker, wantHere, pb.device, pb.playHere]);
 
-  // T-20261125-b2cd: the cloud seams last worked out, with the mix they are for, so a first press
+  // The cloud seams last worked out, with the mix they are for, so a first press
   // follows them at once: until followed, the first song's resolve waited up to LOSSLESS_WAIT_MS
   // (2.5 s) for a follow that began only after the new speaker had rendered
   const pairsNow = useRef<{ mix: unknown; pairs: readonly (CloudPair | null)[] } | null>(null);
@@ -924,7 +926,7 @@ export function useLocalFirstPlayer({ api, workspaceId, mix, remoteControl, reso
     cloud.follow(cloudPairs, placeNow());
   }, [cloud, speaker, cloudPairs, position, mix]);
   const prefetch: Observable<PrefetchState> | null = prefetcher?.state ?? null;
-  // T-20261125-8ab8: the song the engine decoded has a length the catalogue lacks; keep it there
+  // The song the engine decoded has a length the catalogue lacks; keep it there
   const playingSong = here ? mix[here.song_index] : undefined;
   const decoded = clock?.length ?? 0;
   useEffect(() => {

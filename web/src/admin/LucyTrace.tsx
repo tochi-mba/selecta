@@ -1,7 +1,9 @@
+import { Problem } from './ui';
+import { errorText } from '../errors';
 import { useId, useState } from 'react';
 import { DataTable } from '../ui/DataTable';
 import { AdminFetch } from './adminApi';
-import { Failure, Panel } from './parts';
+import { Panel } from './parts';
 
 // One Lucy turn's plans for staff (ADR-0490 LR-0490-09, flag `lucy.staff_trace`): the operations
 // in order, how each ended, the shape of what each was given, counts, timings, the model and what
@@ -13,7 +15,7 @@ type TraceStep = {
   output: { kind: string | null; type: string | null; count: number | null } | null;
   notices: number; error: boolean; skipped: boolean; reused: boolean; started_ms: number; duration_ms: number;
 };
-export type TracePlan = {
+type TracePlan = {
   plan: number; kind: string; deployment: string | null; tier: string | null; request_class: string | null;
   slice: string; ok: boolean; duration_ms: number; tokens_in: number; tokens_out: number; cost_usd: number;
   steps: TraceStep[]; issues: { code: string }[];
@@ -24,7 +26,7 @@ export const TRACE_NEEDS = 'support.diagnostics.read';
 
 const KIND_WORDS: Record<string, string> = { plan: 'written by the model', builtin: 'built-in planner, no model', rerun: 'card rerun, no model' };
 
-export function planLine(plan: TracePlan): string {
+function planLine(plan: TracePlan): string {
   const parts = [
     KIND_WORDS[plan.kind] ?? plan.kind,
     plan.deployment ? `model ${plan.deployment}` : '',
@@ -56,7 +58,7 @@ export function LucyTraceLookup({ api }: { api: AdminFetch }) {
       setTrace(await api<Trace>(`/admin/lucy/traces/${encodeURIComponent(id)}`));
     } catch (problem) {
       setTrace(null);
-      setError((problem as Error).message || 'That trace could not be read.');
+      setError(errorText(problem) || 'That trace could not be read.');
     } finally {
       setBusy(false);
     }
@@ -69,7 +71,7 @@ export function LucyTraceLookup({ api }: { api: AdminFetch }) {
         <input id={`${ids}-turn`} value={turn} onChange={(event) => setTurn(event.target.value)} maxLength={64} autoComplete="off" spellCheck={false} />
         <button type="submit" className="primary" disabled={busy || !turn.trim()}>{busy ? 'Looking…' : 'Look up'}</button>
       </form>
-      <Failure error={error} />
+      <Problem error={error} />
       {trace && !trace.plans.length && <p role="status">No trace for that turn. Traces are kept 30 days.</p>}
       {trace && trace.plans.length > 0 && <p role="status">{trace.plans.length} {trace.plans.length === 1 ? 'plan' : 'plans'}, ${cost.toFixed(4)} in all.</p>}
       {trace?.plans.map((plan) => (

@@ -52,7 +52,7 @@ def run_pass(engine: Engine, *, facts: FactsSource | None = None) -> LicensingRe
                 now = float(db_now(conn))
                 report.reminders += len(licensing.reminders_tick(conn, org, now))
                 report.purged += playlog.purge_expired(conn, organisation_id, now)
-        except Exception:  # noqa: BLE001 - one organisation must not stop the others
+        except Exception:  # one organisation must not stop the others
             log.exception("Licensing pass failed for %s", organisation_id)
             report.failed.append(organisation_id)
     return report

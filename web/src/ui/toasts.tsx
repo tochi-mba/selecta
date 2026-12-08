@@ -1,3 +1,5 @@
+import { changes } from '../store';
+import { errorText } from '../errors';
 import { Icon } from './Icon';
 import { CSSProperties, PointerEvent as ReactPointerEvent, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { playExit } from './exitMotion';
@@ -9,7 +11,7 @@ import { feelOn } from '../feel/root';
  * way back: anything that can be undone is also kept in Activity, so its Undo is still there after
  * the message has gone. Each Undo knows exactly what it undoes, whatever is on screen by then. */
 
-export type ToastTone = 'info' | 'problem';
+type ToastTone = 'info' | 'problem';
 export type Toast = {
   id: number;
   message: string;
@@ -29,7 +31,7 @@ export type Toast = {
   onDismiss?: () => void;
 };
 /** `primary` draws the action the toast is for as the main button (an install offer's Install). */
-export type ToastAction = { label: string; run: () => Promise<unknown> | void; primary?: boolean };
+type ToastAction = { label: string; run: () => Promise<unknown> | void; primary?: boolean };
 
 const SHOWN = 3;
 const PLAIN_MS = 4500;
@@ -43,10 +45,10 @@ let quiet = false;
 // every time a poll finishes. Errors and anything with Undo are never suppressed.
 const recentRoutine = new Map<string, { at: number; id: number }>();
 const ROUTINE_WINDOW_MS = 30000;
-const listeners = new Set<() => void>();
+const listeners = changes();
 
 function changed() {
-  for (const listener of listeners) listener();
+  listeners.emit();
 }
 
 export function dismissToast(id: number) {
@@ -111,10 +113,7 @@ export function clearToasts() {
 }
 
 function subscribe(listener: () => void) {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
+  return listeners.subscribe(listener);
 }
 
 /** How far a toast has to be dragged sideways, as a share of its width, or how fast it has to be
@@ -228,7 +227,7 @@ function ToastRow({ toast, closing = false, onGone, depth = 0 }: { toast: Toast;
       restoreFocus();
       dismissToast(toast.id);
     } catch (error) {
-      showProblem((error as Error).message || 'Couldn’t undo that.');
+      showProblem(errorText(error) || 'Couldn’t undo that.');
       setUndoing(false);
       start();
     } finally {

@@ -166,7 +166,7 @@ def _voice(
             (fade_end, 0.0),
         ]
     )
-    voice = Part(
+    return Part(
         song=a,
         warp=warp,
         stem="vocals",
@@ -180,7 +180,6 @@ def _voice(
         wash_send=voice_gain,
         key_move=KeyMove(float(p.shift), back=voice_until) if p.shift else None,
     )
-    return voice
 
 
 def _b_band(
@@ -192,7 +191,7 @@ def _b_band(
     back."""
     b_window = p.b_window
     rise = BAND_SWAP_FROM if blended else 1.0
-    b_band = Part(
+    return Part(
         song=b,
         warp=b_warp,
         stem="band",
@@ -219,7 +218,6 @@ def _b_band(
         high=Curve([(lead, rise), (swap_end, 1.0)]) if blended else Curve.constant(1.0),
         follows_b=True,
     )
-    return b_band
 
 
 def script_for(a: SongInfo, b: SongInfo, p: MashupPlan) -> TransitionScript | None:

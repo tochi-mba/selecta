@@ -21,7 +21,7 @@ from selecta import db, flags, seam_mirror
 from selecta.config import SAMPLE_RATE, Settings
 from selecta.engine_store import library
 from selecta.engine_store import seams as stored
-from selecta.planner.memory import RULES_VERSION
+from selecta.planner_core.memory import RULES_VERSION
 from selecta.seam_kinds import SeamRequest
 from selecta.seam_records import forget_all
 

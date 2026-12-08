@@ -26,18 +26,17 @@ from selecta.arrange import (
     arrangements,
     as_array,
     as_shape,
-    can_arrange,
     listen,
     repair,
     score,
     taste_from,
     tune,
     what_changed,
-    why_it_cant,
 )
 from selecta.config import SAMPLE_RATE, Settings
-from selecta.planner.memory import SeamMemory
-from selecta.planner.vibes import BY_KEY, MAX_SHARE, _moves_that_fit
+from selecta.planner_core.memory import SeamMemory
+from selecta.planner_core.stem_gates import can_arrange, why_it_cant
+from selecta.planner_core.vibes import BY_KEY, MAX_SHARE, _moves_that_fit
 from selecta.seams import MOVES, SeamRequest, SeamStore, _arranged, fallback_order, seam_options
 from selecta.studio import CELLS, LANES, SIDES, clean_shape, prepare_session
 
@@ -905,7 +904,7 @@ def test_a_near_miss_is_not_worth_minutes_of_splitting_stems(tmp_path, monkeypat
 
     def take(_a, _b, move, _tried, _leave_after=None):
         asked.append(move)
-        return None
+        return
 
     monkeypatch.setattr(store, "_take", take)
     near = ("rendered", SimpleNamespace(passed=False), "why", "filter_sweep")

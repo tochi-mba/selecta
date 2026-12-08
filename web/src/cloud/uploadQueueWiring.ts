@@ -1,9 +1,10 @@
+import type { Request } from '../api';
 import { useEffect, useRef } from 'react';
 import type { MediaStore } from '../media/store';
 import { setTabBusy } from './accountTabs';
 import type { Api } from './api';
 import { bindUploadQueue, startUpload, subscribeUploads, uploadSnapshot } from './cloudUploadQueue';
-import { bindUploadStart, uploadConsentCheck, type Request } from './uploadConsent';
+import { bindUploadStart, uploadConsentCheck } from './uploadConsent';
 
 // The shell's hook for the upload queue (`cloud.move_to_cloud`): binds it to the signed-in
 // workspace, so a queue a reload left part way carries on, gives the consent sheet its start

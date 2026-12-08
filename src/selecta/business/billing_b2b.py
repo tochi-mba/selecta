@@ -1,4 +1,4 @@
-"""Business checkout, B2B VAT and invoices (ADR-0447 BZ-0447-06, -07, -08).
+"""Business checkout, B2B VAT and invoices (ADR-0447).
 
 Checkout records that the buyer acts for a business, the business terms version (ADR-0449),
 the company name, billing address and tax ID. It never carries the consumer cancellation
@@ -26,7 +26,6 @@ from typing import Any
 import sqlalchemy as sa
 from sqlalchemy.engine import Connection
 
-from selecta.billing.schema import insert_ignore
 from selecta.business import dunning
 from selecta.business.billing import (
     EU_COUNTRIES,
@@ -62,7 +61,7 @@ from selecta.business.commercial_schema import (
     biz_terms_acceptances,
     biz_venue_billing,
 )
-from selecta.persistence import new_id
+from selecta.persistence import insert_ignore, new_id
 
 MAX_CUSTOM_FIELDS = 4
 CUSTOM_FIELD_NAME_MAX = 40

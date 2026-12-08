@@ -102,19 +102,19 @@ class Claims:
             subject=subject,
             issued_at=float(payload["iat"]),
             expires_at=float(payload["exp"]),
-            email=_text(payload.get("email")),
+            email=text_or_none(payload.get("email")),
             email_verified=payload.get("email_verified") is True,
-            session_id=_text(payload.get("sid")),
-            organization_id=_text(payload.get("org_id")),
-            role=_text(payload.get("role")),
+            session_id=text_or_none(payload.get("sid")),
+            organization_id=text_or_none(payload.get("org_id")),
+            role=text_or_none(payload.get("role")),
             roles=_texts(payload.get("roles")),
             permissions=_texts(payload.get("permissions")),
-            token_id=_text(payload.get("jti")),
-            issuer=_text(payload.get("iss")),
+            token_id=text_or_none(payload.get("jti")),
+            issuer=text_or_none(payload.get("iss")),
         )
 
 
-def _text(value: Any) -> str | None:
+def text_or_none(value: Any) -> str | None:
     return value if isinstance(value, str) and value else None
 
 

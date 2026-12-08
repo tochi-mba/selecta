@@ -1,4 +1,4 @@
-"""The kiosk's side of Rooms for Business (ADR-0451 BZ-0451-03, 05, 07; ADR-0450 BZ-0450-10).
+"""The kiosk's side of Rooms for Business (ADR-0451, 05, 07; ADR-0450).
 
 The Rooms routes for a zone's player (`GET /api/zones/{zone_id}/requests/next`, `POST
 .../played`, `GET .../room/screen-code`, `POST .../venue-network`) take the device's token in an
@@ -32,10 +32,6 @@ from selecta.business.access.directory import SqlDirectory
 from selecta.business.kiosk import KioskAuth
 
 _built: weakref.WeakKeyDictionary[Engine, Any] = weakref.WeakKeyDictionary()
-
-
-def _on(flag_id: str) -> bool:
-    return flags.on_if_known(flag_id)
 
 
 def service(engine: Engine, pepper: bytes):
@@ -105,7 +101,7 @@ def _queue_after_playing(conn: Connection, auth: KioskAuth, local_song_id: int) 
 
 
 def next_request(engine: Engine, pepper: bytes, auth: KioskAuth, token: str | None) -> dict | None:
-    if not _on("business.rooms"):
+    if not flags.on_if_known("business.rooms"):
         return None
     from selecta.persistence import transaction
 
@@ -123,7 +119,7 @@ def next_request(engine: Engine, pepper: bytes, auth: KioskAuth, token: str | No
 def mark_played(
     engine: Engine, pepper: bytes, auth: KioskAuth, token: str | None, request_id: str
 ) -> bool:
-    if not _on("business.rooms"):
+    if not flags.on_if_known("business.rooms"):
         return False
     from selecta.persistence import transaction
 
@@ -133,7 +129,8 @@ def mark_played(
 
 
 def screen_code(engine: Engine, pepper: bytes, auth: KioskAuth, token: str | None) -> dict:
-    if not (_on("business.rooms") and _on("business.rooms.screen_code")):
+    if not (flags.on_if_known("business.rooms")
+            and flags.on_if_known("business.rooms.screen_code")):
         return {"on": False, "code": None, "changes_at": None}
     from selecta.persistence import transaction
 
@@ -145,7 +142,7 @@ def screen_code(engine: Engine, pepper: bytes, auth: KioskAuth, token: str | Non
 def record_network(
     engine: Engine, pepper: bytes, auth: KioskAuth, token: str | None, address: str | None
 ) -> None:
-    if not address or not _on("business.rooms"):
+    if not address or not flags.on_if_known("business.rooms"):
         return
     from selecta.persistence import transaction
 

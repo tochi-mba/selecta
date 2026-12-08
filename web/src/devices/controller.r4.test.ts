@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { MixData, Request } from '../api';
 import type { PlayableSong } from '../cloud/deviceMusicMixes';
 import { requestsFamily, type RoomRequest } from '../cloud/deviceMusicRequests';
-import type { RequestRow } from '../views/Requests';
+import type { RequestRow } from '../views/requestWords';
 import { addable, waitingCount } from '../rooms/useRoomSession';
 import { needsFolderAgain, notHereWords, NOWHERE_NOW, onlyOn, whereHeldFrom, type ControllerLink, type DeviceHolding, type WhereHeld } from './controller';
 

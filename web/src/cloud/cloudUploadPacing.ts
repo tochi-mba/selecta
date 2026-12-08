@@ -32,7 +32,7 @@ export type Pacing = {
 };
 
 /** Below this share of battery, and not charging, uploads pause. */
-export const LOW_BATTERY = 0.2;
+const LOW_BATTERY = 0.2;
 
 export const browserPacing: Pacing = {
   connection: () => (typeof navigator !== 'undefined' ? (navigator as Navigator & { connection?: ConnectionLike }).connection ?? null : null),
@@ -60,12 +60,6 @@ export function metered(connection: ConnectionLike | null): boolean {
 /** Low and not charging: uploading pauses. */
 export function batteryLow(battery: BatteryLike | null): boolean {
   return battery !== null && !battery.charging && battery.level < LOW_BATTERY;
-}
-
-/** "107 MB", "1.2 GB". */
-export function sizeWords(bytes: number): string {
-  if (bytes >= 1e9) return `${(bytes / 1e9).toFixed(1)} GB`;
-  return `${Math.max(1, Math.round(bytes / 1e6))} MB`;
 }
 
 /** Call `listen` when the connection, the battery or the network changes; returns the stop. */

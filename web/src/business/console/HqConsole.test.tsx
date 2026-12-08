@@ -5,7 +5,7 @@ import { NOW, scenario, type Scenario } from '../fixtures';
 import { HqConsole } from './HqConsole';
 import { VenueManager } from '../venue/VenueManager';
 
-// S2 and S3 render from the overview (ADR-0453 BZ-0453-08, -09, -12): the venue health grid with
+// S2 and S3 render from the overview (ADR-0453): the venue health grid with
 // every venue, the silent-zone alert at the top, and a venue page for one venue.
 
 function ctxFor(kind: Scenario, extra: Partial<BusinessCtx> = {}): BusinessCtx {

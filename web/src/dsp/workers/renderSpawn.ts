@@ -16,7 +16,7 @@ import { POCKET_REACH_WIDE, RENDER_IMPLEMENTATION } from '../render/ids';
 import type { RenderSeamRequest, RenderSeamResponse, RenderSeamSource } from './renderWorker';
 import { transferable } from './spawn';
 
-export function spawnRenderWorker(): Worker {
+function spawnRenderWorker(): Worker {
   return new Worker(new URL('./renderWorker.ts', import.meta.url), { type: 'module' });
 }
 

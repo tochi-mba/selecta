@@ -16,7 +16,7 @@ import sqlite3
 from pathlib import Path
 
 import numpy as np
-import pytest
+from support.homes import fixture_home_for_every_test  # noqa: F401
 
 from selecta import db, flags
 from selecta.analysis.pipeline import features_path, load_features
@@ -40,16 +40,6 @@ SECTIONS = [
 ]
 LRC = "[00:01.00] hello there my friend\n[00:05.00] hello there my friend again\n"
 FACTS = ("songs", "analysis", "lyrics", "song_overrides")
-
-
-@pytest.fixture(autouse=True)
-def home(tmp_path, monkeypatch):
-    monkeypatch.setenv("SELECTA_HOME", str(tmp_path / "home"))
-    settings = Settings(tmp_path / "home")
-    settings.home.mkdir(parents=True)
-    yield settings
-    flags.use(None)
-    library.forget(settings.db_path)
 
 
 def _arrays(seed: int) -> dict[str, np.ndarray]:
@@ -146,7 +136,7 @@ def _rows(path: Path, drop: tuple[str, ...] = ()) -> dict[str, list[dict]]:
         return {
             table: [
                 {k: row[k] for k in row.keys() if k not in drop}
-                for row in conn.execute(f"SELECT * FROM {table} ORDER BY 1")  # noqa: S608
+                for row in conn.execute(f"SELECT * FROM {table} ORDER BY 1")
             ]
             for table in FACTS
         }

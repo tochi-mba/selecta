@@ -1,6 +1,8 @@
+import type { Api } from '../cloud/api';
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Api, neverReached, NO_SPEAKER_WORDS, SessionState, SessionView, Speaker, usePlaybackDevice } from './usePlaybackDevice';
+import { usePlaybackDevice } from './usePlaybackDevice';
+import { neverReached, NO_SPEAKER_WORDS, SessionState, SessionView, Speaker } from './playbackWire';
 
 // Presses and looks between a speaker and its remotes (ADR-0461, ADR-0475): a slow connection
 // must not starve the session look, a press the session did not take is not called a success,

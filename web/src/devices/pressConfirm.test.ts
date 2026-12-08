@@ -1,7 +1,8 @@
+import type { Api } from '../cloud/api';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { changeWords } from './ChangedFromLine';
 import { asConfirmed, awaitSpeaker, pressFailedWords, unansweredWords } from './pressConfirm';
-import type { Api, SessionState } from './playbackWire';
+import type { SessionState } from './playbackWire';
 
 // ADR-0475 G3 (68) and G70 with a fake speaker: the sender waits on the speaker's ack, says when
 // it did not answer, and shows the session as it was; the speaker says what changed from where.

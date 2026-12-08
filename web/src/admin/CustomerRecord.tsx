@@ -80,7 +80,7 @@ export function CustomerRecord({ userId, tab }: { userId: string; tab: string })
       </nav>
       <div className="admin-record-body">
         <div className="admin-record-main">
-          {tab === 'overview' && <><Overview r={r} userId={userId} onChange={reload} /><Jobs r={r} /></>}
+          {tab === 'overview' && <><Overview r={r} onChange={reload} /><Jobs r={r} /></>}
           {tab === 'configuration' && <><StorageMode api={ctx.api} userId={userId} canChange={ctx.can('accounts.configure') && ctx.changesUntil !== null} />{flagOn('admin.account_limits') && <AccountLimits api={ctx.api} userId={userId} canChange={ctx.can('accounts.configure') && ctx.changesUntil !== null} />}<LucyAllowance workspaceId={r.workspace_id} email={email} state={r.lucy?.allowance} />{flagOn('admin.account_switches') && ctx.can('flags.read') && <AccountFlags api={ctx.api} userId={userId} canChange={ctx.can('flags.user_override') && ctx.changesUntil !== null} />}</>}
           {tab === 'billing' && <><StripeLive userId={userId} email={email} /><Billing r={r} /></>}
           {tab === 'devices' && <Devices r={r} />}
@@ -106,7 +106,7 @@ export function CustomerRecord({ userId, tab }: { userId: string; tab: string })
   );
 }
 
-function Overview({ r, userId, onChange }: { r: Customer; userId: string; onChange: () => void }) {
+function Overview({ r, onChange }: { r: Customer; onChange: () => void }) {
   const ctx = useConsole();
   const [plan, setPlan] = useState('premium');
   const [days, setDays] = useState(30);

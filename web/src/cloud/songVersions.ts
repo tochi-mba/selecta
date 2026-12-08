@@ -28,7 +28,7 @@ export type Grouping = {
 
 /** Lossless first, then the common lossy formats by how well they usually sound. */
 const FORMAT_RANK: Record<string, number> = { flac: 5, wav: 5, aiff: 5, aif: 5, alac: 5, m4a: 3, aac: 3, ogg: 3, opus: 3, oga: 3, mp3: 2, wma: 1 };
-export function qualityOf(song: Pick<CatalogueSong, 'codec'>): number {
+function qualityOf(song: Pick<CatalogueSong, 'codec'>): number {
   return FORMAT_RANK[(song.codec ?? '').toLowerCase()] ?? 0;
 }
 

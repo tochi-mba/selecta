@@ -2,7 +2,7 @@
 
 Each song plays from where the transition into it hands over to where the transition out of it
 begins, and each rendered transition plays whole between them, its few seconds of B included, as
-the player plays it (T-20261204-d395: the set once cut that preview short where the next
+the player plays it (the set once cut that preview short where the next
 transition came soon after, so a song's edit was asked from another second). The joins are the
 player's (`web/src/engine/renderedSeam.ts renderedJoins`): native A carries on `trunc(0.03 * rate)`
 samples past the clip's first sample, fading out as the clip fades in, and native B starts that
@@ -54,7 +54,6 @@ def _song_part(
     song: SongInfo,
     start: float,
     end: float,
-    resolver: SourceResolver | None = None,
     *,
     before: int = 0,
     after: int = 0,
@@ -62,7 +61,7 @@ def _song_part(
 ) -> np.ndarray:
     """A song from `start` to `end` with `before` and `after` samples more for its joins, through
     its edit when it has one, at its mix level."""
-    found = (resolver or LocalFiles()).resolve(SourceRef(song.id), song.path)
+    found = LocalFiles().resolve(SourceRef(song.id), song.path)
     audio = cache.get(found) if isinstance(found, str) else found
     spans = edit.spans if edit is not None else ((start, end),)
     made = edited(audio, SAMPLE_RATE, spans, start, end, before=before, after=after)
@@ -90,7 +89,6 @@ def render_set(
     songs: list[SongInfo],
     output: Path,
     log: Callable[[str], None] = print,
-    resolver: SourceResolver | None = None,
 ) -> tuple[list[Choice], float]:
     if len(songs) < 2:
         raise ValueError("a set needs at least two songs")
@@ -99,9 +97,9 @@ def render_set(
     for number, (a, b) in enumerate(zip(songs, songs[1:], strict=False), 1):
         if choices:
             earliest = choices[-1].rendered.script.b_source_end + 8.0
-            choice = _choose_after(a, b, earliest, cache, resolver)
+            choice = _choose_after(a, b, earliest, cache)
         else:
-            choice = _choose_after(a, b, 0.0, cache, resolver)
+            choice = _choose_after(a, b, 0.0, cache)
         if not choice.report.passed:
             failed = ", ".join(check.name for check in choice.report.failures)
             raise RuntimeError(f"transition {number} failed its audit: {failed}")
@@ -137,7 +135,6 @@ def render_set(
                 song,
                 start,
                 end,
-                resolver,
                 before=seam if index else 0,
                 after=seam if leaving else 0,
                 edit=edit,
@@ -158,7 +155,6 @@ def _choose_after(
     b: SongInfo,
     earliest: float,
     cache: SongCache,
-    resolver: SourceResolver | None = None,
 ) -> Choice:
     """Choose an audited handoff that leaves the current song time to play first."""
     for candidate in enumerate_candidates(a, b):
@@ -167,7 +163,7 @@ def _choose_after(
         )
         if script is None or script.a_source_start < earliest:
             continue
-        rendered = render(script, cache, resolver)
+        rendered = render(script, cache)
         report = audit(rendered)
         if report.passed:
             return Choice(rendered, report, candidate)

@@ -1,4 +1,4 @@
-"""Pilot organisations (ADR-0442 BZ-0442-10, ADR-0452): staff create free pilots with the same
+"""Pilot organisations (ADR-0442, ADR-0452): staff create free pilots with the same
 `orgs.create`, `venues.create` and `zones.create` a paying venue's sign-up will use.
 
 `seed_demo` builds the made-up pilot the cloud test server uses: two venues in different time

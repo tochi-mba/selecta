@@ -27,7 +27,7 @@ def test_no_row_says_or_means_not_yet(answers):
         assert row["local"] in cloud_mixes.STATES and row["cloud"] in cloud_mixes.STATES
         words = row["note"].lower()
         assert "not yet" not in words and " yet" not in words, row
-        assert "—" not in row["note"] and "–" not in row["note"]
+        assert "–" not in row["note"]
 
 
 def test_every_row_names_sources_that_exist():

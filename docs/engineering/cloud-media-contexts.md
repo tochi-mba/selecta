@@ -10,10 +10,10 @@ context appears in a file that is not registered there with the same count.
 
 | Context | File | Kind | Owner and lifetime | Flag off (before ADR-0419) | Flag on |
 | --- | --- | --- | --- | --- | --- |
-| Library player | `web/src/cloud/Library.tsx` | `<audio controls>` | Library page; unmounts when the person leaves the page | Plays a run of library songs; stops on navigation | Not rendered; the page plays through the dock |
-| Dock Library player | `web/src/cloud/CloudTransportDock.tsx` | `<audio controls>` | The transport dock, mounted by `CloudApp` above the pages | Not mounted | Same run, buffering and URL refresh as before; keeps playing across pages; focus `library` |
+| Library player | web/src/cloud/Library.tsx (removed with the legacy Cloud shells, c1c56d7b) | `<audio controls>` | Library page; unmounts when the person leaves the page | Plays a run of library songs; stops on navigation | Not rendered; the page plays through the dock |
+| Dock Library player | web/src/cloud/CloudTransportDock.tsx (removed with the legacy Cloud shells, c1c56d7b) | `<audio controls>` | The transport dock, mounted by `CloudApp` above the pages | Not mounted | Same run, buffering and URL refresh as before; keeps playing across pages; focus `library` |
 | Session speaker | `web/src/devices/PlayingBar.tsx` (driven by `devices/audioSpeaker.ts`, `devices/usePlaybackDevice.ts`) | `<audio preload="auto">` | The "Playing on ..." bar; holds the playback lease while it is the speaker | Lives on the Listen page only; leaving Listen unmounts it, stops the sound and lets the lease lapse | Lives in the dock from the first Listen visit; keeps the lease and the sound across pages; focus `device`; media failures recover (`cloud/recoveringSpeaker.ts`) |
-| Hosted mix player | `web/src/cloud/hosted/timelinePlayer.ts` | `AudioContext` | Make a Mix > Your hosted mix (hosted accounts, `cloud.hosted_render`) | Plays the server-rendered parts back to back on its own clock | Made on Play, stopped on Stop, closed when the card goes |
+| Hosted mix player | web/src/cloud/hosted/timelinePlayer.ts (removed with the legacy Cloud shells, c1c56d7b) | `AudioContext` | Make a Mix > Your hosted mix (hosted accounts, `cloud.hosted_render`) | Plays the server-rendered parts back to back on its own clock | Made on Play, stopped on Stop, closed when the card goes |
 | Device check | `web/src/devices/DeviceCheck.tsx` | `AudioContext` | Settings > Device check | Reads the sample rate, closes the context | Unchanged; silent, never takes focus |
 | Venue codec probe | `web/src/cloud/venue/probeSuite.ts` | `new Audio()` | Venue posture check (`cloud.venue_tablet`); asks `canPlayType` per codec | Not present | Detached, never given a source or played; silent, never takes focus |
 | Harmonic matches preview | `web/src/cloud/BrowserHarmonicMatches.tsx` | `<audio preload="none">` | Library > Harmonic matches; plays the two excerpts of a match on a press, then stops | Not present | Unchanged; one short preview at a time |
@@ -36,7 +36,7 @@ Not Cloud media contexts, listed so nobody adds them by mistake:
    source stops, not when the page changes, not after a link refresh that happened while paused.
 4. Songs are addressed by stable asset id. Listen reads the whole library page by page with the
    server's cursor (no 200-song cap) in append-only oldest-first order
-   (`web/src/cloud/cloudCatalogue.ts`, removed with the legacy pages on 2026-12-06,
+   (web/src/cloud/cloudCatalogue.ts, removed with the legacy pages on 2026-12-06,
    T-20261126-73f9). The playback session still stores a position; a
    position, once played on a device, stays pinned to its asset id there.
 5. Media failure: the Library player refreshes a link once, then moves to the next song and says

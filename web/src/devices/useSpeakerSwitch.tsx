@@ -37,7 +37,7 @@ type Moving = { to: string; toName: string; from: { id: string; name: string; he
 const lowerFirst = (words: string) => words.charAt(0).toLowerCase() + words.slice(1);
 const thisKind = (): DeviceKind => (typeof navigator === 'undefined' ? 'laptop' : deviceKind(currentFacts()));
 
-/** T-20261130-8953: Play opened the list because the rule asks the person to choose (ADR-0475
+/** Play opened the list because the rule asks the person to choose (ADR-0475
  * rule 4). It then offers Make this my default, and may carry a note (the default isn't open). */
 type Choosing = { note: string | null };
 
@@ -65,7 +65,7 @@ export function useSpeakerSwitch({ enabled, facts, thisDeviceId, situation, play
 }): { on: boolean; now: SpeakerNow; chip: (variant: 'mini' | 'page') => ReactNode; sheet: ReactNode; choose: (note?: string | null) => void } {
   const kind = useMemo(thisKind, []);
   // an iPhone makes sound only with its screen on: said before it is chosen, not after
-  const warning = useMemo(() => (typeof navigator === 'undefined' ? null : speakerWarning(kind, capabilities(currentFacts()))), [kind]);
+  const warning = useMemo(() => (typeof navigator === 'undefined' ? null : speakerWarning(capabilities(currentFacts()))), []);
   const here = hereLabel(kind);
   const now = speakerNow(facts);
   const [open, setOpen] = useState(false);
@@ -147,7 +147,7 @@ export function useSpeakerSwitch({ enabled, facts, thisDeviceId, situation, play
   const words = enabled ? chipWords(now, here, goingTo) : null;
   const underWay = musicUnderWay(now);
   const openList = () => { setChoosing(null); setOpen(true); refresh?.(); };
-  // T-20261130-8953: Play asks the person to choose, in this same list
+  // Play asks the person to choose, in this same list
   const choose = (note: string | null = null) => { setChoosing({ note }); setMakeDefault(false); setOpen(true); refresh?.(); };
   const close = () => { setOpen(false); setChoosing(null); };
   const chip = (variant: 'mini' | 'page') => (words ? <SpeakerChip words={words} variant={variant} open={open} underWay={underWay} onOpen={openList} /> : null);

@@ -12,7 +12,7 @@ import unicodedata
 
 import pytest
 import sqlalchemy as sa
-from test_cloud_storage_fakes import FakeS3, Limits, Quota
+from support.cloud_storage_fakes import FakeS3, Limits, Quota
 
 from selecta.persistence import transaction
 from selecta.storage.keys import original_key, staging_key

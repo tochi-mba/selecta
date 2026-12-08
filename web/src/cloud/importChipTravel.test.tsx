@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ImportChip } from './ImportChip';
 import { cancelImportSession, clearImportSession, importSnapshot, startImportSession, type ImportRunner } from './importSession';
 
-// T-20261125-7a7a: See progress carries the chip into the import card on More > This device.
+// See progress carries the chip into the import card on More > This device.
 
 const router = vi.hoisted(() => ({ navigate: vi.fn() }));
 const scene = vi.hoisted(() => ({ wanted: true }));

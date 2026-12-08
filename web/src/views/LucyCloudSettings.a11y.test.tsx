@@ -1,3 +1,4 @@
+import type { Request } from '../api';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -15,7 +16,6 @@ const STATUS: CloudLucy = {
   tier: 'Lucy Standard',
   usage: { used: 120, limit: 440, fair_use: false, resets_at: Date.UTC(2026, 11, 1) / 1000 },
 };
-type Request = <T>(path: string, init?: RequestInit) => Promise<T>;
 const answering = (put?: () => Promise<unknown>) => vi.fn(async (_path: string, init?: RequestInit) => {
   if (init?.method === 'PUT' && put) return put();
   return init?.body ? { ...STATUS, ...JSON.parse(String(init.body)) } : STATUS;

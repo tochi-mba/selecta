@@ -1,3 +1,4 @@
+import type { Request } from '../api';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { DeviceHolding, Holdings } from './controller';
 import { onReconnect } from '../cloud/connection';
@@ -8,7 +9,6 @@ import { QUIET_HOLDINGS_MS, useQuietPolls } from '../cloud/quietPolls';
 // GET /local-media/holdings: slowly while nothing changes, and again when the speaker changes or
 // reports a new set. Ids only; nothing about files or folders exists on that route.
 
-type Request = <T>(path: string, init?: RequestInit) => Promise<T>;
 
 export const HOLDINGS_EVERY_MS = 15_000;
 /** Fired on window by the Cloud event stream when the default speaker changed (ADR-0475 C19). */
@@ -34,7 +34,7 @@ const NO_IDS: ReadonlyMap<string, ReadonlySet<number>> = new Map();
 
 /** Whether two holdings snapshots draw the same device list. `last_seen_at` ticks on every poll
  * while a device stays online, so ignoring it avoids redrawing the whole Cloud shell 4×/min
- * when nothing visible changed (T-20261130-ec66). */
+ * when nothing visible changed. */
 export function sameDevices(a: readonly DeviceHolding[] | null, b: readonly DeviceHolding[]): boolean {
   if (!a || a.length !== b.length) return false;
   return a.every((one, index) => {
@@ -87,7 +87,7 @@ export function useHoldings(cloud: Request, enabled: boolean, speakerId: string 
     };
     void read();
     // cloud.quiet_polls: devices.holdings and the default speaker say when to read again, so the
-    // look is slow while the stream that brings them is live (T-20261130-8c24)
+    // look is slow while the stream that brings them is live
     const timer = window.setInterval(() => {
       if (typeof document === 'undefined' || document.visibilityState === 'visible') void read();
     }, quiet ? QUIET_HOLDINGS_MS : HOLDINGS_EVERY_MS);

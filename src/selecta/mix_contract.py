@@ -160,6 +160,7 @@ class MixContract:
 
 
 def canonical(value: Any) -> str:
+    # its bytes are the stored revision ids (`MixContract.revision`): never change the settings
     return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
 
 

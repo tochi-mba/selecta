@@ -1,3 +1,6 @@
+import { deviceKey, thisDeviceId, writeLocal } from '../storage';
+import { randomId } from '../ids';
+import { errorText } from '../errors';
 import { ChangeEvent, forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import type { Request } from '../api';
 import { flagListed, flagOn, useFlag } from '../flags';
@@ -42,22 +45,15 @@ const REGRANT_WORDS: Record<RegrantOutcome['status'], string> = {
 /** This browser profile's stable id for the availability report: the same keys the onboarding
  * spine uses (cloud/onboarding/deps.ts), so both report one device, never a path or a name. */
 export function mediaDeviceId(workspaceId: string): string {
-  const shared = `selecta.device.${workspaceId}`;
+  const shared = deviceKey(workspaceId);
   const own = `selecta.media-profile.${workspaceId}`;
   try {
     const known = localStorage.getItem(shared) ?? localStorage.getItem(own);
     if (known) return known;
   } catch { /* fall through to a fresh id */ }
-  const made = typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-  try { localStorage.setItem(own, made); } catch { /* this visit only */ }
+  const made = randomId();
+  writeLocal(own, made);
   return made;
-}
-
-/** This browser's playback device id once it is registered with the server, else null.
- * Availability reports need it: the server accepts them only for the member's own registered
- * device, so reporting under the unregistered profile id is always refused (`unknown_device`). */
-export function registeredDeviceId(workspaceId: string): string | null {
-  try { return localStorage.getItem(`selecta.device.${workspaceId}`); } catch { return null; }
 }
 
 /** What a page's own button can ask Connect music to do (the Library header's main action). */
@@ -77,7 +73,7 @@ export type ConnectMusicHandle = {
  * empty Library's first step; `status` shows only what is happening or needs the member (progress,
  * an interrupted import, results, files that failed, lapsed permissions), for a page whose header
  * holds the buttons. */
-export type ConnectMusicVariant = 'card' | 'hero' | 'status';
+type ConnectMusicVariant = 'card' | 'hero' | 'status';
 
 export const ConnectMusic = forwardRef<ConnectMusicHandle, {
   /** Asks with full /api paths, as the media importer does. */
@@ -98,7 +94,7 @@ export const ConnectMusic = forwardRef<ConnectMusicHandle, {
   useImportAnnouncer();
   const progressive = useFlag('cloud.progressive_import');
   const resilient = useFlag('cloud.resilient_import');
-  // T-20261126-7a23: what this device has just measured in the member's songs (findingsFeed.ts);
+  // What this device has just measured in the member's songs (findingsFeed.ts);
   // empty with library.live_findings off, and then nothing is drawn
   const findings = useDeviceFindings(workspaceId);
   // the account can upload songs from this device to its cloud library (it needs the grant)
@@ -182,7 +178,7 @@ export const ConnectMusic = forwardRef<ConnectMusicHandle, {
     } catch (error) {
       // closing the picker is a choice, not a failure
       if ((error as Error).name !== 'AbortError') {
-        setProblem(flagOn('cloud.resilient_import') ? 'SelectaDJ could not open that folder. Try again, or choose songs instead.' : (error as Error).message);
+        setProblem(flagOn('cloud.resilient_import') ? 'SelectaDJ could not open that folder. Try again, or choose songs instead.' : errorText(error));
       }
     }
   };
@@ -219,7 +215,7 @@ export const ConnectMusic = forwardRef<ConnectMusicHandle, {
       // must not undo the local recovery or replace its truthful confirmation.
       try {
         if (onAvailabilityChanged) await onAvailabilityChanged();
-        else { const device = registeredDeviceId(workspaceId); if (device) await refreshDeviceAvailability(request, await openStore(), device); }
+        else { const device = thisDeviceId(workspaceId); if (device) await refreshDeviceAvailability(request, await openStore(), device); }
       } catch { /* startup and the next periodic refresh can retry the catalogue report */ }
     }
   };

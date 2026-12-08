@@ -69,7 +69,7 @@ export type { StretchEvidence } from '../dsp/stretchLoader';
 
 /** What the roster is built from: the probe, the limiter that went in, and (for Tier 2) a
  * benchmark-calibrated worker budget from dsp/budget.ts. */
-export type RosterEvidence = {
+type RosterEvidence = {
   probe: ProbeResult;
   limiter?: LimiterInstall | null;
   workerBudget?: WorkerBudgetEvidence | null;

@@ -62,7 +62,7 @@ def listing(tx: Tx, query: str, archived: bool, limit: int) -> list[str]:
                                  tx.store.mine(m))
         where.append(sa.or_(c.c.title.like(like), said))
     statement = sa.select(c.c.id).where(*where).order_by(c.c.updated_at.desc()).limit(limit)
-    return [found for found in tx.connection.execute(statement).scalars()]
+    return list(tx.connection.execute(statement).scalars())
 
 
 def update(tx: Tx, conversation: str, **values: Any) -> None:
@@ -184,13 +184,10 @@ def accept_turn(
     """The turn, its user message, the older turns superseded, the title, and their events: one
     write (`conversations.accept_turn`). Returns the turn and whether the title changed."""
     waiting = lucy_turns.c.status.in_(("queued", "running"))
-    older = [
-        found
-        for found in tx.connection.execute(
-            sa.select(lucy_turns.c.id).where(tx.where(lucy_turns, conversation_id=conversation),
-                                             waiting)
-        ).scalars()
-    ]
+    mine = tx.where(lucy_turns, conversation_id=conversation)
+    older = list(
+        tx.connection.execute(sa.select(lucy_turns.c.id).where(mine, waiting)).scalars()
+    )
     for found in older:
         tx.update(lucy_turns, {"id": found}, status="superseded")
     turn_id = ids.new_id("turn")

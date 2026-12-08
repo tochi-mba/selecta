@@ -10,7 +10,7 @@ const row = (id: number, title: string, more: Record<string, unknown> = {}) => (
 const open = (more: Parameters<typeof status>[0] = {}) =>
   render(<MixSetup status={status(more)} mix={[]} refreshStatus={() => {}} notify={() => {}} onClose={() => {}} />);
 
-// SF-0217-05: the Compass never promises a destination it can't reach, or a match it doesn't have.
+// The Compass never promises a destination it can't reach, or a match it doesn't have.
 describe('SF-0217-05 feasibility limits are honest', () => {
   it('says plainly when no ready song matches, rather than offering songs that can’t be mixed', async () => {
     fakeBackend({

@@ -6,6 +6,7 @@ from pathlib import Path
 
 import numpy as np
 from fastapi.testclient import TestClient
+from support.desktop_api import desktop_client
 
 from selecta import db
 from selecta.analysis.pipeline import features_path
@@ -14,10 +15,10 @@ from selecta.config import ANALYSIS_VERSION, Settings
 from selecta.eval.ratings import results, save_rating
 from selecta.lyrics.lrclib import Line
 from selecta.lyrics.match import SongFacts, discover, normalise
-from selecta.planner.arc import feasible_curve, target_energy
 from selecta.planner.choose import styles_for_language
+from selecta.planner_core.arc import feasible_curve, target_energy
+from selecta.planner_core.recipes import all_recipes
 from selecta.session import get_steering, steer
-from selecta.styles import all_recipes
 
 
 def connection(path: Path) -> sqlite3.Connection:
@@ -199,7 +200,7 @@ def test_status_distinguishes_analysed_songs_from_mix_ready_and_refreshes_after_
         conn.execute("INSERT INTO lyrics(song_id,status) VALUES(1,'instrumental')")
         conn.commit()
 
-    client = TestClient(create_app(settings, tmp_path / "no-web"))
+    client = desktop_client(settings, tmp_path / "no-web")
     before = client.get("/api/status").json()["counts"]
     assert before["analysed"] == 2
     assert before["ready"] == 1

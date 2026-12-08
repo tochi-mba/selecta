@@ -77,7 +77,7 @@ class PgListener:
         for callback in callbacks:
             try:
                 callback(payload)
-            except Exception:  # noqa: BLE001 - one subscriber must not silence the others
+            except Exception:  # one subscriber must not silence the others
                 log.exception("A %s listener failed", channel)
 
     def _run(self) -> None:
@@ -97,7 +97,7 @@ class PgListener:
                     while not self._stop.is_set():
                         for note in connection.notifies(timeout=self.poll_s):
                             self._dispatch(note.channel, note.payload)
-            except Exception:  # noqa: BLE001 - reconnect; subscribers catch up on None
+            except Exception:  # reconnect; subscribers catch up on None
                 self.listening.clear()
                 if not self._stop.is_set():
                     log.warning("The LISTEN connection failed; reconnecting", exc_info=True)

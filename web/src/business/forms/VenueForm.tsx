@@ -7,7 +7,7 @@ import { VENUE_COPY } from '../copy/onboarding';
 import type { Venue } from '../types';
 import './forms.css';
 
-export type VenueFields = Pick<Venue, 'name' | 'address' | 'time_zone' | 'phone'>;
+type VenueFields = Pick<Venue, 'name' | 'address' | 'time_zone' | 'phone'>;
 
 const FALLBACK_ZONES = ['Europe/London', 'Europe/Dublin', 'Europe/Paris', 'Europe/Berlin', 'Europe/Madrid', 'Europe/Amsterdam', 'America/New_York', 'America/Chicago', 'America/Denver', 'America/Los_Angeles', 'Australia/Sydney', 'UTC'];
 
@@ -17,10 +17,10 @@ export function timeZones(): string[] {
   return FALLBACK_ZONES;
 }
 
-export const browserZone = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/London'; } catch { return 'Europe/London'; } };
+const browserZone = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/London'; } catch { return 'Europe/London'; } };
 
 /** Address as one line, from the manual fields. */
-export function joinAddress(line1: string, city: string, postcode: string) {
+function joinAddress(line1: string, city: string, postcode: string) {
   return [line1, city, postcode].map((part) => part.trim()).filter(Boolean).join(', ');
 }
 

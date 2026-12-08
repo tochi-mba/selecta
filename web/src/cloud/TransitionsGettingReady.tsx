@@ -7,7 +7,7 @@ import { onStudios, studioOf } from './studioWiring';
  * music. A transition that isn't ready when it comes up is blended live, as it always was. Songs in the cloud library are blended live until the cloud studio
  * prepares them, so only this device's own work is counted here. */
 
-export const GETTING_READY = 'Getting transitions ready';
+const GETTING_READY = 'Getting transitions ready';
 
 /** What this workspace's player studio is doing, followed as studios come and go. */
 function useStudioActivity(workspaceId: string): StudioActivity | null {

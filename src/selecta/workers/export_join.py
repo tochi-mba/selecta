@@ -33,7 +33,7 @@ arrays; `writer` streams it). A part's `join` says how it meets the part before:
 - `"fade"`, two songs where the hand-off between them failed: the player's three-second
   equal-power fallback fade (`web/src/engine/scheduler.ts fadeInto`, `edited_native.fade_samples`),
   centred on the cut as an edit's join is, so the song before plays to its end while the song
-  after rises from its first sample (T-20261204-d395: such songs were once butt-joined, a click
+  after rises from its first sample (such songs were once butt-joined, a click
   and three seconds the player never plays).
 - none: straight after, as before.
 
@@ -57,7 +57,6 @@ Progress is parts written of the parts plus one (the last unit is the upload).
 from __future__ import annotations
 
 import hashlib
-import json
 import math
 import shutil
 from collections import deque
@@ -69,6 +68,8 @@ from typing import Any
 import numpy as np
 
 from selecta.config import SAMPLE_RATE
+from selecta.json_digest import json_digest
+from selecta.numbers import is_finite_number, js_round
 from selecta.planner_core.song_edits import MAX_JOINS
 from selecta.render.edited_native import (
     EQUAL_POWER,
@@ -101,16 +102,9 @@ OLD_INPUT = ("This export was asked for before exports were joined from the mix 
              "Ask for the export again.")
 
 
-def _hash(payload: Mapping[str, Any]) -> str:
-    return hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
-
 
 def _sha(value: Any) -> bool:
     return isinstance(value, str) and len(value) == 64 and set(value) <= SHA256_CHARS
-
-
-def _number(value: Any) -> bool:
-    return isinstance(value, int | float) and not isinstance(value, bool) and math.isfinite(value)
 
 
 def timeline_identity(parts: Sequence[Mapping[str, Any]]) -> list[list[Any]]:
@@ -126,7 +120,7 @@ def timeline_identity(parts: Sequence[Mapping[str, Any]]) -> list[list[Any]]:
 def export_hash(parts: Sequence[Mapping[str, Any]]) -> str:
     """The export's input hash, from its timeline: the job's idempotency key and the declared
     output both follow from it, so a later change of plan can't change a requested export."""
-    return _hash({"timeline": timeline_identity(parts), "export": EXPORT_VERSION})
+    return json_digest({"timeline": timeline_identity(parts), "export": EXPORT_VERSION})
 
 
 def check_timeline(raw: Any) -> list[dict[str, Any]]:
@@ -141,7 +135,7 @@ def check_timeline(raw: Any) -> list[dict[str, Any]]:
             raise InputInvalid("Every part of an export names its file and its SHA-256.")
         from_s, seconds = part.get("from_s"), part.get("seconds")
         gain = part.get("gain_db", 0.0) if part["kind"] == "song" else 0.0
-        if not (_number(from_s) and _number(seconds) and _number(gain)):
+        if not (is_finite_number(from_s) and is_finite_number(seconds) and is_finite_number(gain)):
             raise InputInvalid("Every part of an export has a start, a length and a level.")
         if from_s < 0 or seconds <= 0 or not -60.0 <= gain <= 24.0:
             raise InputInvalid("A part of this export has an impossible start, length or level.")
@@ -180,11 +174,6 @@ def overlap(earlier: Mapping[str, Any], later: Mapping[str, Any],
     if min(js_round(earlier["seconds"] * rate), js_round(later["seconds"] * rate)) < 2 * n + 1:
         return None
     return shape
-
-
-def js_round(value: float) -> int:
-    """JavaScript's `Math.round` (half up), which the player uses for every cut."""
-    return math.floor(value + 0.5)
 
 
 def player_gain(part: Mapping[str, Any]) -> np.float32:

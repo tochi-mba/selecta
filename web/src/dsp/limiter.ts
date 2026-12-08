@@ -1,4 +1,4 @@
-/** Lookahead brick-wall limiter (ADR-0459 Tier 1, BF-0459-02).
+/** Lookahead brick-wall limiter (ADR-0459 Tier 1).
  *
  * A port of the Python reference `src/selecta/render/dsp.py::limit`: anything already under the
  * ceiling comes back sample-identical; anything over is pulled down by a gain curve built from
@@ -18,7 +18,7 @@ import { truePeakEnvelope } from './loudness';
 
 export const LIMITER_IMPLEMENTATION = 'lookahead-brickwall-truepeak-minhold-v1';
 
-export interface LimiterOptions {
+interface LimiterOptions {
   /** Output ceiling in dBTP. Default -1.1, matching the Python reference. */
   ceilingDb?: number;
   /** Lookahead in ms; the gain window reaches this far ahead of a peak. Default releaseMs / 2. */
@@ -29,7 +29,7 @@ export interface LimiterOptions {
   sampleRate: number;
 }
 
-export interface LimiterCoefficients {
+interface LimiterCoefficients {
   implementation: string;
   ceilingLinear: number;
   /** Odd length of the centred min/average window, in samples. */

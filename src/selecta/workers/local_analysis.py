@@ -65,7 +65,9 @@ def live_songs(home: Path, rank: int) -> list[int]:
     """Songs with an unfinished analysis job at this rank, oldest first."""
     rows = _read(
         home,
-        f"SELECT input_ref FROM jobs WHERE type=? AND base_urgency=? AND state IN {LIVE}"
+        # LIVE is a fixed list of states
+        "SELECT input_ref FROM jobs WHERE type=? AND base_urgency=? "  # noqa: S608
+        f"AND state IN {LIVE}"
         " ORDER BY created_at",
         (ANALYSIS_JOB, rank),
     )
@@ -249,7 +251,7 @@ class AnalysisWorker:
         while not stop.is_set():
             try:
                 worked = self.runner.run_once() is not None
-            except Exception:  # noqa: BLE001 - one bad turn must not end the worker
+            except Exception:  # one bad turn must not end the worker
                 log.exception("The analysis worker's turn failed")
                 worked = False
             if worked:

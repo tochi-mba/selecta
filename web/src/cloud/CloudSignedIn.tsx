@@ -1,3 +1,4 @@
+import { thisDeviceId } from '../storage';
 import { Suspense, useEffect, type Dispatch, type SetStateAction } from 'react';
 import type { useAuth } from '@workos-inc/authkit-react';
 import { lazyPage as lazy } from '../ui/staleBuild';
@@ -9,7 +10,7 @@ import { SettingsLayout, settingsPlaces } from './AccountLayout';
 import { AccountPage, AccountStrip, dataGroupAbout } from './AccountPage';
 import { CatalogLookups } from './CatalogLookups';
 import type { AccountProblem } from './accountStates';
-import { Skeleton } from '../ui/controls';
+import { Skeleton } from '../ui/Skeleton';
 import { Account, holdsHostedStorage, idempotencyKey, isOverQuota, Page, pageShown, planName } from './api';
 import { PrivacyNoticeDraft, showsPrivacyDraft } from './PrivacyNoticeDraft';
 import { checkoutBody, checkoutProblem, Consent, rememberPlanBeforeCheckout, type useCheckoutReturn } from './checkout';
@@ -51,8 +52,8 @@ import { CloudShell } from './CloudShell';
 const VenuePosture = lazy(() => import('./venue/VenuePosture').then((module) => ({ default: module.VenuePosture })));
 // The switcher is fetched only for an account with `business.workspaces` on (ADR-0453 D2).
 const PersonalSwitcher = lazy(() => import('../business/switcher/PersonalSwitcher'));
-// The account places behind More load when one is opened, under the shell's page skeleton
-// (T-20261130-78ca): Plan & billing, and the account page's data, storage, labs and danger parts.
+// The account places behind More load when one is opened, under the shell's page skeleton:
+// Plan & billing, and the account page's data, storage, labs and danger parts.
 const Billing = lazy(() => import('./Billing').then((module) => ({ default: module.Billing })));
 const AccountData = lazy(() => import('./AccountData').then((module) => ({ default: module.AccountData })));
 const AccountDanger = lazy(() => import('./AccountData').then((module) => ({ default: module.AccountDanger })));
@@ -64,7 +65,7 @@ const PATHS: Record<Page, string> = { home: '/', listen: '/listen', library: '/l
 
 type Auth = ReturnType<typeof useAuth>;
 
-export type CloudSignedInProps = {
+type CloudSignedInProps = {
   account: Account;
   user: { id: string; email: string };
   api: <T>(path: string, init?: RequestInit, workspaceId?: string) => Promise<T>;
@@ -164,7 +165,7 @@ export function CloudSignedIn(props: CloudSignedInProps) {
     endUploadRuns();
     forgetAccountMeasured();
     resetTransport();
-    const here = account ? (() => { try { return localStorage.getItem(`selecta.device.${account.workspace.id}`); } catch { return null; } })() : null;
+    const here = account ? thisDeviceId(account.workspace.id) : null;
     // the device leaves the list when its lease runs out; signing out goes on
     if (here && account) await api(`/devices/${encodeURIComponent(here)}/sign-out`, { method: 'POST' }, account.workspace.id).catch(() => undefined);
     announceSignedOut(user.id);

@@ -15,9 +15,9 @@ import unicodedata
 from difflib import SequenceMatcher
 
 from fastapi.testclient import TestClient
+from support.desktop_api import desktop_client
 
 from selecta import db
-from selecta.api import create_app
 from selecta.config import Settings
 from selecta.library.relevance import normalize_music, rank_songs, relevance
 
@@ -163,7 +163,7 @@ def _big_library(tmp_path, songs: int = 20000) -> TestClient:
     )
     connection.commit()
     connection.close()
-    return TestClient(create_app(Settings(tmp_path), tmp_path / "no-web"))
+    return desktop_client(Settings(tmp_path))
 
 
 def test_mi_0162_04_searching_twenty_thousand_songs_is_quick_and_unchanged(tmp_path):

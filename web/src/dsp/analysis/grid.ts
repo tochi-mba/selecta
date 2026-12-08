@@ -12,10 +12,10 @@ import {
   polyfit, roundHalfEven, savgolInterp, searchSorted, std, uniqueInts,
 } from './numeric';
 
-export const STEADY_TOLERANCE = 0.03;
-export const STEADY_SHARE = 0.7;
-export const STEADY_MAX_RMS_MS = 16.0;
-export const SMOOTH_WINDOW_BEATS = 17;
+const STEADY_TOLERANCE = 0.03;
+const STEADY_SHARE = 0.7;
+const STEADY_MAX_RMS_MS = 16.0;
+const SMOOTH_WINDOW_BEATS = 17;
 
 export interface BeatGrid {
   beats: Float64Array;
@@ -38,7 +38,7 @@ export function barTimes(grid: BeatGrid): Float64Array {
 }
 
 /** Drop spurious beats and fill gaps, so beat indices count musical beats. */
-export function regularize(beats: Float64Array): Float64Array {
+function regularize(beats: Float64Array): Float64Array {
   if (beats.length < 4) return beats;
   const period = median(diff(beats));
   const out = [beats[0]];
@@ -94,7 +94,7 @@ function bestPeriod(beats: Float64Array, candidates: Float64Array): number {
 }
 
 /** One steady tempo explaining the beats: the grid, the share agreeing, the fit error in ms. */
-export function constantGrid(beats: Float64Array): { grid: Float64Array; share: number; rmsMs: number } | null {
+function constantGrid(beats: Float64Array): { grid: Float64Array; share: number; rmsMs: number } | null {
   const typical = median(diff(beats));
   let period = bestPeriod(beats, linspace(0.97, 1.03, 1201).map((v) => typical * v));
   period = bestPeriod(beats, linspace(0.9995, 1.0005, 201).map((v) => period * v));
@@ -140,7 +140,7 @@ export function constantGrid(beats: Float64Array): { grid: Float64Array; share: 
 }
 
 /** For music that really moves: follow the tempo, not the tracker's beat-to-beat noise. */
-export function smoothGrid(beats: Float64Array): Float64Array {
+function smoothGrid(beats: Float64Array): Float64Array {
   const intervals = diff(beats);
   const typical = medianFilterNearest(intervals, 9);
   const clean = intervals.map((interval, k) => (Math.abs(interval / typical[k] - 1) > 0.12 ? typical[k] : interval));
@@ -165,7 +165,7 @@ export function smoothGrid(beats: Float64Array): Float64Array {
 }
 
 /** Refined beats, whether tempo is constant, fit error in ms, and onset agreement. */
-export function fitGrid(rawBeats: Float64Array, beats: Float64Array, env: Float32Array): { grid: Float64Array; constant: boolean; rmsMs: number; agreement: number } {
+function fitGrid(rawBeats: Float64Array, beats: Float64Array, env: Float32Array): { grid: Float64Array; constant: boolean; rmsMs: number; agreement: number } {
   const steady = constantGrid(rawBeats);
   let grid: Float64Array;
   let rmsMs: number;

@@ -43,7 +43,7 @@ def storage_failure(engine: Engine | None, error: R2Error) -> HTTPException:
     if engine is not None:
         try:
             _alert_once(engine, code, error.operation or "", ref)
-        except Exception:  # noqa: BLE001 - the person's answer must not fail over the alert
+        except Exception:  # the person's answer must not fail over the alert
             log.exception("storage.unavailable alert could not be written (%s)", ref)
     return HTTPException(
         status_code=503,

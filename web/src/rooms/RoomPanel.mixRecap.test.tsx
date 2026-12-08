@@ -1,4 +1,4 @@
-// T-20261130-60e7: when a room ends, the Rooms page adds the room's own recap (listen.mix_recap,
+// When a room ends, the Rooms page adds the room's own recap (listen.mix_recap,
 // views/MixRecapCard.tsx kind "room") beside its totals: the blends heard on this device while the
 // room was open, with the measurements of the mix that played them. The shell marks when the room
 // opened and closed (views/mixRecap.ts); blends heard before it opened are not the room's.

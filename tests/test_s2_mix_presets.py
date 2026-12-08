@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 from mix_helpers import _vibe_library, client  # noqa: F401
 
-from selecta.planner.vibes import (
+from selecta.planner_core.vibes import (
     MIN_SONGS,
     VIBES,
     build_vibe,
@@ -16,7 +16,7 @@ from selecta.planner.vibes import (
 )
 
 
-def _order(client) -> list[int]:  # noqa: F811
+def _order(client) -> list[int]:
     return [item["song_id"] for item in client.get("/api/mix").json()["mix"]]
 
 
@@ -63,7 +63,7 @@ def test_every_family_journey_card_builds_inside_its_family(tmp_path):
         assert planned and all(by_id[item.song.id].family == card.family for item in planned)
 
 
-def test_a_sparse_library_refuses_the_build_and_keeps_the_current_mix(client):  # noqa: F811
+def test_a_sparse_library_refuses_the_build_and_keeps_the_current_mix(client):
     client.post("/api/mix/songs", json={"song_id": 1})
     before = _order(client)
     refused = client.post("/api/vibes/pick/build")
@@ -72,18 +72,18 @@ def test_a_sparse_library_refuses_the_build_and_keeps_the_current_mix(client):  
     assert _order(client) == before
 
 
-def test_a_failed_build_changes_nothing_and_makes_no_empty_draft(client, monkeypatch):  # noqa: F811
+def test_a_failed_build_changes_nothing_and_makes_no_empty_draft(client, monkeypatch):
     client.post("/api/mix/songs", json={"song_id": 1})
     before = _order(client)
     drafts_before = client.get("/api/drafts").json()
     monkeypatch.setattr(
-        "selecta.planner.vibes.eligible", lambda _vibe, _songs, _traits: list(range(100))
+        "selecta.planner_core.vibes.eligible", lambda _vibe, _songs, _traits: list(range(100))
     )
 
     def fails(*_args, **_kwargs):
         raise ValueError("No valid transition route reaches that song in this mix.")
 
-    monkeypatch.setattr("selecta.planner.vibes.build_vibe", fails)
+    monkeypatch.setattr("selecta.planner_core.vibes.build_vibe", fails)
     for path in ("/api/vibes/pick/build", "/api/vibes/pick/build?as_draft=true"):
         failed = client.post(path)
         assert failed.status_code == 400
@@ -96,11 +96,11 @@ def test_a_failed_build_changes_nothing_and_makes_no_empty_draft(client, monkeyp
 
 def test_a_second_click_on_a_changed_mix_is_refused_without_replacing_it(
     client,
-    monkeypatch,  # noqa: F811
+    monkeypatch,
 ):
     client.post("/api/mix/songs", json={"song_id": 1})
     monkeypatch.setattr(
-        "selecta.planner.vibes.eligible", lambda _vibe, _songs, _traits: list(range(100))
+        "selecta.planner_core.vibes.eligible", lambda _vibe, _songs, _traits: list(range(100))
     )
 
     class Planned:
@@ -108,7 +108,7 @@ def test_a_second_click_on_a_changed_mix_is_refused_without_replacing_it(
             self.song = type("Song", (), {"id": song_id})
 
     monkeypatch.setattr(
-        "selecta.planner.vibes.build_vibe",
+        "selecta.planner_core.vibes.build_vibe",
         lambda *_args, **_kwargs: ([Planned(2), Planned(1)], {}),
     )
     original_order = ",".join(str(song) for song in _order(client))

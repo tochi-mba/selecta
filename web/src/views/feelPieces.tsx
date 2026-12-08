@@ -11,7 +11,7 @@ import { motionMs } from '../ui/exitMotion';
  * that uses them looks and reads the same with the flags off. */
 
 /** The most rows a glide or a highlight touches at once, matching feel/flip.ts. */
-export const VISIBLE_CAP = 40;
+const VISIBLE_CAP = 40;
 
 const motionNow = () => feelOn('motion');
 const anyNow = () => feelParts().length > 0;

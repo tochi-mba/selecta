@@ -8,11 +8,10 @@ import threading
 from types import SimpleNamespace
 
 import pytest
-from fastapi.testclient import TestClient
+from support.desktop_api import desktop_client
 
 import selecta.library.scan as scan
 from selecta import db
-from selecta.api import create_app
 from selecta.config import ANALYSIS_VERSION, Settings
 from selecta.seams import SeamStore
 
@@ -46,7 +45,7 @@ def setup(tmp_path, monkeypatch):
     monkeypatch.setattr(
         SeamStore, "submit", lambda self, request, **_k: {"status": "queued", "key": request.key}
     )
-    client = TestClient(create_app(settings, tmp_path / "no-web"))
+    client = desktop_client(settings, tmp_path / "no-web")
     yield client, conn, music
     conn.close()
 

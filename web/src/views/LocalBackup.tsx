@@ -1,3 +1,4 @@
+import { errorText } from '../errors';
 import { ChangeEvent, useEffect, useState } from 'react';
 import { Action, Dialog } from '../ui/controls';
 import { words } from '../copy';
@@ -68,7 +69,7 @@ export function LocalBackup() {
       }
       setNotice('Backup downloaded. Keep it somewhere safe. It contains your song paths and preferences, but not your audio.');
     } catch (error) {
-      setIssue((error as Error).message);
+      setIssue(errorText(error));
       return false; // reported here, so the button draws no tick
     } finally { setWorking(false); }
   };
@@ -85,7 +86,7 @@ export function LocalBackup() {
       setPreview(await answerWithin(backupRequest('/preview', {
         method: 'POST', headers: { 'content-type': 'application/zip' }, body: chosen,
       }).then((response) => response.json() as Promise<Preview>), BACKUP_LIMIT_MS));
-    } catch (error) { setIssue((error as Error).message); return false; }
+    } catch (error) { setIssue(errorText(error)); return false; }
     finally { setWorking(false); }
   };
 
@@ -104,7 +105,7 @@ export function LocalBackup() {
       setNotice(words().restorePrepared);
       setChosen(null); setPreview(null);
     } catch (error) {
-      setIssue((error as Error).message);
+      setIssue(errorText(error));
       setPreview(null); // stale archive or edited file must be checked again
       return false;
     } finally { setWorking(false); }

@@ -7,10 +7,9 @@ import shutil
 from collections import namedtuple
 
 import pytest
-from fastapi.testclient import TestClient
+from support.desktop_api import desktop_client
 
 from selecta import db, stems
-from selecta.api import create_app
 from selecta.config import Settings
 
 GB = 1024**3
@@ -25,7 +24,7 @@ def settings(tmp_path):
 
 
 def _app(settings, tmp_path):
-    return TestClient(create_app(settings, tmp_path / "no-web"))
+    return desktop_client(settings, tmp_path / "no-web")
 
 
 def _window(settings, name, size, marker):

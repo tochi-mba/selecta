@@ -7,7 +7,7 @@ import { CoverArt, decodes } from './CoverArt';
 import { useFeelOn } from './feelPieces';
 
 /** A song a mix's face can be drawn from: its library id, and its content hash where it is known. */
-export type FaceSong = { song_id: number; sha256?: string | null };
+type FaceSong = { song_id: number; sha256?: string | null };
 /** A song with a real cover of its own: on this device (with its content hash) or served by this
  * computer's local app. */
 type RealCover = { song_id: number; sha256?: string };
@@ -32,7 +32,7 @@ const nearWaiting = new Map<Element, () => void>();
 
 /** Calls `then` once, when `element` first comes within half a screen of being seen. At once where
  * the browser cannot tell. Returns a way to stop waiting. */
-export function whenNear(element: Element, then: () => void): () => void {
+function whenNear(element: Element, then: () => void): () => void {
   if (typeof IntersectionObserver === 'undefined') {
     then();
     return () => undefined;
@@ -62,7 +62,7 @@ const realReading = new Map<string, Promise<RealCover[]>>();
 let watchingArt = false;
 
 /** The songs a face is drawn from, as one string, so the same songs are only looked at once. */
-export function faceKey(songs: readonly FaceSong[]): string {
+function faceKey(songs: readonly FaceSong[]): string {
   return songs.slice(0, FACE_CANDIDATES).map((song) => `${song.song_id}:${song.sha256 ?? ''}`).join('|');
 }
 

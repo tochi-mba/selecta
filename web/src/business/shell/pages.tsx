@@ -23,7 +23,7 @@ const OnboardingPage = lazy(() => import('../onboarding/OnboardingPage').then((m
 const OrgLibrary = lazy(() => import('../library/OrgLibrary').then((m) => ({ default: m.OrgLibrary })));
 const SettingsPage = lazy(() => import('../settings/SettingsPage').then((m) => ({ default: m.SettingsPage })));
 
-export function PageFallback() {
+function PageFallback() {
   return <><p className="biz-quiet biz-page-loading" role="status">{SHELL_COPY.loadingPage}</p><SlowToArrive /></>;
 }
 

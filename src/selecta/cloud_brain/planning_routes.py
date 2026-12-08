@@ -21,6 +21,7 @@ from selecta import flags
 from selecta.authz.roles import WorkspaceAction
 from selecta.cloud_brain import idea_songs, plan_runs, planning
 from selecta.engine_store import EngineStore, facts_store
+from selecta.identity.route_access import allowed_principal
 from selecta.identity.tokens import Claims
 from selecta.planner_core import stop as plan_stop
 from selecta.storage.artifacts import ArtifactStore
@@ -241,9 +242,8 @@ def install(
     """Mount the planning routes. Every one needs `library.read` in the caller's workspace."""
 
     def store_for(request: Request, claims: Claims) -> EngineStore:
-        principal = principal_for(engine, claims, request.headers.get("x-workspace-id"))
-        if not principal.can(WorkspaceAction.LIBRARY_READ):
-            raise HTTPException(status_code=403, detail={"code": "not_allowed"})
+        principal = allowed_principal(principal_for, engine, request, claims,
+                                      WorkspaceAction.LIBRARY_READ)
         return EngineStore(engine, principal.workspace.id)
 
     def songs_of(store: EngineStore, ids: list[int], *, playable: bool) -> tuple[list, list]:
@@ -254,7 +254,7 @@ def install(
         found, missing = load_songs(store, artifacts(), ids)
         if playable and found:
             # Desktop's planner reads only songs that are music (`db.load_library`); a song the
-            # member set aside here is left out the same way (T-20261126-3f92)
+            # member set aside here is left out the same way
             ids_found = [song.id for song in found]
             out = _never(store, ids_found) | facts_store.set_aside(store, ids_found)
             found = [song for song in found if song.id not in out]
@@ -659,7 +659,7 @@ def _anchor_affinity(candidate, anchors: list) -> float:
         if anchor.camelot and candidate.camelot:
             try:
                 dist = camelot_distance(anchor.camelot, candidate.camelot)
-            except Exception:
+            except (ValueError, IndexError, TypeError):  # a Camelot code that can't be read
                 dist = 6
             score += max(0.0, 1.0 - dist / 4.0) * 1.8
         # Energy proximity.

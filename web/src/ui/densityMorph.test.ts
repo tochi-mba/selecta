@@ -6,7 +6,7 @@ vi.mock('../feel/root', () => ({ feelOn: () => motion.on }));
 import { prefs, reloadPrefs } from '../state/prefs';
 import { chooseDensity } from './densityMorph';
 
-/** T-20261125-7004: a density change is one view transition when the feel's motion is on. */
+/** A density change is one view transition when the feel's motion is on. */
 
 function stubTransition() {
   let finish: () => void = () => {};

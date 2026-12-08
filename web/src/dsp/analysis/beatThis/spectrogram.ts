@@ -19,12 +19,12 @@ import { applyFilterbank, type SparseFilterbank } from '../mel';
 const f32 = Math.fround;
 
 export const BEAT_SR = 22050;
-export const BEAT_FFT = 1024;
-export const BEAT_HOP = 441;
+const BEAT_FFT = 1024;
+const BEAT_HOP = 441;
 export const BEAT_MELS = 128;
-export const BEAT_FMIN = 30;
-export const BEAT_FMAX = 11000;
-export const BEAT_LOG_MULTIPLIER = 1000;
+const BEAT_FMIN = 30;
+const BEAT_FMAX = 11000;
+const BEAT_LOG_MULTIPLIER = 1000;
 /** Frames per second of the spectrogram and of the model's output. */
 export const BEAT_FPS = BEAT_SR / BEAT_HOP;
 
@@ -34,14 +34,14 @@ export function beatFrameCount(length: number): number {
 }
 
 /** torch.hann_window(n) (periodic), in float32. */
-export function torchHann(size: number): Float64Array {
+function torchHann(size: number): Float64Array {
   const window = new Float64Array(size);
   for (let index = 0; index < size; index += 1) window[index] = f32(0.5 - 0.5 * Math.cos((2 * Math.PI * index) / size));
   return window;
 }
 
 /** torchaudio `_hz_to_mel(freq, "slaney")`, in float64 as Python computes it. */
-export function slaneyHzToMel(hz: number): number {
+function slaneyHzToMel(hz: number): number {
   const fSp = 200 / 3;
   const minLogMel = 1000 / fSp;
   const logStep = Math.log(6.4) / 27;
@@ -50,7 +50,7 @@ export function slaneyHzToMel(hz: number): number {
 
 /** torch.linspace in float32: the first half counted up from the start, the rest down from
  * the end, every step rounded to float32. */
-export function torchLinspaceF32(start: number, end: number, steps: number): Float64Array {
+function torchLinspaceF32(start: number, end: number, steps: number): Float64Array {
   const out = new Float64Array(steps);
   const s = f32(start);
   const e = f32(end);

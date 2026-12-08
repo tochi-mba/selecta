@@ -269,7 +269,7 @@ def add_routes(app, ctx) -> None:
             # Encoding finishing does not prove the frozen file is playable. Decode
             # every frame from the final path before it is ever reported as ready.
             try:
-                # SF-0246-06: the decoded samples' checksum is kept with the frozen revision, so
+                # The decoded samples' checksum is kept with the frozen revision, so
                 # the file can be checked against exactly what this job froze
                 # ADR-0477: the same decode measures the written file's outline, which the
                 # finished-file card draws, so the waveform shown is the file's own

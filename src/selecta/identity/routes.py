@@ -49,6 +49,7 @@ from selecta.identity import (
     workos_events,
     workos_signature,
 )
+from selecta.identity.route_access import allowed_principal
 from selecta.identity.tokens import Claims
 from selecta.identity.workos import WorkOSClient, WorkOSError, WorkOSNotFound
 from selecta.persistence import transaction
@@ -324,12 +325,10 @@ def install_routes(
             raise HTTPException(status_code=400, detail={
                 "code": "workspace_name_invalid", "message": "Give the workspace a short name.",
             })
-        principal = principal_or_refusal(engine, claims, request.headers.get("x-workspace-id"))
-        if not principal.can(WorkspaceAction.MEMBERS_MANAGE):
-            raise HTTPException(status_code=403, detail={
-                "code": "workspace_rename_not_permitted",
-                "message": "Only the workspace owner can rename it.",
-            })
+        principal = allowed_principal(
+            principal_or_refusal, engine, request, claims, WorkspaceAction.MEMBERS_MANAGE,
+            refusal="workspace_rename_not_permitted",
+            message="Only the workspace owner can rename it.")
         with transaction(engine, principal.workspace.id) as conn:
             conn.execute(
                 sa.update(workspaces).where(workspaces.c.id == principal.workspace.id)
@@ -363,7 +362,7 @@ def install_routes(
                     reason=sessions.REASON_ACCOUNT_DELETION,
                     actor_id=principal.user.id,
                 )
-            except Exception as problem:  # the deletion itself succeeded; just say so
+            except Exception as problem:  # noqa: BLE001 - deletion succeeded; logged below
                 logger.warning(
                     "WorkOS sessions not revoked on deletion (%s)", type(problem).__name__
                 )

@@ -1,7 +1,7 @@
 import type { CloudCopy, PlaceCounts, SongPlacesInfo, Status } from '../api';
 import type { CatalogueSong, Places } from './deviceMusicRequest';
 
-/** library.places: the Library's filters, sorts and counts by where songs are kept (plan phase 2).
+/** library.places: the Library's filters, sorts and counts by where songs are kept.
  *
  * A song can be on this device, in the cloud library, and on other devices, all at once; each
  * place is its own question, so a song in both shows under both filters. The place filters and
@@ -10,7 +10,7 @@ import type { CatalogueSong, Places } from './deviceMusicRequest';
  */
 
 /** The place filters the adapter answers, besides `all`, `attention` and `set_aside`. */
-export const PLACE_STATES = ['here', 'cloud', 'other', 'none'] as const;
+const PLACE_STATES = ['here', 'cloud', 'other', 'none'] as const;
 
 /** Each song's cloud copy, summed over the files of the song: a grouped song's copies are its
  * versions' copies. The first file's upload names it. */
@@ -32,13 +32,13 @@ export function cloudBySong(files: readonly CatalogueSong[], primaryOf: (id: num
 
 /** Whether another of the member's devices holds it: by name once the holdings are known, else
  * by the server's count of devices, less this one when it holds the song. */
-export function onAnother(places: Places, named: boolean): boolean {
+function onAnother(places: Places, named: boolean): boolean {
   if (places.other.online.length || places.other.before.length) return true;
   return !named && places.other.devices > (places.device ? 1 : 0);
 }
 
 /** No device holds it and there is no cloud copy. */
-export function keptNowhere(places: Places, named: boolean): boolean {
+function keptNowhere(places: Places, named: boolean): boolean {
   return !places.device && !places.cloud && places.other.devices === 0 && !onAnother(places, named);
 }
 

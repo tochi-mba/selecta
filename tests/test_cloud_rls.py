@@ -214,13 +214,13 @@ def test_every_tenant_table_has_forced_row_level_security_and_the_workspace_poli
     postgres_engine,
 ):
     with postgres_engine.connect() as conn:
-        flags = dict(
-            (row.relname, (row.relrowsecurity, row.relforcerowsecurity))
+        flags = {
+            row.relname: (row.relrowsecurity, row.relforcerowsecurity)
             for row in conn.execute(sa.text(
                 "SELECT relname, relrowsecurity, relforcerowsecurity FROM pg_class "
                 "WHERE relnamespace = current_schema()::regnamespace AND relkind = 'r'"
             ))
-        )
+        }
         policies = {
             row.tablename: row
             for row in conn.execute(

@@ -36,6 +36,7 @@ from selecta.business.content.engine import EXPLICIT_VALUES, SongFacts
 from selecta.business.content.library import SqlSongFacts
 from selecta.business.content.names import artist_variants
 from selecta.business.content.pool import effective_pool
+from selecta.coded_error import refuse
 from selecta.persistence import transaction
 
 DEVICE_HEADER = "x-device-token"
@@ -87,8 +88,7 @@ def lrclib_lyrics(song: SongFacts) -> tuple[str | None, str | None]:
 
 
 def _error(error: BusinessError) -> HTTPException:
-    detail: dict[str, Any] = {"code": error.code, "message": str(error)}
-    return HTTPException(status_code=error.status, detail=detail)
+    return refuse(error.status, error.code, str(error))
 
 
 def install_routes(
@@ -212,7 +212,7 @@ def install_routes(
         def work(conn, actor):
             found = library.facts(conn, actor.workspace_id, [song_id]).get(song_id)
             if found is None:
-                raise BusinessNotFound()
+                raise BusinessNotFound
             flag = store.get_flag(conn, actor.organisation_id, song_id) or {}
             return {"song_id": song_id, "title": found.title, "artist": found.artist,
                     "explicit": flag.get("explicit", "unknown"), "source": flag.get("source"),
@@ -226,7 +226,7 @@ def install_routes(
         def work(conn, actor):
             known = {s.song_id for s in all_songs(conn, actor)}
             if song_id not in known or (body.clean_song_id and body.clean_song_id not in known):
-                raise BusinessNotFound()
+                raise BusinessNotFound
             version = editing.set_clean_link(
                 conn, actor, organisation_id=actor.organisation_id,
                 workspace_id=actor.workspace_id, song_id=song_id,

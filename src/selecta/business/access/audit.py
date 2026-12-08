@@ -1,4 +1,4 @@
-"""The business audit and the 90-day activity log (ADR-0452, BZ-0452-12).
+"""The business audit and the 90-day activity log (ADR-0452).
 
 - `record()` appends one row to the ADR-0401 audit store (`audit_events`, append-only by
   database grant on PostgreSQL), with the action prefixed `business.` and the organisation,

@@ -6,7 +6,7 @@ import { feelOn, onFeelChange } from './root';
  * Each digit is a strip of 0 to 9 moved by transform, so a change costs no layout. The strips are
  * decoration (aria-hidden), and their digits and marks are drawn by CSS (`content: attr()`), so they
  * are not text at all: what a screen reader hears, what is copied, and the element's textContent and
- * innerText are always the final formatted value, once (T-20261125-bb31). Digits are tabular, so the width never jitters while it rolls. The roll
+ * innerText are always the final formatted value, once. Digits are tabular, so the width never jitters while it rolls. The roll
  * takes `--motion-spring-snappy` (320ms, never more than 600ms), and without data-feel~='motion'
  * (Still, reduced motion, low power, or the flag off) the value simply changes in place.
  * Styles: styles/feel-parts.css (.number-roll). */

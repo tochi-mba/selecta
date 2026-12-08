@@ -81,7 +81,7 @@ export function mixRecapOf(mix: readonly MixItem[], heard: readonly HeardBlend[]
 /** Where each room's blends sit in this visit's heard list (views/firstListen.ts blendsThisVisit),
  * marked when this visit first sees the room open and when it sees it close (cloud/CloudShell.tsx,
  * from the shell's room session), so the room's recap counts only what was heard while it was
- * open (T-20261130-60e7). A room this visit never saw open has nothing counted. */
+ * open. A room this visit never saw open has nothing counted. */
 const roomSpans = new Map<string, { from: number; to?: number }>();
 let lastClosed: string | null = null;
 

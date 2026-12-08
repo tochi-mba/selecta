@@ -38,7 +38,7 @@ const BLOCK = 8192;
 
 /** A shifter over one loaded module. The module holds one stretcher, so calls run one at a time,
  * as a worker's do; each call starts it afresh, so one shift never colours the next. */
-export function signalsmithShifter(wasm: SignalsmithStretchWasm): PitchShifter {
+function signalsmithShifter(wasm: SignalsmithStretchWasm): PitchShifter {
   return {
     id: PITCH_IMPLEMENTATION,
     shift(channels, semitones) {

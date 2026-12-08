@@ -9,18 +9,17 @@ from pathlib import Path
 import numpy as np
 import pytest
 import soundfile as sf
-from fastapi.testclient import TestClient
 from helpers import song_from_track
-from mix_helpers import _order, _song, _song_row, _vibe_library  # noqa: F401
+from mix_helpers import _order, _song, _song_row, _vibe_library
+from support.desktop_api import desktop_client
 from synth import SR, make_track
 
 from selecta import db, mix
 from selecta.analysis.pipeline import features_path
-from selecta.api import create_app
 from selecta.config import ANALYSIS_VERSION, Settings
 from selecta.lyrics.lrclib import Line
-from selecta.planner.beam import ARTIST_SEPARATION, WORDPLAY_LINK_BONUS, plan_set, suggest_next
-from selecta.planner.memory import SeamMemory
+from selecta.planner_core.beam import ARTIST_SEPARATION, WORDPLAY_LINK_BONUS, plan_set, suggest_next
+from selecta.planner_core.memory import SeamMemory
 from selecta.seams import SeamRequest, SeamStore, links_between, request_from, seam_options
 
 
@@ -54,7 +53,7 @@ def test_prepared_request_requires_ready_audio_fresh_mix_and_bridge_consent(
         "status",
         lambda self, key: dict(key=key, status="ready" if ready else "queued", passed=ready),
     )
-    client = TestClient(create_app(Settings(tmp_path), tmp_path / "no-web"))
+    client = desktop_client(Settings(tmp_path))
     request_id = client.post("/api/requests", json={"song_id": 4}).json()["id"]
     playback = dict(order=[1, 2, 3], position=0, phase="playing", seconds_left=100)
     offer = client.post("/api/requests/consider", json=playback).json()["requests"][0]
@@ -87,7 +86,7 @@ def test_prepared_request_requires_ready_audio_fresh_mix_and_bridge_consent(
 def test_song_request_routes_keep_unanalysed_intent_without_changing_mix(conn, tmp_path):
     conn.execute("DELETE FROM analysis WHERE song_id=1")
     conn.commit()
-    client = TestClient(create_app(Settings(tmp_path), tmp_path / "no-web"))
+    client = desktop_client(Settings(tmp_path))
     added = client.post("/api/requests", json={"song_id": 1})
     assert added.status_code == 200
     request_id = added.json()["id"]
@@ -106,7 +105,7 @@ def test_discovery_review_persists_without_changing_the_mix(conn, tmp_path):
         ("harmonic_sequence_candidate", payload),
     )
     conn.commit()
-    client = TestClient(create_app(Settings(tmp_path), tmp_path / "no-web"))
+    client = desktop_client(Settings(tmp_path))
     candidate = client.get("/api/discoveries").json()[0]
     assert candidate["payload"]["b_at"] == 8
     route = f"/api/discoveries/{candidate['id']}/review"
@@ -123,7 +122,7 @@ def test_listening_routes_hide_mapping_and_persist_responses(conn, tmp_path):
     trial = create_trials(
         conn, "study-1", [{"pair": "1-2", "conditions": ["first-render", "second-render"]}], 42
     )[0]
-    client = TestClient(create_app(Settings(tmp_path), tmp_path / "no-web"))
+    client = desktop_client(Settings(tmp_path))
     public = client.get("/api/listening?study=study-1")
     assert "first-render" not in public.text
     assert public.json()[0]["id"] == trial
@@ -146,7 +145,7 @@ def test_listening_routes_hide_mapping_and_persist_responses(conn, tmp_path):
 
 
 def test_skip_feedback_preserves_exposure_and_does_not_edit_queue(conn, tmp_path):
-    client = TestClient(create_app(Settings(tmp_path), tmp_path / "no-web"))
+    client = desktop_client(Settings(tmp_path))
     payload = {"song_id": 1, "heard_seconds": 16.9, "source_position": 84.95}
     assert client.post("/api/playback/skip", json=payload).json() == {"saved": True}
     row = conn.execute("SELECT * FROM playback_skips").fetchone()
@@ -322,7 +321,7 @@ def test_a_destination_cannot_also_be_the_explicit_start(tmp_path):
 
 
 def test_destination_planning_does_not_return_an_unfinished_route(tmp_path, monkeypatch):
-    from selecta.planner import beam
+    from selecta.planner_core import beam
 
     songs = [_song(tmp_path, f"unreachable-{i}", f"Artist {i}") for i in range(3)]
     # no pair has a playable move, however the planner asks (it now also names the move before)
@@ -537,7 +536,7 @@ def test_energy_is_measured_against_your_own_library(tmp_path):
 def test_sound_candidates_do_not_invent_genre_from_missing_tags_or_word_density():
     from types import SimpleNamespace
 
-    from selecta.planner.vibes import BY_KEY, Traits, _ranks, build_vibe, resolve_vibe
+    from selecta.planner_core.vibes import BY_KEY, Traits, _ranks, build_vibe, resolve_vibe
 
     traits = Traits(energy=0.8, felt=120, year=2020, wordy=1.0, english=True)
     unknown = SimpleNamespace(id=1, family="other")
@@ -553,7 +552,7 @@ def test_sound_candidates_do_not_invent_genre_from_missing_tags_or_word_density(
 
 
 def test_each_vibe_only_uses_songs_that_fit_it(tmp_path):
-    from selecta.planner.vibes import BY_KEY, build_vibe, eligible
+    from selecta.planner_core.vibes import BY_KEY, build_vibe, eligible
 
     songs, traits = _vibe_library(tmp_path)
     afro = eligible(BY_KEY["afro_heat"], songs, traits)
@@ -567,7 +566,7 @@ def test_each_vibe_only_uses_songs_that_fit_it(tmp_path):
 
 
 def test_journey_candidates_are_split_by_musical_family(tmp_path):
-    from selecta.planner.vibes import candidate_vibes, eligible, resolve_vibe
+    from selecta.planner_core.vibes import candidate_vibes, eligible, resolve_vibe
 
     songs, traits = _vibe_library(tmp_path)
     candidates = {vibe.key: vibe for vibe in candidate_vibes(songs, traits)}
@@ -589,7 +588,7 @@ def test_journey_candidates_are_split_by_musical_family(tmp_path):
 
 
 def test_family_candidate_rejects_an_unrelated_start_or_destination(tmp_path):
-    from selecta.planner.vibes import build_vibe, resolve_vibe
+    from selecta.planner_core.vibes import build_vibe, resolve_vibe
 
     songs, traits = _vibe_library(tmp_path)
     vibe = resolve_vibe("slow_burn__afro")
@@ -603,7 +602,7 @@ def test_family_candidate_rejects_an_unrelated_start_or_destination(tmp_path):
 
 
 def test_listener_transition_feel_overrides_the_vibes_default(tmp_path, monkeypatch):
-    from selecta.planner import vibes
+    from selecta.planner_core import vibes
 
     songs, traits = _vibe_library(tmp_path)
     seen = {}
@@ -641,7 +640,7 @@ def test_listener_transition_feel_overrides_the_vibes_default(tmp_path, monkeypa
 
 
 def test_building_a_vibe_ends_on_the_requested_song(tmp_path):
-    from selecta.planner.vibes import BY_KEY, build_vibe
+    from selecta.planner_core.vibes import BY_KEY, build_vibe
 
     songs, traits = _vibe_library(tmp_path)
     destination = songs[-1]
@@ -654,7 +653,7 @@ def test_building_a_vibe_ends_on_the_requested_song(tmp_path):
 
 
 def test_destination_does_not_break_seasonal_mix_rules(tmp_path):
-    from selecta.planner.vibes import BY_KEY, build_vibe
+    from selecta.planner_core.vibes import BY_KEY, build_vibe
 
     songs, traits = _vibe_library(tmp_path)
     with pytest.raises(ValueError, match="choose a Christmas song"):
@@ -662,7 +661,7 @@ def test_destination_does_not_break_seasonal_mix_rules(tmp_path):
 
 
 def test_a_vibe_with_too_few_songs_says_how_many_it_needs(tmp_path):
-    from selecta.planner.vibes import BY_KEY, describe
+    from selecta.planner_core.vibes import BY_KEY, describe
 
     songs, traits = _vibe_library(tmp_path)
     card = describe(BY_KEY["afro_heat"], songs[:6], traits)
@@ -674,8 +673,8 @@ def test_a_vibe_with_too_few_songs_says_how_many_it_needs(tmp_path):
 
 
 def test_word_handoffs_stay_rare_unless_the_mix_is_about_them(tmp_path):
-    from selecta.planner.beam import PlannedSong
-    from selecta.planner.vibes import BY_KEY, seam_choices
+    from selecta.planner_core.beam import PlannedSong
+    from selecta.planner_core.vibes import BY_KEY, seam_choices
 
     track = make_track(bpm=120, bars=64, seed=1)
     songs = []
@@ -695,7 +694,7 @@ def test_word_handoffs_stay_rare_unless_the_mix_is_about_them(tmp_path):
 
 
 def test_stem_preference_steers_vocal_ride_availability_and_weight(tmp_path, monkeypatch):
-    from selecta.planner import vibes
+    from selecta.planner_core import vibes
 
     a = _song(tmp_path, "stem-a", "First")
     b = _song(tmp_path, "stem-b", "Second")
@@ -768,7 +767,7 @@ def test_intertwined_stem_request_uses_the_shared_audited_seam_path(tmp_path, mo
 
 
 def test_building_a_vibe_starts_on_a_song_it_can_leave(tmp_path):
-    from selecta.planner.vibes import BY_KEY, build_vibe
+    from selecta.planner_core.vibes import BY_KEY, build_vibe
 
     songs, traits = _vibe_library(tmp_path)
     first_has_no_exit = songs[0]
@@ -826,7 +825,7 @@ def test_song_details_include_line_estimated_word_focus_times(tmp_path):
     db.save_lyrics(conn, 1, "synced", "[00:01.00]Hello bright city lights", None)
     conn.close()
 
-    response = TestClient(create_app(settings, tmp_path / "no-web")).get("/api/songs/1")
+    response = desktop_client(settings, tmp_path / "no-web").get("/api/songs/1")
     assert response.status_code == 200
     detail = response.json()
     words = detail["lines"][0]["words"]

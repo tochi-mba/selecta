@@ -8,76 +8,24 @@ The route runs in the tenant matrix's `world` (`test_cloud_tenant_isolation.py`,
 
 from __future__ import annotations
 
-import hashlib
-import json
-
-import numpy as np
 import sqlalchemy as sa
-from test_cloud_tenant_isolation import ALICE, BOB, _auth, _rows_of, world  # noqa: F401
+from support.cloud_tenant_isolation import (
+    ALICE,
+    BOB,
+    _auth,
+    _rows_of,
+    fixture_world,  # noqa: F401
+)
+from support.hosted_seams_route import _alice_pair, _artifact, _catalogue
 
 from selecta import flags, hosted_caps, hosted_render, ratelimit
-from selecta.local_media.schema import local_songs
-from selecta.persistence import db_now, new_id, transaction
-from selecta.storage.keys import derived_key, original_key
-from selecta.storage.schema import assets
+from selecta.persistence import new_id, transaction
+from selecta.storage.keys import original_key
 from selecta.usage import allowances
-from selecta.work.schema import artifacts, jobs
-
-OTHER = b"alice's other song"
+from selecta.work.schema import jobs
 
 
-def _sha(body: bytes) -> str:
-    return hashlib.sha256(body).hexdigest()
-
-
-def _catalogue(conn, workspace: str, sha256: str, title: str) -> int:
-    now = db_now(conn)
-    return int(conn.execute(sa.insert(local_songs).values(
-        workspace_id=workspace, content_sha256=sha256, title=title, artist="Alice's Band",
-        duration_s=180.0, created_at=now, updated_at=now).returning(local_songs.c.id)
-    ).scalar_one())
-
-
-def _artifact(conn, workspace: str, kind: str, digest: str, name: str, settings=None) -> str:
-    key = derived_key(workspace, kind, digest, new_id(), name)
-    now = db_now(conn)
-    conn.execute(artifacts.insert().values(
-        id=new_id(), workspace_id=workspace, kind=kind, input_hash=digest, keys=[key],
-        checksum="e" * 64, size_bytes=10, provenance={"inputs": {"a": "x"},
-                                                      "settings": settings or {}},
-        created_at=now, last_used_at=now))
-    return key
-
-
-def _alice_pair(world, *, analysed: bool = True) -> dict:  # noqa: F811
-    """Alice's upload and a second one, each a catalogue song (lossless at 44.1 kHz, so each
-    plays as it is), analysed, and her analysis files readable."""
-    alice = world["alice_ws"]
-    first = _sha(b"alice's song")
-    other_id = new_id()
-    world["objects"].put(original_key(alice, other_id), OTHER)
-    with transaction(world["engine"], alice) as conn:
-        conn.execute(assets.insert().values(
-            id=other_id, workspace_id=alice, original_key=original_key(alice, other_id),
-            size=len(OTHER), sha256=_sha(OTHER), format="flac", duration_s=180.0,
-            sample_rate=44_100, channels=2, created_at=db_now(conn)))
-        a = _catalogue(conn, alice, first, "Private Song")
-        b = _catalogue(conn, alice, _sha(OTHER), "Other Song")
-        for digest in (first, _sha(OTHER)) if analysed else ():
-            _artifact(conn, alice, "analysis", hosted_render.analysis_hash(digest),
-                      "analysis.npz")
-
-    def get_object(_bucket, key, destination):
-        world["objects"].touched.append(key)
-        np.savez(destination, summary=np.array(json.dumps({"lufs": -9.5, "peak_db": -0.3})))
-        return destination
-
-    world["objects"].get_object = get_object
-    return {"a": a, "b": b, "a_sha": first, "b_sha": _sha(OTHER),
-            "assets": (world["ids"]["asset_id"], other_id)}
-
-
-def test_a_ready_pair_answers_its_clip_levels_and_both_lossless_files(world):  # noqa: F811
+def test_a_ready_pair_answers_its_clip_levels_and_both_lossless_files(world):
     pair = _alice_pair(world)
     ask = {"a": pair["a"], "b": pair["b"], "lane": "interactive"}
     first = world["client"].post("/api/hosted/seams", headers=_auth(ALICE), json=ask)
@@ -112,7 +60,7 @@ def test_a_ready_pair_answers_its_clip_levels_and_both_lossless_files(world):  #
                                         "sha256": sha, "sample_rate": 44_100, "seconds": 180.0}
 
 
-def test_a_song_with_no_cloud_copy_is_404_naming_its_side(world):  # noqa: F811
+def test_a_song_with_no_cloud_copy_is_404_naming_its_side(world):
     pair = _alice_pair(world)
     with transaction(world["engine"], world["alice_ws"]) as conn:
         here_only = _catalogue(conn, world["alice_ws"], "c" * 64, "On my laptop only")
@@ -128,7 +76,7 @@ def test_a_song_with_no_cloud_copy_is_404_naming_its_side(world):  # noqa: F811
         assert (refused.status_code, refused.json()["detail"]["code"]) == (400, code)
 
 
-def test_a_used_up_allowance_says_so_with_its_own_code(world, monkeypatch):  # noqa: F811
+def test_a_used_up_allowance_says_so_with_its_own_code(world, monkeypatch):
     pair = _alice_pair(world)
     real = allowances.limit_for
     monkeypatch.setattr(allowances, "limit_for", lambda plan, kind: (
@@ -144,7 +92,7 @@ def test_a_used_up_allowance_says_so_with_its_own_code(world, monkeypatch):  # n
             jobs.c.type == "seam.render")).scalar_one() == 0
 
 
-def test_another_accounts_songs_answer_exactly_as_made_up_ones(world):  # noqa: F811
+def test_another_accounts_songs_answer_exactly_as_made_up_ones(world):
     pair = _alice_pair(world)
     mine = world["client"].post("/api/hosted/seams", headers=_auth(ALICE),
                                 json={"a": pair["a"], "b": pair["b"]})
@@ -165,7 +113,7 @@ def test_another_accounts_songs_answer_exactly_as_made_up_ones(world):  # noqa: 
             jobs.c.workspace_id == world["bob_ws"])).scalar_one() == 0
 
 
-def test_with_the_flag_off_the_route_is_refused(world):  # noqa: F811
+def test_with_the_flag_off_the_route_is_refused(world):
     pair = _alice_pair(world)
     flags.use("-cloud.studio_seams")
     answer = world["client"].post("/api/hosted/seams", headers=_auth(ALICE),

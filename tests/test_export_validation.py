@@ -3,10 +3,9 @@
 import numpy as np
 import pytest
 import soundfile as sf
-from fastapi.testclient import TestClient
+from support.desktop_api import desktop_client
 
 from selecta import mix
-from selecta.api import create_app
 from selecta.config import SAMPLE_RATE, Settings
 from selecta.export_validation import verify_export
 
@@ -44,7 +43,7 @@ def test_invalid_seam_placement_is_rejected_before_scheduling_export(tmp_path, m
                      "too_soon": True},
         },
     ])
-    client = TestClient(create_app(Settings(tmp_path), tmp_path / "no-web"))
+    client = desktop_client(Settings(tmp_path))
     result = client.post("/api/exports/jobs")
     assert result.status_code == 409
     assert "Adjust its timing" in result.json()["detail"]

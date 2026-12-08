@@ -27,13 +27,14 @@ import json
 import logging
 import time
 from collections.abc import Iterator, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 import sqlalchemy as sa
 from fastapi import HTTPException
 
 from selecta.lucy import cloud_cards, policy
+from selecta.numbers import songs_word
 from selecta.persistence import db_now, new_id, transaction
 
 log = logging.getLogger("selecta.lucy.cloud")
@@ -79,14 +80,20 @@ class Env:
 
 def env_of(ctx: Any) -> Env:
     """The `Env` of a run context: a turn (`cloud_weft.PlanTurn`) or the accept route's
-    (`cloud_actions.ActionCtx`). Both hold a `CloudData` as `data`."""
+    (`cloud_actions.ActionCtx`). Both hold a `CloudData` as `data`; only the accept route's adds
+    the action, the person and the rules."""
+    # cloud_actions imports this module, so its context class is read when an action runs
+    from selecta.lucy.cloud_actions import ActionCtx
+
     data = ctx.data
     cloud = data.ctx
-    return Env(engine=cloud.engine, workspace_id=cloud.workspace_id, user_id=cloud.user_id,
-               conversation_id=cloud.conversation_id, action_id=getattr(ctx, "action_id", None),
-               base=getattr(ctx, "action_base", None), option=getattr(ctx, "action_option", None),
-               rooms=getattr(ctx, "rooms", None), principal=getattr(ctx, "principal", None),
-               rules=getattr(ctx, "rules", None), data=data)
+    env = Env(engine=cloud.engine, workspace_id=cloud.workspace_id, user_id=cloud.user_id,
+              conversation_id=cloud.conversation_id, data=data)
+    if isinstance(ctx, ActionCtx):
+        env = replace(env, action_id=ctx.action_id, base=ctx.action_base,
+                      option=ctx.action_option, rooms=ctx.rooms, principal=ctx.principal,
+                      rules=ctx.rules)
+    return env
 
 
 # The account mix --------------------------------------------------------------------------------
@@ -625,7 +632,7 @@ def never_play(env: Env, args: dict[str, Any]) -> dict[str, Any]:
             raise Refusal(GONE if conflict.missing else cloud_cards.CHANGED_WORDS,
                           stale=True) from conflict
     count = len(changed)
-    songs_said = "1 song" if count == 1 else f"{count} songs"
+    songs_said = songs_word(count)
     message = (f"{songs_said} marked never play." if never
                else f"{songs_said} can play again.") if count else "Nothing needed changing."
     return {"message": message, "next_up": None,
@@ -659,7 +666,7 @@ def favourite(env: Env, args: dict[str, Any]) -> dict[str, Any]:
                    if (favourites.add(conn, env.workspace_id, one, now) if wanted
                        else favourites.remove(conn, env.workspace_id, one))]
     count = len(changed)
-    songs_said = "1 song" if count == 1 else f"{count} songs"
+    songs_said = songs_word(count)
     message = ((f"{songs_said} added to your favourites." if wanted
                 else f"{songs_said} taken out of your favourites.") if count
                else "Nothing needed changing.")

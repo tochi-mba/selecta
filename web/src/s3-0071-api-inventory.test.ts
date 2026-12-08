@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { fs, ROOT } from './test/sheets';
 
 // Same disk access as importBoundaries.test.ts: the app's tsconfig has no Node types.
-const node = (globalThis as unknown as { process: { cwd(): string; getBuiltinModule(id: string): unknown } }).process;
-const fs = node.getBuiltinModule('node:fs') as { readFileSync(path: string, encoding: 'utf8'): string };
-const inventory = fs.readFileSync(`${node.cwd()}/../docs/adr/selecta-3-api.md`, 'utf8');
+const inventory = fs.readFileSync(`${ROOT}docs/adr/selecta-3-api.md`, 'utf8');
 
 /**
  * ADR-0071 (S3-0071-01): docs/adr/selecta-3-api.md lists every call the local app makes. A page that

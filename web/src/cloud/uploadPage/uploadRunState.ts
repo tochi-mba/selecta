@@ -1,3 +1,4 @@
+import { changes } from '../../store';
 import type { Api } from '../api';
 import type { UploadRights } from '../uploadConsent';
 import type { UploadSession } from '../uploadParts';
@@ -270,7 +271,7 @@ export function scopeOf(workspaceId: string, venueId?: string): string {
 }
 
 const runs = new Map<string, Run>();
-const listeners = new Set<() => void>();
+const listeners = changes();
 let nextId = 1;
 
 export function newId(): number {
@@ -310,19 +311,18 @@ export function snapshotOf(scope: string): RunSnapshot {
 }
 
 export function subscribeRuns(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => { listeners.delete(listener); };
+  return listeners.subscribe(listener);
 }
 
 /** Tell every reader to look again, after runs were forgotten. */
 export function tellEveryone(): void {
-  for (const listener of listeners) listener();
+  listeners.emit();
 }
 
 const SETTLED: ReadonlySet<FileState> = new Set(['added', 'already', 'skipped']);
 const TO_GO: ReadonlySet<FileState> = new Set(['waiting', 'checking', 'uploading', 'finishing', 'verifying']);
 
-export function tallyOf(items: readonly UploadItem[]): Tally {
+function tallyOf(items: readonly UploadItem[]): Tally {
   const tally = { ...NO_TALLY };
   for (const item of items) {
     tally.total += 1;
@@ -374,14 +374,14 @@ export function publish(run: Run, change: Partial<Omit<RunSnapshot, 'items' | 't
   if (run.flushTimer) { clearTimeout(run.flushTimer); run.flushTimer = null; }
   const items = run.order.map((id) => run.items.get(id)!).filter(Boolean);
   run.snapshot = { ...run.snapshot, ...change, items, tally: tallyOf(items) };
-  for (const listener of listeners) listener();
+  listeners.emit();
 }
 
 /** How often a song's bytes redraw the page: a figure that moved, not a state that changed. */
 const PROGRESS_EVERY_MS = 120;
 
 /** Tell everyone soon: for bytes moving, which arrive far more often than anyone can read. */
-export function publishSoon(run: Run): void {
+function publishSoon(run: Run): void {
   run.flushTimer ??= setTimeout(() => { run.flushTimer = null; publish(run); }, PROGRESS_EVERY_MS);
 }
 

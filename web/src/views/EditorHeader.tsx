@@ -13,7 +13,7 @@ import { feelOn } from '../feel/root';
 /** The feel (ADR-0477): a number that goes up each time a move finishes saving with the order really
  * changed, so a drawn tick keyed by it draws once beside "saved as you edit". A refused move puts
  * the order back as it was, so it draws nothing. Zero while motion is off, which draws nothing. */
-export function useSavedTicks(saving: boolean, order: string): number {
+function useSavedTicks(saving: boolean, order: string): number {
   const resting = useRef(order);
   const was = useRef(saving);
   const [saves, setSaves] = useState(0);
@@ -28,7 +28,7 @@ export function useSavedTicks(saving: boolean, order: string): number {
 /** A short name for this exact order of songs, so "the mix I was looking at" and "the mix now" can be
  * told apart at a glance. It's a label, not a security check: the x-mix-order header is what guards a
  * change. */
-export function revisionOf(mix: Pick<MixItem, 'song_id'>[]): string {
+function revisionOf(mix: Pick<MixItem, 'song_id'>[]): string {
   let hash = 0x811c9dc5;
   for (const character of orderOf(mix)) {
     hash ^= character.charCodeAt(0);
@@ -115,7 +115,7 @@ export function EditorHeader(props: {
   viewName?: string;
   /** a moved song is on its way to the server */
   saving?: boolean;
-  /** T-20261125-1935 (plan 3.7): the draft's name field while it is being renamed, shown in the
+  /** The draft's name field while it is being renamed, shown in the
    * name's own place and type; Mix.tsx owns the form and its save */
   renaming?: ReactNode;
 }) {

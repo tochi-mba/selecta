@@ -10,7 +10,7 @@ at; only their "Save" writes a recipe revision (`cloud_proposals.commit`).
 
 Since 2026-11-29 Cloud Lucy writes plans by default (ADR-0490, `lucy.cloud_plans`), and these
 six tools are the way back: a turn uses them only with that flag off for the account or the
-build. They are deleted after one release with no rollback (to-do T-20261129-91b0). `CloudCtx`
+build. They are deleted after one release with no rollback. `CloudCtx`
 and the catalogue helpers below stay, since the plan path's data port reads through them.
 """
 
@@ -78,7 +78,7 @@ class CloudCtx:
                         local_songs.c.never_play, local_songs.c.genre, local_songs.c.release_year,
                     ).order_by(local_songs.c.id)
                 ).all()
-                aside_ids = set(
+                aside_ids = {
                     int(sid)
                     for sid in conn.execute(
                         sa.select(song_overrides.c.song_id).where(
@@ -86,7 +86,7 @@ class CloudCtx:
                             song_overrides.c.is_music.is_(False),
                         )
                     ).scalars()
-                )
+                }
             self._songs = [
                 {"id": int(r.id), "title": r.title, "artist": r.artist, "album": r.album,
                  "duration_s": r.duration_s, "never": bool(r.never_play),

@@ -94,11 +94,11 @@ def test_business_rooms_staff_authenticates_before_zone_lookup(tmp_path):
     class TrackingDirectory:
         def zone(self, conn, zone_id: str):
             looked_up.append(zone_id)
-            return None
+            return
 
         def venue(self, conn, venue_id: str):
             looked_up.append(venue_id)
-            return None
+            return
 
     def unauth_claims(request):
         raise HTTPException(status_code=401, detail={"code": "missing_token"})

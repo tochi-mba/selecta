@@ -55,7 +55,7 @@ def preflight(conn: sqlite3.Connection, app: Any, revision: dict) -> dict:
         problems.append("This revision doesn't match its record, so it can't be approved.")
     lib = catalog.load(conn, app)
     rules = [Constraint.from_dict(rule) for rule in snap["constraints"]]
-    fresh = {key: value for key, value in snap.items()}
+    fresh = dict(snap.items())
     inv = readiness.inventory(conn, app.store, lib.songs, fresh=bool(snap.get("ready_only")))
     planning.evaluate(lib, fresh, app.store, inv)
     problems += planning.validate(lib, fresh, rules, app.store, inv)

@@ -67,7 +67,7 @@ def test_ties_in_v_go_to_the_account_that_has_waited_longest():
         policy.head_key(4.0, 900.0, "z"),
     ]
     assert [key[2] for key in sorted(heads)] == ["z", "c", "b", "a"]
-    assert sorted([policy.head_key(1.0, 5.0, "y"), policy.head_key(1.0, 5.0, "x")])[0][2] == "x"
+    assert min([policy.head_key(1.0, 5.0, "y"), policy.head_key(1.0, 5.0, "x")])[2] == "x"
 
 
 def sfq(weights: list[float], dispatches: int, cost: float = 60.0) -> list[int]:

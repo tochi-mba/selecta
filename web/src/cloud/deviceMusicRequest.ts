@@ -58,7 +58,7 @@ export type CatalogueSong = {
   duplicate_of?: number | null;
   /** On a grouped song only: every version's id, the primary first. */
   versions?: number[];
-  /** The member set it aside (Is it music? answered no): kept out of mixes (T-20261126-3f92). */
+  /** The member set it aside (Is it music? answered no): kept out of mixes. */
   set_aside?: boolean;
   /** When the catalogue first listed it (epoch seconds), for "Newest first". */
   created_at?: number;
@@ -81,7 +81,7 @@ export { CATALOGUE_CHANGED_EVENT };
 let catalogueChanges = 0;
 if (typeof window !== 'undefined') window.addEventListener(CATALOGUE_CHANGED_EVENT, () => { catalogueChanges += 1; });
 
-export function onlyInTheApp(path: string): ApiError {
+function onlyInTheApp(path: string): ApiError {
   return new ApiError(ONLY_IN_THE_APP, 404, 'flag_off', `device-music:${path.split('?')[0]}`);
 }
 
@@ -101,7 +101,7 @@ export async function readCatalogue(cloud: Request): Promise<CatalogueSong[]> {
   return songs;
 }
 
-/** What this browser knows about where songs can play from (BF-0462-04): this device's own
+/** What this browser knows about where songs can play from: this device's own
  * connected files (`here`: song id to whether the file opens or needs permission again) and the
  * content hashes of the account's hosted copies, for a grandfathered account. Either may be absent. */
 export type AvailabilitySources = {
@@ -115,7 +115,7 @@ export type AvailabilitySources = {
   /** library.places: the Library filters, sorts and counts by where songs are kept, and each
    * row says its places (libraryPlaces.ts). Off or left out: as before. */
   places?: boolean;
-  /** Where browser mixes are kept (BF-0462-05); without it the current mix is empty. */
+  /** Where browser mixes are kept; without it the current mix is empty. */
   recipes?: RecipeStore;
   /** Harmonic matches from key profiles measured on this device (cloud.browser_harmonic);
    * without it `/discoveries` is refused as the app's alone. */
@@ -160,7 +160,7 @@ export type Availability = {
    * which is how the Library page and status know to answer by place. */
   cloud?: ReadonlyMap<number, CloudCopy>;
 };
-export const NO_AVAILABILITY: Availability = { here: new Map(), hosted: new Set() };
+const NO_AVAILABILITY: Availability = { here: new Map(), hosted: new Set() };
 
 /** Every place a song is kept, each on its own: a song can be on this device and in the cloud
  * library at once, and on other devices too. */
@@ -227,7 +227,7 @@ export function asLibrarySong(song: CatalogueSong, known: Availability = NO_AVAI
     never: song.never === true, priority: isFirst(song.id), availability,
     // the availability line says where it is; readiness only says how far analysis has got
     // in a browser mix a song that plays here is ready: its transitions are worked out from the
-    // audio as the mix plays, so nothing has to be measured first (BF-0462-05)
+    // audio as the mix plays, so nothing has to be measured first
     // ADR-0475 I83: a song another open device holds plays there, so it can be played, added
     // and started from here, on that device
     readiness: song.set_aside
@@ -256,7 +256,7 @@ function measuredOf(facts: Measured | undefined) {
 
 /** library.album_year: by album (then title), or by year oldest first (then album); a song with
  * no album or year goes after every one that has one. Null for any other sort. */
-export function albumYearSorter(sort: string): ((one: CatalogueSong, other: CatalogueSong) => number) | null {
+function albumYearSorter(sort: string): ((one: CatalogueSong, other: CatalogueSong) => number) | null {
   const byName = (one: CatalogueSong, other: CatalogueSong) => one.title.localeCompare(other.title) || one.id - other.id;
   const album = (song: CatalogueSong) => (song.album ?? '').trim();
   const byAlbum = (one: CatalogueSong, other: CatalogueSong) => {
@@ -342,7 +342,7 @@ export function mergeSongs(kept: readonly CatalogueSong[], device: readonly Cata
 export const EMPTY_MIX: MixData = { mix: [], name: 'Current mix', can_undo: false };
 
 /** The mix with each song's tempo, key and energy as the account measured them (the member's own
- * tempo and key first), where the row has none: the energy horizon draws these (T-20261126-bfec).
+ * tempo and key first), where the row has none: the energy horizon draws these.
  * A song the account has not measured keeps nothing, never a guess. */
 export function withMeasured(mix: MixData, measured: ReadonlyMap<number, Measured> | undefined): MixData {
   if (!measured?.size || !mix.mix.length) return mix;
@@ -526,7 +526,7 @@ export function deviceMusicRequest(cloud: Request, sources: AvailabilitySources 
   // music on this device (asked each time, so a flag decided later still counts)
   const discoveryFamily = sources.tonal || sources.workspaceId ? discoveriesFamily({
     ...sources.tonal,
-    // T-20261126-9a31: the account's own sweep over what was measured, in spare time
+    // The account's own sweep over what was measured, in spare time
     account: sources.workspaceId ? accountDiscoveries(cloud, sources.workspaceId) : undefined,
     songs: async () => {
       const list = await songs();
@@ -551,12 +551,12 @@ export function deviceMusicRequest(cloud: Request, sources: AvailabilitySources 
     : null;
   // Word connections (discover.word_links): answers nothing while that flag is off
   const links = linksFamily(cloud, sources.recipes, playable);
-  // T-20261126-ed4c: the Desktop's song search, and measuring first or paused on this device
+  // The Desktop's song search, and measuring first or paused on this device
   const library = libraryFamily({
     rows: async () => { const list = await songs(); const known = await availability(list); return list.map((song) => asLibrarySong(song, known)); },
     measuring: () => flagListed('cloud.browser_harmonic'),
   });
-  // T-20261126-96d3: a mix saved as a file on this device, with the transitions playback plays
+  // A mix saved as a file on this device, with the transitions playback plays
   const exports = sources.workspaceId ? exportFamily({
     workspaceId: sources.workspaceId,
     cloud,
@@ -569,14 +569,14 @@ export function deviceMusicRequest(cloud: Request, sources: AvailabilitySources 
     heldBy: (songId) => { const where = holdersNow()?.(songId); return where?.online[0] ?? where?.before[0] ?? null; },
     inCloud: sources.hosted ? async (songIds) => ownCloudCopies((await grouped()).files, songIds, sources.cloudCopy) : undefined,
   }) : null;
-  // T-20261126-827e: the Seam Inspector's reads, from the transitions this device made
+  // The Seam Inspector's reads, from the transitions this device made
   const adapted = async <T,>(path: string, init?: RequestInit): Promise<T> => {
     const method = (init?.method ?? 'GET').toUpperCase();
     const [route, query = ''] = path.split('?');
     const workspaceId = sources.workspaceId;
     const exportAnswer = exports?.answer(method, route, new URLSearchParams(query), init);
     if (exportAnswer) return (await exportAnswer) as T;
-    // T-20261126-bfec: the mix's rows carry each song's tempo, key and energy from the account
+    // The mix's rows carry each song's tempo, key and energy from the account
     if (workspaceId && method === 'GET' && route === '/mix') {
       const mix = withMeasured(await answered<MixData>(path, init), await factsNow());
       return (inspectorOn() ? withInspection(mix, workspaceId, cloud) : mix) as Promise<T>;

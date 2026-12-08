@@ -25,7 +25,7 @@ OPENERS = 5
 shortlist size (`vibes._opening_song`)."""
 
 
-def _artist(song: SongInfo) -> str:
+def lead_artist(song: SongInfo) -> str:
     return clean_artist(song.artist).casefold()
 
 
@@ -51,7 +51,7 @@ def strong_opening(
             (
                 handoff_quality(song, other, riders)
                 for other in found
-                if other.id != song.id and _artist(other) != _artist(song)
+                if other.id != song.id and lead_artist(other) != lead_artist(song)
             ),
             default=-1.0,
         )

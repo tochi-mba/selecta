@@ -113,7 +113,7 @@ export function MyMixes({ mix, mixName, now, player, setView, notify, openDraft,
 
   const on = useFlags();
   const showDrafts = !suppressDrafts && on('drafts');
-  // SF-0204-02: one primary action. Continue editing leads when offered, then the drafts (first Edit or
+  // One primary action. Continue editing leads when offered, then the drafts (first Edit or
   // Start your first draft), and the current mix only when drafts are off.
   const continuing = !!recent && on('mymixes.continue_working') && on('editor');
   return (

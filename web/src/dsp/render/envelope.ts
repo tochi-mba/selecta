@@ -89,7 +89,7 @@ export function onsetOffset(reference: Float32Array, other: Float32Array, reach 
 }
 
 /** `_stretch_lag`: windows of the actual envelope slid against the expected one. */
-export function stretchLag(reference: Float64Array, actual: Float32Array, window = 2.0, hop = 0.5): { centres: number[]; lags: number[] } {
+function stretchLag(reference: Float64Array, actual: Float32Array, window = 2.0, hop = 0.5): { centres: number[]; lags: number[] } {
   const reach = Math.trunc(0.09 / ENV_HOP_TIME);
   const width = Math.trunc(window / ENV_HOP_TIME);
   const step = Math.trunc(hop / ENV_HOP_TIME);
@@ -128,7 +128,7 @@ const SINC_PHASES = 256;
 let sincTable: Float32Array | null = null;
 
 /** `_sinc_table`: 256 phases of a 16-tap Kaiser (beta 8.6) windowed sinc, each summing to 1. */
-export function sincKernels(): Float32Array {
+function sincKernels(): Float32Array {
   if (sincTable) return sincTable;
   const half = SINC_TAPS / 2;
   const window = kaiser(SINC_TAPS * 64 + 1, 8.6);

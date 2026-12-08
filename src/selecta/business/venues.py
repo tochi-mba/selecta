@@ -1,4 +1,4 @@
-"""Venues: an organisation's physical sites (ADR-0442, BZ-0442-02).
+"""Venues: an organisation's physical sites (ADR-0442).
 
 Every query names `workspace_id` itself, as well as running under row-level security, so a venue
 of another organisation looks missing. Archiving keeps every row and sets `purge_after` 90 days
@@ -164,4 +164,4 @@ def archive(conn: Connection, workspace_id: str, venue_id: str, *, now: int) -> 
 
 
 # The name the routes call; `list_venues` avoids shadowing the builtin inside this module.
-list = list_venues  # noqa: A001
+list = list_venues

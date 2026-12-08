@@ -3,7 +3,7 @@ import { feelCalm } from '../feel/root';
 import { flagOn } from '../flags';
 import { prefs } from '../state/prefs';
 
-/** Moving between pages (SF-0208-07, ADR-0477 FL-0477-03), using the browser's View Transitions API.
+/** Moving between pages (ADR-0477 FL-0477-03), using the browser's View Transitions API.
  *
  * It stays out of the way: it only runs when the browser has the API, the motion choice is
  * Expressive, the computer hasn't asked for reduced motion, the device is not in low power and
@@ -23,7 +23,7 @@ export type NavDirection = 'forward' | 'back' | 'up' | 'down' | 'jump';
 /** An element on the page being left, and the name it shares with one on the page being opened. */
 export type SharedElement = readonly [Element, string];
 
-export type SceneOptions = {
+type SceneOptions = {
   direction?: NavDirection;
   /** Asked only when a transition will run: null when the new page can be drawn at once, or a
    * promise for its code. The swap waits for it, but never longer than READY_WAIT_MS. */

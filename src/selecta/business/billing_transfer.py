@@ -1,4 +1,4 @@
-"""Moving a venue to another organisation (ADR-0447 BZ-0447-11).
+"""Moving a venue to another organisation (ADR-0447).
 
 The source owner (or admin) proposes; an owner or admin of the receiving organisation consents
 in their own workspace. The move happens at the source subscription's next period boundary (at

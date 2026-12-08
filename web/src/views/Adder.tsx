@@ -2,7 +2,8 @@ import { CSSProperties, KeyboardEvent, useCallback, useContext, useEffect, useRe
 import { Suggestion } from '../api';
 import { useApi } from '../requestContext';
 import { analysingWords, askedToAnalyse } from '../lib';
-import { Action, Problem, Skeleton } from '../ui/controls';
+import { Action, Problem } from '../ui/controls';
+import { Skeleton } from '../ui/Skeleton';
 import { TransitionsWorkedOutLive } from './liveTransitions';
 import { PLAYS_HERE_REASONS } from '../cloud/deviceMusicMixes';
 import { cloudLibraryInShell, cloudOnlyOpen } from '../cloud/musicHomes';

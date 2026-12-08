@@ -1,4 +1,4 @@
-"""Organisations: workspaces of kind `business` (ADR-0442, BZ-0442-01).
+"""Organisations: workspaces of kind `business` (ADR-0442).
 
 Connection-first: the caller owns the transaction. An organisation is created in a system
 transaction (no workspace set yet); later reads run inside the organisation's own transaction.

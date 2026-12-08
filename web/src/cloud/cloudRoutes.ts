@@ -11,10 +11,10 @@ import type { Page } from './api';
 
 export const ACCOUNT_STATES_FLAG = 'cloud.account_states';
 
-export type CloudRoute = { path: string; page: Page };
+type CloudRoute = { path: string; page: Page };
 
 /** Every page address, canonical first. `/uploads` was answered by the old matching, so it stays. */
-export const CLOUD_ROUTES: readonly CloudRoute[] = [
+const CLOUD_ROUTES: readonly CloudRoute[] = [
   { path: '/', page: 'home' },
   { path: '/listen', page: 'listen' },
   { path: '/library', page: 'library' },
@@ -25,24 +25,24 @@ export const CLOUD_ROUTES: readonly CloudRoute[] = [
 ];
 
 /** The path without trailing slashes (the root stays `/`). */
-export function normalizePath(pathname: string): string {
+function normalizePath(pathname: string): string {
   const trimmed = pathname.replace(/\/+$/, '');
   return trimmed === '' ? '/' : trimmed;
 }
 
 /** The page an address names, or null when no page has that address. */
-export function routeFor(pathname: string): Page | null {
+function routeFor(pathname: string): Page | null {
   const path = normalizePath(pathname);
   return CLOUD_ROUTES.find((route) => route.path === path)?.page ?? null;
 }
 
 /** The staff console and its own pages: `/admin` or `/admin/...`, never `/administer`. */
-export function isAdminPath(pathname: string): boolean {
+function isAdminPath(pathname: string): boolean {
   const path = normalizePath(pathname);
   return path === '/admin' || path.startsWith('/admin/');
 }
 
-export type Resolved = { kind: 'page'; page: Page } | { kind: 'admin' } | { kind: 'not-found'; path: string };
+type Resolved = { kind: 'page'; page: Page } | { kind: 'admin' } | { kind: 'not-found'; path: string };
 
 /** What an address shows: a page, the staff console, or not found. */
 export function resolveRoute(pathname: string): Resolved {

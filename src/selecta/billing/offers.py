@@ -1,4 +1,4 @@
-"""What SelectaDJ sells beside the plans (PR #210 Phase 6): storage add-ons, the Party Night Pass
+"""What SelectaDJ sells beside the plans: storage add-ons, the Party Night Pass
 and the named Lucy packs.
 
 - **Storage add-ons** (100, 250 and 500 GB, monthly or yearly) are a second item on the plan's
@@ -11,7 +11,7 @@ and the named Lucy packs.
   (`billing.party_pass`).
 - **Lucy packs** (Boost and Marathon) are sold on the existing prepaid path (`lucy_packs`,
   `SELECTA_STRIPE_PACK_PRICES`, flag `lucy.extra_usage`). Their units here are proposals for the
-  owner (T-20261125-4771); the catalogue in the setting is what is sold.
+  owner; the catalogue in the setting is what is sold.
 
 Amounts here are the built-in prices the pages print. No price is created here and Stripe is
 never asked: the Stripe price ids come from `SELECTA_STRIPE_OFFER_PRICES`, a JSON object of
@@ -21,9 +21,7 @@ price ids, for example `{"price_a": {"offer": "storage_100", "interval": "month"
 
 from __future__ import annotations
 
-import json
 import logging
-import os
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from typing import Any
@@ -33,7 +31,7 @@ from sqlalchemy.engine import Connection
 
 from selecta.billing import plans
 from selecta.billing.schema import subscriptions
-from selecta.billing.stripe_sync import PricePlan, stripe_id
+from selecta.billing.stripe_sync import PricePlan, priced_setting, stripe_id, subscription_items
 
 log = logging.getLogger(__name__)
 
@@ -95,7 +93,7 @@ class PackOffer:
     pence: int
     # Usage units (millionths of a US dollar of Lucy). A proposal sized so a fully spent pack
     # keeps about half its price after VAT and fees (`usage.unit_economics`); the owner sets
-    # the real ones (T-20261125-4771) in SELECTA_STRIPE_PACK_PRICES.
+    # the real ones in SELECTA_STRIPE_PACK_PRICES.
     units: int
 
 
@@ -139,15 +137,11 @@ def parse_offer_prices(data: Any) -> dict[str, OfferPrice]:
 
 def offer_prices(environ: Mapping[str, str] | None = None) -> dict[str, OfferPrice]:
     """The offers on sale. Empty when the setting is unset, empty or does not parse."""
-    # lucy_packs.catalogue reads its own setting the same way, with its own parser and warning
-    raw = (os.environ if environ is None else environ).get(PRICES_ENV, "").strip()
-    if not raw:
-        return {}
-    try:
-        return parse_offer_prices(json.loads(raw))
-    except (ValueError, TypeError):
+    found = priced_setting(PRICES_ENV, parse_offer_prices, environ)
+    if found is None:
         log.warning("%s does not parse; no add-on or pass is on sale.", PRICES_ENV)
         return {}
+    return found
 
 
 def price_id_for(
@@ -192,14 +186,10 @@ class HeldAddon:
     subscription_id: str | None
 
 
-def _items(sub: Mapping[str, Any]) -> list[Mapping[str, Any]]:
-    return list((sub.get("items") or {}).get("data") or [])
-
-
 def addon_in(sub: Mapping[str, Any], prices: Mapping[str, OfferPrice]) -> HeldAddon | None:
     """The storage add-on on one Stripe subscription, the largest when it somehow has two."""
     best: HeldAddon | None = None
-    for item in _items(sub):
+    for item in subscription_items(sub):
         price_id = stripe_id(item.get("price") or item.get("plan"))
         price = prices.get(price_id or "")
         addon = ADDONS_BY_ID.get(price.offer) if price else None

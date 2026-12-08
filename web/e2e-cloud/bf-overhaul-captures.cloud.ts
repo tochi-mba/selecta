@@ -35,7 +35,7 @@ test('hosted Cloud pages on the legacy rail', async ({ page, request }) => {
   await signedIn(page, request, listener('bf-capture'), { songs: 2 });
   for (const [name, path] of [['cloud-home', '/'], ['cloud-library', '/library'], ['cloud-upload', '/upload'], ['cloud-account', '/account'], ['cloud-billing', '/account/billing']] as const) {
     await page.goto(path);
-    await expect(page.getByRole('navigation', { name: 'Cloud workspace' })).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
     await capture(page, name);
   }
 });

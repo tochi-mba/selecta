@@ -86,7 +86,6 @@ trace.zip
 *.log
 .last-run.json
 web/dist*/
-!web/dist-cloud-e2e/.gitkeep
 
 # Local scratch, editor backups, and temporary verification artifacts
 *.tmp

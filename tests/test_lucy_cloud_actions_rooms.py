@@ -8,7 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 from cloud_party import ALICE, auth
-from test_lucy_cloud_actions import Events, Turn, _plan
+from support.lucy_cloud_actions import Events, Turn, _plan
 
 from selecta import flags
 from selecta.lucy import cloud_actions, cloud_cards, cloud_ops, cloud_port

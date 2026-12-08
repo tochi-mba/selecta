@@ -68,12 +68,11 @@ def _device_of(conn: Connection, workspace_id: str, device_id: str | None) -> st
     """The chooser's device id when it is a signed-in device of this workspace; else nothing."""
     if not device_id:
         return None
-    found = conn.execute(
+    return conn.execute(
         sa.select(playback_devices.c.id)
         .where(playback_devices.c.workspace_id == workspace_id)
         .where(playback_devices.c.id == device_id)
     ).scalar()
-    return found
 
 
 def _write(conn: Connection, workspace_id: str, mix_id: str | None, device: str | None) -> dict:

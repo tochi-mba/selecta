@@ -285,7 +285,7 @@ def job_key(
 
 
 def zone_fair_order(rows: list, key=None, served: dict | None = None) -> list:
-    """One account's jobs in claim order with its zones taking turns (ADR-0443 BZ-0443-10).
+    """One account's jobs in claim order with its zones taking turns (ADR-0443).
 
     Within an urgency, each zone's jobs keep `job_key` order (deadline, line, age) and the zones
     interleave: every zone's first job, then every zone's second, and so on; jobs with the same

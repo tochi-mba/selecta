@@ -11,8 +11,8 @@
 
 import { HTDEMUCS_MODEL } from './model';
 
-export const STEM_INPUT_NAME = 'mix';
-export const STEM_OUTPUT_NAME = 'stems';
+const STEM_INPUT_NAME = 'mix';
+const STEM_OUTPUT_NAME = 'stems';
 
 /** The subset of onnxruntime-web this code touches, so tests can stand in for it. */
 export interface OrtTensorLike {

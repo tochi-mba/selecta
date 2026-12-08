@@ -1,4 +1,4 @@
-/** Spectral-flux onset detection (ADR-0459 Tier 2, BF-0459-03).
+/** Spectral-flux onset detection (ADR-0459 Tier 2).
  *
  * Frames the signal (default 1024-sample Hann frames, 256-sample hop), takes the magnitude
  * spectrum from the dependency-free FFT, log-compresses it, and sums the positive per-bin
@@ -13,10 +13,10 @@ import { realMagnitudeSpectrum } from '../fft';
 
 export const ONSETS_IMPLEMENTATION = 'spectral-flux-onsets-v1';
 
-export const DEFAULT_FRAME_SIZE = 1024;
-export const DEFAULT_HOP_SIZE = 256;
+const DEFAULT_FRAME_SIZE = 1024;
+const DEFAULT_HOP_SIZE = 256;
 
-export interface OnsetOptions {
+interface OnsetOptions {
   /** Power-of-two analysis frame length in samples. Default 1024. */
   frameSize?: number;
   /** Hop between frames in samples. Default 256. */
@@ -88,7 +88,7 @@ export function detectOnsets(
 
 /** Local maxima above an adaptive threshold (mean + half a standard deviation), at least
  * 50 ms apart. */
-export function pickPeaks(flux: Float32Array, hopSeconds: number): number[] {
+function pickPeaks(flux: Float32Array, hopSeconds: number): number[] {
   if (flux.length < 3) {
     return [];
   }

@@ -1,17 +1,18 @@
-// The SelectaDJ for Business pricing page (ADR-0441 BZ-0441-04, -05). CloudApp shows it at
+// The SelectaDJ for Business pricing page (ADR-0441). CloudApp shows it at
 // `/business/pricing` only when the server says `business.signups` is on for this account (named
 // pilots until Gate S); off, the address is not found and nothing here is fetched. It shows the
 // per-venue price ex VAT, extra zones and seats, the annual price, the volume discount, the
 // Enterprise threshold and a live total for N venues, M zones and S seats, plus the product
 // boundary: own music, own licences, no audio to guests, personal and business kept apart.
 
+import { money } from '../../ui/amounts';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import type { Api } from '../../cloud/api';
 import { INDICATOR_CLASS, useSlidingIndicator } from '../../feel/indicator';
 import { RollingCount } from '../../views/feelPieces';
 import { useWorkProfile } from '../feelBits';
 import { BOUNDARY_COPY, PRICING_COPY as COPY } from '../copy/pricing';
-import { Currency, Interval, money, Pricing, quote } from './pricingTotal';
+import { Currency, Interval, Pricing, quote } from './pricingTotal';
 
 type Load = { state: 'loading' } | { state: 'failed' } | { state: 'ready'; pricing: Pricing };
 
@@ -40,7 +41,7 @@ function NumberField({ label, value, min, onChange }: { label: string; value: nu
   );
 }
 
-export function Calculator({ pricing }: { pricing: Pricing }) {
+function Calculator({ pricing }: { pricing: Pricing }) {
   const [venues, setVenues] = useState(1);
   const [zones, setZones] = useState(1);
   const [seats, setSeats] = useState(3);

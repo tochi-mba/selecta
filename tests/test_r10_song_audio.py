@@ -15,11 +15,10 @@ from pathlib import Path
 import numpy as np
 import pytest
 import soundfile as sf
-from fastapi.testclient import TestClient
-from test_r8d_backend_speed import _library
+from support.desktop_api import desktop_client
+from support.r8d_backend_speed import _library
 
 from selecta import cache_care, flags, song_audio, stems
-from selecta.api import create_app
 from selecta.config import SAMPLE_RATE, Settings
 
 SECONDS = 2.0
@@ -63,7 +62,7 @@ def decodes(monkeypatch) -> list[str]:
 
 @pytest.fixture
 def client(settings, conn, tmp_path):
-    return TestClient(create_app(settings, tmp_path / "no-web"))
+    return desktop_client(settings, tmp_path / "no-web")
 
 
 def test_the_first_answer_carries_a_strong_tag_and_is_cached(client, settings, decodes):

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { scriptSeam, type SeamAbilities } from '../../dsp/seamScript';
 import type { TrackTiming } from '../../dsp/seams';
-import { blendWords, clock, fadeReason, keyRelation, type SongReading } from './blendWords';
+import { clock } from '../../lib';
+import { blendWords, fadeReason, keyRelation, type SongReading } from './blendWords';
 
 // The words are read off a schedule the real seam script made (dsp/seamScript.ts), so a change
 // there that these lines would misdescribe fails here.

@@ -1,6 +1,6 @@
 """One device cookie per workspace, so a browser in two workspaces never sends the wrong id.
 
-ADR-0442 (BZ-0442-07): a person can use SelectaDJ in their personal workspace and in an
+ADR-0442: a person can use SelectaDJ in their personal workspace and in an
 organisation from the same browser. Each workspace registers its own device row, so the HttpOnly
 fallback cookie is named per workspace: `selecta_device_` plus the first 12 hex characters of
 the SHA-256 of the workspace id. The id in a request body always wins over any cookie.

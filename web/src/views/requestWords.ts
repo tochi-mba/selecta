@@ -26,11 +26,11 @@ export type RequestRow = {
 
 export type Playback = {
   mix: MixItem[]; player: PlayerLike; onMix: (data: MixData) => void;
-  /** T-20261125-4891: this tab's own player makes the sound (not a remote for another speaker). */
+  /** This tab's own player makes the sound (not a remote for another speaker). */
   audible?: boolean;
 };
 
-/** T-20261125-4891: a hidden tab may join a ready request only while it is the tab people hear:
+/** A hidden tab may join a ready request only while it is the tab people hear:
  * its own player, playing (`requests.join_while_hidden`). A remote or a paused tab waits. */
 export function mayJoinWhileHidden(playback: Playback | undefined, flagged: boolean): boolean {
   return flagged && Boolean(playback?.audible) && playback?.player.state.phase === 'playing';
@@ -52,7 +52,7 @@ export const GROUP_ORDER: Record<Stage, number> = {
   in_mix: 5,
 };
 export const EXTRA_WORDS: Record<number, string> = { 1: 'one extra song', 2: 'two extra songs', 3: 'three extra songs' };
-export type RequestGroup = 'choice' | 'coming' | 'preparing' | 'waiting';
+type RequestGroup = 'choice' | 'coming' | 'preparing' | 'waiting';
 export const GROUP_WORDS: Record<RequestGroup, { title: string; detail: string }> = {
   choice: { title: 'Needs your choice', detail: 'Nothing joins until you approve or decline the proposed route.' },
   coming: { title: 'Coming up', detail: 'These routes are ready and will join when their guarded position is still valid.' },

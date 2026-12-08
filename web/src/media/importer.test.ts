@@ -3,8 +3,8 @@ import { assertNoPath } from './identity';
 import { FIRST_BATCH, isAudioName, runImport } from './importer';
 import type { ImportEvent, TagReader } from './importer';
 import { MediaStore } from './store';
-import { bytesFile, captureRequest, fakeDirectory, fakeHandle } from './testFixtures';
-import type { CapturedCall } from './testFixtures';
+import { bytesFile, captureRequest, fakeDirectory, fakeHandle } from '../test/mediaFixtures';
+import type { CapturedCall } from '../test/mediaFixtures';
 
 /** Tags straight from the filename stem, with no duration probe, so tests stay instant. */
 const tagsFromName: TagReader = async (file) => ({ title: file.name.replace(/\.[^.]+$/, ''), artist: 'Test Artist', duration_s: 1 });

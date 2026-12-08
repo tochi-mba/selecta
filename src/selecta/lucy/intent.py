@@ -174,7 +174,7 @@ class Constraint:
 
     @staticmethod
     def from_dict(data: dict) -> Constraint:
-        known = {name for name in Constraint.__dataclass_fields__}
+        known = set(Constraint.__dataclass_fields__)
         return Constraint(**{key: value for key, value in data.items() if key in known})
 
 
@@ -364,23 +364,23 @@ def contradictions(rules: list[Constraint]) -> list[dict]:
     problems: list[dict] = []
     excluded = {rule.target for rule in live if rule.kind == "exclude_artist"}
     for rule in live:
-        if rule.kind in {"include_artist", "include_song", "start_with", "end_with"}:
-            if str(rule.value).casefold() in excluded:
-                problems.append({
-                    "rules": [rule.id],
-                    "text": f"“{rule.value}” is both wanted and ruled out.",
-                })
+        wanted = rule.kind in {"include_artist", "include_song", "start_with", "end_with"}
+        if wanted and str(rule.value).casefold() in excluded:
+            problems.append({
+                "rules": [rule.id],
+                "text": f"“{rule.value}” is both wanted and ruled out.",
+            })
     counts = [rule for rule in live if rule.kind == "count"]
     starts = [rule for rule in live if rule.kind == "start_with"]
     ends = [rule for rule in live if rule.kind == "end_with"]
     if counts and starts and ends:
-        if counts[0].value == 1 and starts[0].value.casefold() != ends[0].value.casefold():
+        same = starts[0].value.casefold() == ends[0].value.casefold()
+        if counts[0].value == 1 and not same:
             problems.append({
                 "rules": [counts[0].id, starts[0].id, ends[0].id],
                 "text": "One song can't both start and end on different songs.",
             })
-    if counts and starts and ends and counts[0].value > 1:
-        if starts[0].value.casefold() == ends[0].value.casefold():
+        if counts[0].value > 1 and same:
             problems.append({
                 "rules": [starts[0].id, ends[0].id],
                 "text": "A mix can't start and end on the same song without repeating it.",

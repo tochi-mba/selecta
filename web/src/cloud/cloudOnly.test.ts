@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fakeIndexedDb, type FakeIndexedDb } from '../media/fakeIndexedDb';
+import { fakeIndexedDb, type FakeIndexedDb } from '../test/fakeIndexedDb';
 import { bytesSha256 } from '../media/identity';
 import { runImport, type TagReader } from '../media/importer';
 import { makeCoexistingResolver, makeResolver } from '../media/resolve';
 import { mediaDbName, MediaStore, resetLegacyDisposalForTests, type StoredSong } from '../media/store';
-import { bytesFile, captureRequest, fakeDirectory, fakeHandle } from '../media/testFixtures';
+import { bytesFile, captureRequest, fakeDirectory, fakeHandle } from '../test/mediaFixtures';
 import { answerOtherDevices, cloudOnlyFacts, otherDevicesAnswer, otherDevicesQuestion, playFromThisDeviceAgain } from './cloudOnly';
 
 // Playing a song from the cloud library only on this device (cloud.move_to_cloud, plan 6d): the

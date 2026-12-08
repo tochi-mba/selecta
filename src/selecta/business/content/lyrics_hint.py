@@ -1,4 +1,4 @@
-"""The "Worth checking" list (ADR-0450, BZ-0450-05).
+"""The "Worth checking" list (ADR-0450).
 
 Songs whose available lyrics contain words on a review list are listed for a person to check.
 This never sets a flag: a false "clean" is the worst error a venue can suffer, so a hint only

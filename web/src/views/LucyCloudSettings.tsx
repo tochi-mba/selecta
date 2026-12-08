@@ -1,10 +1,12 @@
+import type { Request } from '../api';
 import { accountFlagOn, flagOn, type FlagId } from '../flags';
 import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import type { DataClass, PhaseName, Phases } from '../lucy/types';
 import { PHASES } from './LucySettings';
 import '../styles/lucy.css';
 import { Badge, Notice, SettingsCard } from '../cloud/AccountLayout';
-import { Action, Skeleton } from '../ui/controls';
+import { Action } from '../ui/controls';
+import { Skeleton } from '../ui/Skeleton';
 import { dateWords } from '../ui/format';
 import { LUCY_TURNS_EVENT } from '../cloud/eventNames';
 import { LUCY_USAGE_EVENT, windowsOf, type LucyMonth, type LucyWindows } from '../cloud/lucyUsage';
@@ -21,7 +23,7 @@ import { LucyMonthMeter, LucyUsageMeter } from './LucyUsageMeter';
 
 /** Cloud's phases: the shared ones, and `auto_apply` (lucy.actions), which the server sends when
  * Lucy's actions are on: "Apply my mix changes without asking", off unless chosen. */
-export type CloudPhases = Phases & { auto_apply?: boolean };
+type CloudPhases = Phases & { auto_apply?: boolean };
 
 export type CloudLucy = {
   enabled: boolean;
@@ -38,7 +40,6 @@ export type CloudLucy = {
   usage_cutover?: { at: number; time_zone: string };
 };
 
-type Request = <T>(path: string, init?: RequestInit) => Promise<T>;
 
 /** A failure in words a person can use: a server's bare "Internal Server Error" (or no words at
  * all) said nothing, so it is said plainly; a reason the server gave on purpose is kept. */

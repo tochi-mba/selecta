@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { copyServer, writeCopy, type CopyAnswer, type CopyFolder, type CopyRequest } from './uploadCopyWorker';
 
-// Device copies in Safari before 26 (T-20261130-d667): the page has no writable stream for its
+// Device copies in Safari before 26: the page has no writable stream for its
 // private storage there, so a module worker writes each copy with a sync access handle.
 
 /** A private file system in memory. `sync`: files give a sync access handle (Safari 15.2 and

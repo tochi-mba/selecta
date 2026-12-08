@@ -1,3 +1,4 @@
+import type { Request } from '../api';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { houseTab } from './audioTab';
 import { extrapolate, type SessionState } from './playbackWire';
@@ -8,10 +9,9 @@ import { extrapolate, type SessionState } from './playbackWire';
 // action (ADR-0461) and answers. The asker shows exactly what it was told, and never says sound
 // started: that is believed only when the session shows the device as speaker and playing.
 
-type Request = <T>(path: string, init?: RequestInit) => Promise<T>;
 
-/** The ask as the workspace event stream delivers it (`playback.start_ask`). */
-/** `move`: ADR-0475 I85, take the music over from the device playing, not only start when free. */
+/** The ask as the workspace event stream delivers it (`playback.start_ask`).
+ * `move`: ADR-0475 I85, take the music over from the device playing, not only start when free. */
 export type StartAsk = { ask_id: string; target_device_id: string; target_name: string; asker_device_id: string; asker_name: string; mix_id: string | null; move?: boolean; expires_at: number };
 /** What the asked device said (`playback.start_answer`). */
 export type StartResult = 'starting' | 'needs_music' | 'needs_gesture' | 'no_mix' | 'declined';
@@ -20,12 +20,12 @@ export type StartAnswer = { ask_id: string; asker_device_id: string; target_devi
 /** Fired on window by the Cloud event stream (CloudApp) for each ask and each answer. */
 export const START_ASK_EVENT = 'selecta-start-ask';
 export const START_ANSWER_EVENT = 'selecta-start-answer';
-/** How long the asker waits for any answer before saying the device did not answer. */
-/** ADR-0475 A1: a device that does not answer in this long (asleep, a locked phone) is not
+/** How long the asker waits for any answer before saying the device did not answer.
+ * ADR-0475 A1: a device that does not answer in this long (asleep, a locked phone) is not
  * usable for this attempt; the rule moves on. */
 export const START_ASK_WAIT_MS = 8_000;
 /** How long "Starting on {device}" may stand before the asker stops claiming even that. */
-export const STARTING_WAIT_MS = 20_000;
+const STARTING_WAIT_MS = 20_000;
 /** B14: how long the asker waits for that tap before saying the device didn't answer. */
 export const TAP_WAIT_MS = 60_000;
 

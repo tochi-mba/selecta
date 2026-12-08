@@ -1,10 +1,13 @@
+import { thisDeviceId } from '../storage';
+import { jsonInit } from '../api';
 import type { MixData, Request } from '../api';
+import { warnFailed } from '../errors';
 import { accountRequestsOn } from './accountRequests';
-import { reportingOn, thisDevice } from './seamReports';
+import { reportingOn } from './seamReports';
 import { prepareRequestSeams } from './studioWiring';
 
 /** Where the account would put a waiting request, and its transitions made on this device
- * (T-20261126-a246; docs/engineering/engine-store-requests.md "What ready means in Cloud").
+ * (docs/engineering/engine-store-requests.md "What ready means in Cloud").
  *
  * With `cloud.brain`, `cloud.account_mixes` and `cloud.device_render`, the request look goes to
  * the account (`POST /requests/consider?device_id=`), which plans each waiting request's place
@@ -50,7 +53,7 @@ function playbackOf(body: Partial<Playback>): Playback | null {
   return { order, position: Number(position), phase, seconds_left: left };
 }
 
-export type AccountPlacements = {
+type AccountPlacements = {
   /** The account's look for this playback, with each placement's transitions asked of this
    * device's studio; null when it is off or can't be had. */
   look: (body: Partial<Playback>) => Promise<Look | null>;
@@ -59,8 +62,8 @@ export type AccountPlacements = {
 };
 
 export function accountPlacements(cloud: Request, workspaceId: string): AccountPlacements {
-  const device = () => (placingOn() ? thisDevice(workspaceId) : null);
-  const post = <T,>(path: string, body: unknown) => cloud<T>(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const device = () => (placingOn() ? thisDeviceId(workspaceId) : null);
+  const post = <T,>(path: string, body: unknown) => cloud<T>(path, jsonInit('POST', body));
   return {
     look: async (body) => {
       const id = device();
@@ -75,7 +78,8 @@ export function accountPlacements(cloud: Request, workspaceId: string): AccountP
           .flatMap((row) => (row.seams_needed ?? []).map(({ a, b }) => ({ a, b })));
         void prepareRequestSeams(workspaceId, pairs).catch(() => 0);
         return { requests, settled: Array.isArray(answer.settled) ? answer.settled : [] };
-      } catch {
+      } catch (error) {
+        warnFailed('placing requests in the mix', error);
         return null;
       }
     },

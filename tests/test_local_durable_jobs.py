@@ -12,11 +12,10 @@ import threading
 import time
 
 import pytest
-from fastapi.testclient import TestClient
 from mix_helpers import _song_row
+from support.desktop_api import desktop_client
 
 from selecta import db, flags, jobs, mix
-from selecta.api import create_app
 from selecta.config import ANALYSIS_VERSION, Settings
 from selecta.scheduling.policy import LATER, REQUEST
 from selecta.seams import SeamStore
@@ -315,7 +314,7 @@ def test_with_the_flag_off_the_app_is_unchanged(tmp_path, monkeypatch):
         mix.add_song(conn, 2)
     monkeypatch.setattr(SeamStore, "status", lambda _s, key: {"status": "rendering", "key": key})
     monkeypatch.setattr(SeamStore, "submit", lambda *_args, **_kw: None)
-    with TestClient(create_app(Settings(tmp_path), tmp_path / "no-web")) as client:
+    with desktop_client(Settings(tmp_path)) as client:
         job = client.post("/api/exports/jobs").json()
         assert job["state"] == "preparing"
         assert (tmp_path / "exports" / "jobs" / f"{job['id']}.json").exists()
@@ -332,7 +331,7 @@ def test_with_the_flag_on_exports_are_store_jobs_that_survive_a_restart(tmp_path
                         lambda _s, key: {"status": "rendering", "key": key})
     monkeypatch.setattr(DurableSeamStore, "start", lambda _s: None)
     monkeypatch.setattr(local_exports, "CHECK_EVERY_SECONDS", 0.01)
-    with TestClient(create_app(Settings(tmp_path), tmp_path / "no-web", durable=True)) as client:
+    with desktop_client(Settings(tmp_path), durable=True) as client:
         job = client.post("/api/exports/jobs", headers={"x-operation-id": "export-a1"}).json()
         assert job["state"] == "preparing" and len(job["id"]) == 32
         again = client.post("/api/exports/jobs", headers={"x-operation-id": "export-a1"}).json()
@@ -341,7 +340,7 @@ def test_with_the_flag_on_exports_are_store_jobs_that_survive_a_restart(tmp_path
             job["id"]
         ]
     assert not (tmp_path / "exports" / "jobs").exists(), "no JSON records, no process dict"
-    with TestClient(create_app(Settings(tmp_path), tmp_path / "no-web", durable=True)) as client:
+    with desktop_client(Settings(tmp_path), durable=True) as client:
         shown = client.get(f"/api/exports/jobs/{job['id']}").json()
         assert shown["state"] == "preparing", "still under way after the restart, not lost"
         assert client.delete(f"/api/exports/jobs/{job['id']}").json()["state"] == "cancelling"

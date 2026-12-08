@@ -164,15 +164,12 @@ def test_new_mix_manifest_is_valid_and_records_its_actual_source_hashes(alice_mi
     # The response adds availability to each song; the persisted contract does not.
     assert all("available" not in song for song in row.provenance["settings"]["contract"]["songs"])
     with transaction(party.engine, workspace_id) as conn:
-        hashes = {
-            asset_id: digest
-            for asset_id, digest in conn.execute(
+        hashes = dict(conn.execute(
                 sa.select(assets.c.id, assets.c.sha256).where(
                     assets.c.id.in_(alice_mix["assets"]),
                     assets.c.workspace_id == workspace_id,
                 )
-            ).tuples()
-        }
+            ).all())
     assert row.provenance["inputs"] == {
         "songs": [hashes[asset_id] for asset_id in alice_mix["assets"]],
     }

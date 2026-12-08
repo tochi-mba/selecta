@@ -19,7 +19,7 @@ from selecta.ai import allowance, registry
 from selecta.ai.allowance import ALLOWANCES, month_key, month_resets_at, try_start_turn
 from selecta.ai.registry import DEFAULT_DEPLOYMENTS, Prices, RegistryError, RequestClass, Tier
 from selecta.ai.routing import resolve
-from selecta.ai.schema import ai_concurrency, ai_spend_daily, ai_usage, insert_ignore
+from selecta.ai.schema import ai_concurrency, ai_spend_daily, ai_usage
 from selecta.ai.spend import (
     BreakerState,
     CircuitBreaker,
@@ -38,7 +38,7 @@ from selecta.ai.spend import (
     reserve,
     turn_limits,
 )
-from selecta.persistence import transaction
+from selecta.persistence import insert_ignore, transaction
 
 DEFAULTS = {deployment.id: deployment for deployment in DEFAULT_DEPLOYMENTS}
 Q, E, P, D = (RequestClass(name) for name in ("quick", "everyday", "planning", "deep_plan"))

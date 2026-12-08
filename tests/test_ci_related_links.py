@@ -4,11 +4,11 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
-from test_api_contracts import (  # noqa: F401 - pytest fixtures shared with the contract tests
-    _somewhere_for_files,
-    client,
-    conn,
-    settings,
+from support.api_contracts import (
+    fixture_client,  # noqa: F401
+    fixture_conn,  # noqa: F401
+    fixture_settings,  # noqa: F401
+    fixture_somewhere_for_files,  # noqa: F401
 )
 
 
@@ -33,7 +33,7 @@ def _fake_links(monkeypatch, found):
     )
 
 
-def test_song_filter_keeps_only_links_that_touch_that_song(client, monkeypatch):  # noqa: F811
+def test_song_filter_keeps_only_links_that_touch_that_song(client, monkeypatch):
     _fake_links(monkeypatch, [_link("blue moon", 1, 2), _link("night", 3, 4), _link("home", 5, 1)])
     shown = client.get("/api/links", params={"song": 1}).json()["links"]
     assert [(row["a"], row["b"], row["phrase"]) for row in shown] == [
@@ -44,6 +44,6 @@ def test_song_filter_keeps_only_links_that_touch_that_song(client, monkeypatch):
     assert len(every) == 3
 
 
-def test_a_song_with_no_links_gets_an_empty_list_not_someone_elses(client, monkeypatch):  # noqa: F811
+def test_a_song_with_no_links_gets_an_empty_list_not_someone_elses(client, monkeypatch):
     _fake_links(monkeypatch, [_link("night", 3, 4)])
     assert client.get("/api/links", params={"song": 6}).json()["links"] == []

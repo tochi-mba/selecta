@@ -84,7 +84,7 @@ export function MixSignature({ items, compact = false }: { items: Pick<MixItem, 
   );
 }
 
-export type SeamFamily = 'cut' | 'overlap' | 'effect' | 'words' | 'stems' | 'unknown';
+type SeamFamily = 'cut' | 'overlap' | 'effect' | 'words' | 'stems' | 'unknown';
 
 /** The type of a *known* musical move, never inferred from its title or from arbitrary analysis. */
 export function seamFamily(move: string | null | undefined): SeamFamily {
@@ -178,7 +178,7 @@ export function RouteDiagram({ songs, requestedId, state, compact = false }: {
 export function EnergyHorizon({ values, source, provisional = false, trail, onPointerDown, onPointerMove, onPointerUp, onPointerCancel, onLostPointerCapture }: {
   values: number[];
   source: 'intention' | 'measured';
-  /** SF-0243-02: being drawn right now, so not yet the saved shape. */
+  /** Being drawn right now, so not yet the saved shape. */
   provisional?: boolean;
   /** ADR-0477: the glowing stroke left while drawing (views/arcTrail.tsx), drawn under the curve. */
   trail?: import('react').ReactNode;
@@ -349,7 +349,9 @@ export function EnergyOverview({ items, selectedIndex, onSelect, playingIndex = 
 }) {
   const list = useRef<HTMLOListElement>(null);
   const [cursor, setCursor] = useState<number | null>(null);
-  useEffect(() => setCursor(null), [selectedIndex]);
+  // a new selectedIndex resets this during render, without an effect's extra pass
+  const [seenSelectedIndex, setSeenSelectedIndex] = useState(selectedIndex);
+  if (seenSelectedIndex !== selectedIndex) { setSeenSelectedIndex(selectedIndex); setCursor(null); }
   const anchor = selectedIndex >= 0 ? selectedIndex : playingIndex;
   useEffect(() => {
     // A long mix scrolls sideways here. Keep its selected (or playing) song in view without moving the page.

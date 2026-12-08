@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import and_, select
 from sqlalchemy.engine import Engine
 
+from selecta.identity.route_access import principal_of
 from selecta.identity.tokens import Claims
 from selecta.persistence import transaction
 from selecta.storage.artifacts import DEFAULT_BUCKETS, MAX_URL_TTL, Buckets
@@ -46,7 +47,7 @@ def install_routes(
     """
 
     def workspace(request: Request, claims: Claims) -> str:
-        principal = principal_for(engine, claims, request.headers.get("x-workspace-id"))
+        principal = principal_of(principal_for, engine, request, claims)
         return principal.workspace.id
 
     def storage_error(error: R2Error) -> HTTPException:

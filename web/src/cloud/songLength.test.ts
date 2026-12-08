@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { registrationOf, resetSavedLengths, saveSongLength } from './songLength';
 
-// T-20261125-8ab8: a decoded length is saved through the catalogue's own registration, once,
+// A decoded length is saved through the catalogue's own registration, once,
 // changing nothing else about the song.
 
 const row = { id: 7, content_sha256: 'a'.repeat(64), title: 'Song', artist: 'Kranium', album: null, duration_s: null, codec: 'mp4', sample_rate: 44100 };

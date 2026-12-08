@@ -1,4 +1,4 @@
-// More blocklist entries (ADR-0450, BZ-0450-06): block an artist (after seeing every spelling it
+// More blocklist entries (ADR-0450): block an artist (after seeing every spelling it
 // will match, featured credits included), an album or a library tag, for the whole organisation
 // or this venue, with an optional end date and a reason. Blocklists never relax to fill silence.
 

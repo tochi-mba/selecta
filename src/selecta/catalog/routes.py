@@ -140,7 +140,7 @@ def install_routes(
         client, name = objects()
         try:
             data = service.art_bytes(client, name, key)
-        except Exception as error:  # noqa: BLE001 - storage trouble reads as "no image"
+        except Exception as error:  # storage trouble reads as "no image"
             log.warning("Catalogue image %s unreadable: %s", art_id, type(error).__name__)
             raise HTTPException(status_code=404, detail={"code": "no_such_image"}) from error
         return Response(
@@ -177,7 +177,7 @@ def install_routes(
                 raise HTTPException(
                     status_code=400, detail={"code": "invalid_choice", "message": str(error)}
                 ) from error
-        # The cover is fetched only for a person who allows lookups (T-20261125-c9ae); otherwise
+        # The cover is fetched only for a person who allows lookups; otherwise
         # the choice is still kept, and the song shows the generated tile until a cover exists.
         queued = fetch is not None and service.queue_cover_fetch(
             engine, workspace_id, user_id, fetch)
@@ -199,7 +199,7 @@ def install_routes(
         with transaction(engine, workspace_id) as conn:
             saved = service.set_allowed(conn, user_id, body.lookups)
         if not saved:
-            # Lookups this person queued must not leave after they said no (T-20261125-c9ae).
+            # Lookups this person queued must not leave after they said no.
             service.cancel_lookups(engine, user_id)
         return {"lookups": saved}
 

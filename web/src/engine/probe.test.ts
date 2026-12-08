@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { probeCapability } from './probe';
-import { FakeAudioContext, FakeWorkletNode } from './testAudio';
+import { FakeAudioContext, FakeWorkletNode } from '../test/audio';
 
 const report = { type: 'probe-report', blocks: 32, misses: 1, sampleRate: 44100 };
 

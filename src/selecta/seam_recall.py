@@ -20,7 +20,7 @@ from pathlib import Path
 from selecta import dev_server, seam_mirror
 from selecta.config import Settings
 from selecta.engine_store.discovery import local_chord_answers
-from selecta.planner.memory import SeamMemory
+from selecta.planner_core.memory import SeamMemory
 
 MEMORY_SECONDS = 300.0
 STATUS_MEMORY_SECONDS = 300.0

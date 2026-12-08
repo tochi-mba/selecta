@@ -10,6 +10,7 @@
  * worker runs without a Worker, onnxruntime-web or OPFS.
  */
 
+import { errorText } from '../../errors';
 import { bytesSha256 } from '../../media/identity';
 import { readStemModelBytes, STEM_MODEL } from '../stems/model';
 import { loadStemRuntime, type StemBackend, type StemRuntime } from '../stems/runtime';
@@ -29,12 +30,12 @@ export interface StemSeparateRequest {
   model: StemModelRef;
 }
 
-export interface StemCancelRequest {
+interface StemCancelRequest {
   type: 'cancel';
   id: number;
 }
 
-export type StemWorkerRequest = StemSeparateRequest | StemCancelRequest;
+type StemWorkerRequest = StemSeparateRequest | StemCancelRequest;
 
 export type StemWorkerResponse =
   | { type: 'progress'; id: number; done: number; total: number }
@@ -93,7 +94,7 @@ export async function handleStemRequest(request: StemWorkerRequest, deps: StemWo
     );
   } catch (problem) {
     const wasCancelled = cancelled.has(id) || (problem instanceof Error && problem.name === 'AbortError');
-    deps.post({ type: 'error', id, error: problem instanceof Error ? problem.message : String(problem), cancelled: wasCancelled });
+    deps.post({ type: 'error', id, error: errorText(problem), cancelled: wasCancelled });
   } finally {
     cancelled.delete(id);
   }

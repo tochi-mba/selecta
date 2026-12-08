@@ -1,3 +1,5 @@
+import { changes } from '../store';
+import { errorText } from '../errors';
 import { useSyncExternalStore } from 'react';
 
 /** What's happened lately, and what can still be taken back. A toast says something once and goes
@@ -7,8 +9,8 @@ import { useSyncExternalStore } from 'react';
  * scope only the newest entry can be undone, and the older ones say why they can't yet. That is what
  * stops pressing an old Undo from quietly taking back something else. */
 
-export type ActivityTone = 'info' | 'problem';
-export type UndoState = 'available' | 'running' | 'undone' | 'failed';
+type ActivityTone = 'info' | 'problem';
+type UndoState = 'available' | 'running' | 'undone' | 'failed';
 
 export type ActivityEntry = {
   id: number;
@@ -27,10 +29,10 @@ const KEEP = 30;
 let nextId = 1;
 let entries: ActivityEntry[] = [];
 let unseen = 0;
-const listeners = new Set<() => void>();
+const listeners = changes();
 
 function changed() {
-  for (const listener of listeners) listener();
+  listeners.emit();
 }
 
 export function recordActivity(message: string, options: { tone?: ActivityTone; scope?: string | null; undo?: ActivityEntry['undo'] } = {}): number {
@@ -117,7 +119,7 @@ export async function runUndo(id: number): Promise<void> {
     if (reversed === false) throw new Error('There was no change to undo. Check the current mix before trying again.');
     patch(id, { undoState: 'undone' });
   } catch (error) {
-    const words = (error as Error).message || 'Couldn’t undo that.';
+    const words = errorText(error) || 'Couldn’t undo that.';
     patch(id, { undoState: 'failed', problem: words });
     throw error;
   } finally {
@@ -157,10 +159,7 @@ export function activityEntries(): ActivityEntry[] {
 }
 
 function subscribe(listener: () => void) {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
+  return listeners.subscribe(listener);
 }
 
 export function useActivity(): ActivityEntry[] {

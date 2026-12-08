@@ -12,7 +12,12 @@ import io
 import json
 import zipfile
 
-from test_cloud_brain_routes import ALICE, BOB, _auth, cloud  # noqa: F401 (the fixture)
+from support.cloud_brain_routes import (
+    ALICE,
+    BOB,
+    _auth,
+    fixture_cloud,  # noqa: F401
+)
 
 
 def _catalogue(client, token=ALICE) -> dict[int, dict]:
@@ -21,7 +26,7 @@ def _catalogue(client, token=ALICE) -> dict[int, dict]:
     return {song["id"]: song for song in answer.json()["songs"]}
 
 
-def test_set_aside_is_kept_apart_from_tempo_and_key(cloud):  # noqa: F811
+def test_set_aside_is_kept_apart_from_tempo_and_key(cloud):
     client, song = cloud["client"], cloud["ids"][0]
     fix = client.put(
         f"/api/song-facts/{song}/correction", headers=_auth(ALICE), json={"bpm": 121.0}
@@ -46,7 +51,7 @@ def test_set_aside_is_kept_apart_from_tempo_and_key(cloud):  # noqa: F811
     assert "set_aside" not in _catalogue(client)[song]
 
 
-def test_the_mark_is_strict_and_the_accounts_own(cloud):  # noqa: F811
+def test_the_mark_is_strict_and_the_accounts_own(cloud):
     client, song = cloud["client"], cloud["ids"][0]
     for wrong in ("no", 0, 1, "false"):
         answer = client.put(
@@ -60,7 +65,7 @@ def test_the_mark_is_strict_and_the_accounts_own(cloud):  # noqa: F811
     assert "set_aside" not in _catalogue(client)[song]
 
 
-def test_the_planner_leaves_a_set_aside_song_out(cloud):  # noqa: F811
+def test_the_planner_leaves_a_set_aside_song_out(cloud):
     client, ids = cloud["client"], cloud["ids"]
     client.put(
         f"/api/song-facts/{ids[0]}/correction", headers=_auth(ALICE), json={"is_music": False}
@@ -78,7 +83,7 @@ def test_the_planner_leaves_a_set_aside_song_out(cloud):  # noqa: F811
     assert ideas.json() == without.json()
 
 
-def test_the_export_carries_the_mark(cloud):  # noqa: F811
+def test_the_export_carries_the_mark(cloud):
     client, song = cloud["client"], cloud["ids"][0]
     client.put(f"/api/song-facts/{song}/correction", headers=_auth(ALICE), json={"is_music": False})
     answer = client.get("/api/account/export", headers=_auth(ALICE))

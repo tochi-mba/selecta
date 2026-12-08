@@ -1,3 +1,5 @@
+import { countOf } from '../ui/format';
+import { errorText } from '../errors';
 import { FormEvent, ReactNode, useState } from 'react';
 import { AdminError, Reading, when } from './adminApi';
 import { ActionButton, careful, REASONS, useConsole, write } from './safety';
@@ -18,14 +20,14 @@ export type Pool = {
   autoscale_size: Reading; verdict: Verdict;
   retry_scheduled?: number; retry_overdue?: number; oldest_job_type?: string | null; stuck?: boolean;
 };
-export type ScaleRequest = { pool: string; workers: number; until: number; by: string; at: number; reason: string };
+type ScaleRequest = { pool: string; workers: number; until: number; by: string; at: number; reason: string };
 export type Autoscaler = { running: boolean; healthy: boolean; last_tick: Reading; token_on_api: boolean; settings: string[]; sizes: Record<string, Reading>; requests: ScaleRequest[] };
 
 export function failed<T>(value: T | Fail | undefined): value is Fail {
   return !!value && typeof value === 'object' && !Array.isArray(value) && 'error' in (value as object);
 }
 
-export const POOL_NAMES: Record<string, string> = { 'cpu-light': 'CPU light', 'cpu-heavy': 'CPU heavy', export: 'Export', gpu: 'GPU' };
+const POOL_NAMES: Record<string, string> = { 'cpu-light': 'CPU light', 'cpu-heavy': 'CPU heavy', export: 'Export', gpu: 'GPU' };
 export const poolName = (pool: string) => POOL_NAMES[pool] ?? pool;
 
 /** "4 min", "2 h 10 min", "3 days": how long something has waited, in words. */
@@ -38,7 +40,7 @@ export function waited(seconds: number | null | undefined) {
     return m ? `${h} h ${m} min` : `${h} h`;
   }
   const d = Math.round(seconds / 86_400);
-  return `${d} day${d === 1 ? '' : 's'}`;
+  return `${countOf(d, 'day')}`;
 }
 
 /** A button that is disabled for a reason the console's permission rules don't know about. */
@@ -95,7 +97,7 @@ export function RetryFailed({ onChange }: { onChange: () => void }) {
   const count = async (event?: FormEvent) => {
     event?.preventDefault(); setError('');
     try { setFound(await ctx.api<Preview>(`/admin/hosted/preview?kind=retry_failed&type=${encodeURIComponent(type)}`)); }
-    catch (problem) { setFound(null); setError(problem instanceof AdminError ? problem.message : (problem as Error).message); }
+    catch (problem) { setFound(null); setError(problem instanceof AdminError ? problem.message : errorText(problem)); }
   };
   const retry = (preview: Preview) => careful(ctx, async () => {
     await write(ctx.api, { path: '/admin/hosted/jobs/retry-failed', body: { type, reason: `Retry failed ${type} jobs from the Workers page`, version: preview.version, read_at: Date.now() / 1000 } });
@@ -113,7 +115,7 @@ export function RetryFailed({ onChange }: { onChange: () => void }) {
       {found && (found.count === 0
         ? <p role="status">No {type} job failed in the last 7 days. Nothing to retry.</p>
         : <div className="admin-dry-run" role="status">
-          <p>{found.count}{found.more ? '+' : ''} failed {type} jobs from {found.accounts} account{found.accounts === 1 ? '' : 's'}.{found.errors?.length ? ` Errors: ${found.errors.map(([e, n]) => `${e} (${n})`).join(', ')}.` : ''}</p>
+          <p>{found.count}{found.more ? '+' : ''} failed {type} jobs from {countOf(found.accounts, 'account')}.{found.errors?.length ? ` Errors: ${found.errors.map(([e, n]) => `${e} (${n})`).join(', ')}.` : ''}</p>
           {found.more ? <p className="admin-warning">Over 500: fix the cause, then retry from Jobs in parts.</p>
             : <ActionButton permission="jobs.retry" onPress={() => void retry(found)}>Retry {found.count} jobs</ActionButton>}
         </div>)}
@@ -131,13 +133,13 @@ export function ExpireQueued({ pools, onChange }: { pools: string[]; onChange: (
   const count = async (event?: FormEvent) => {
     event?.preventDefault(); setError('');
     try { setFound(await ctx.api<Preview>(`/admin/hosted/preview?kind=expire_queued&hours=${hours}${pool ? `&pool=${pool}` : ''}`)); }
-    catch (problem) { setFound(null); setError(problem instanceof AdminError ? problem.message : (problem as Error).message); }
+    catch (problem) { setFound(null); setError(problem instanceof AdminError ? problem.message : errorText(problem)); }
   };
   const ask = (preview: Preview) => ctx.ask({
     action: 'jobs.expire_queued', title: `Cancel ${preview.count} jobs waiting over ${hours} h`,
     button: `Queue cancelling ${preview.count} jobs`,
     consequences: [
-      `${preview.count} queued jobs${pool ? ` in the ${poolName(pool)} pool` : ''} that have waited more than ${hours} hours are cancelled, from ${preview.accounts} account${preview.accounts === 1 ? '' : 's'}.`,
+      `${preview.count} queued jobs${pool ? ` in the ${poolName(pool)} pool` : ''} that have waited more than ${hours} hours are cancelled, from ${countOf(preview.accounts, 'account')}.`,
       'Those customers see the work as cancelled; they can start it again.',
       'It waits 15 minutes first, alerts every Owner, and can be cancelled from the bell until then. Jobs that start waiting after now are never included.',
     ],
@@ -164,7 +166,7 @@ export function ExpireQueued({ pools, onChange }: { pools: string[]; onChange: (
       {found && (found.count === 0
         ? <p role="status">No job has waited that long.</p>
         : <div className="admin-dry-run" role="status">
-          <p>{found.count}{found.more ? '+' : ''} jobs from {found.accounts} account{found.accounts === 1 ? '' : 's'} have waited over {hours} hours.</p>
+          <p>{found.count}{found.more ? '+' : ''} jobs from {countOf(found.accounts, 'account')} have waited over {hours} hours.</p>
           <ActionButton permission="jobs.cancel" onPress={() => ask(found)}>Cancel these jobs…</ActionButton>
         </div>)}
     </div>

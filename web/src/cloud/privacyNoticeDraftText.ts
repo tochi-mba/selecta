@@ -11,7 +11,7 @@
 
 export const DRAFT_BANNER = 'Draft pending legal review. This notice is not published and is not in force.';
 
-export type NoticeSection = { heading: string; paragraphs: string[] };
+type NoticeSection = { heading: string; paragraphs: string[] };
 
 export const PRIVACY_NOTICE_DRAFT: NoticeSection[] = [
   {

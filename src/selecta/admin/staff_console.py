@@ -26,7 +26,7 @@ from selecta.authz.check import Actor, active_assignments, authorize
 from selecta.authz.roles import ROLE_PERMISSIONS, StaffRole
 from selecta.authz.schema import audit_events, role_assignments
 from selecta.authz.scopes import ResourceRef, Scope
-from selecta.identity.schema import privileged_sessions, users
+from selecta.identity.schema import email_of, privileged_sessions, users
 from selecta.persistence import db_now, new_id
 from selecta.work.sql import upsert
 
@@ -69,7 +69,7 @@ def me(conn: Connection, actor: Actor) -> dict[str, Any]:
          "since": a.created_at}
         for role, a in zip(out["roles"], found, strict=True)
     ]
-    email = conn.execute(sa.select(users.c.email).where(users.c.id == actor.user_id)).scalar()
+    email = email_of(conn, actor.user_id)
     out.update({
         "email": email,
         "environment": console_reads.environment(),
@@ -97,7 +97,7 @@ def _flag_on(flag_id: str) -> bool:
 def preferences(conn: Connection, actor: Actor) -> dict[str, Any]:
     rows = conn.execute(sa.select(staff_preferences.c.key, staff_preferences.c.value)
                         .where(staff_preferences.c.user_id == actor.user_id)).all()
-    return {key: value for key, value in rows}
+    return dict(rows)
 
 
 def set_preference(conn: Connection, actor: Actor, key: str, value: Any) -> dict[str, Any]:
@@ -185,10 +185,6 @@ def staff_list(conn: Connection, actor: Actor) -> list[dict[str, Any]]:
     return sorted(people.values(), key=lambda p: (p["email"] or ""))
 
 
-def _email(conn: Connection, user_id: str) -> str | None:
-    return conn.execute(sa.select(users.c.email).where(users.c.id == user_id)).scalar()
-
-
 def _person_version(conn: Connection, user_id: str) -> str:
     t = role_assignments
     ids = conn.execute(sa.select(t.c.id).where(t.c.user_id == user_id, t.c.revoked_at.is_(None))
@@ -203,7 +199,7 @@ def assign_role(conn: Connection, actor: Actor, *, user_id: str, role: str, scop
     authorize(conn, actor, "security.roles.assign", ResourceRef("role_assignment", user_id))
     safety.guard(conn, actor, "role.assign", intent,
                  current_version=_person_version(conn, user_id) if intent.version else None,
-                 target=_email(conn, user_id))
+                 target=email_of(conn, user_id))
     made = assignments.assign_role(conn, actor, user_id=user_id, role=role, reason=reason,
                                    scope=Scope.parse(scope), expires_at=expires_at)
     safety.record(conn, actor, "role.assign", resource_type="role_assignment",
@@ -227,7 +223,7 @@ def revoke_role(conn: Connection, actor: Actor, assignment_id: str, *, reason: s
     authorize(conn, actor, permission, ResourceRef("role_assignment", found.user_id))
     safety.guard(conn, actor, "role.revoke", intent,
                  current_version=(_person_version(conn, found.user_id) if intent.version else None),
-                 target=_email(conn, found.user_id))
+                 target=email_of(conn, found.user_id))
     done = assignments.revoke_assignment(conn, actor, assignment_id, reason=reason)
     safety.record(conn, actor, "role.revoke", resource_type="role_assignment",
                   resource_id=found.user_id, workspace_id=None, reason=reason,
@@ -240,7 +236,7 @@ def propose_owner(conn: Connection, actor: Actor, *, user_id: str, reason: str,
     authorize(conn, actor, "security.owners.assign", ResourceRef("role_assignment", user_id))
     safety.guard(conn, actor, "owner.propose", intent,
                  current_version=_person_version(conn, user_id) if intent.version else None,
-                 target=_email(conn, user_id))
+                 target=email_of(conn, user_id))
     action = assignments.propose_owner(conn, actor, user_id=user_id, reason=reason)
     safety.record(conn, actor, "owner.propose", resource_type="role_assignment",
                   resource_id=user_id, workspace_id=None, reason=reason, delayed_action=action.id)

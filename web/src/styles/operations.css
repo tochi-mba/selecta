@@ -283,7 +283,9 @@
   gap: var(--space-hair) var(--space-2);
   align-items: center;
 }
-.library-rows .song-name:has(.library-batch-check) > :not(.library-batch-check) { grid-column: 2; min-width: 0; }
+/* The row preview's Play (feel-library.css) is placed from the row's own edge; a grid column would
+   move its offset into column 2, over the title. */
+.library-rows .song-name:has(.library-batch-check) > :not(.library-batch-check, .lw-preview-at) { grid-column: 2; min-width: 0; }
 .library-rows .library-batch-check {
   grid-column: 1;
   /* beside the title and artist; spanning four rows left two empty rows (19px) in every row */

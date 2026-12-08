@@ -68,7 +68,7 @@ class Round:
 
     async def write(self, text: str) -> None:
         if self.writer.stopped():
-            raise Stopped()
+            raise Stopped
         self.text += text or ""
         await asyncio.sleep(0)
 
@@ -259,7 +259,7 @@ async def _model_loop(
                 tier=job.plan.tier.value, deployment=plan.deployment.id,
                 model=plan.deployment.model_id,
             )
-            shared = problem.status in {401} or (problem.status == 400 and problem.configuration)
+            shared = problem.status == 401 or (problem.status == 400 and problem.configuration)
             if shared or writer.text().strip() or index == len(chain) - 1:
                 raise
             attempts.earlier_usd += plan.deployment.prices.cost(
@@ -324,7 +324,7 @@ async def _model_turns(
     cut_once = False
     while True:
         if writer.stopped():
-            raise Stopped()
+            raise Stopped
         if cycles >= limits.max_cycles:
             events.emit("run.limit", {"limit": "cycles", "used": cycles, "max": limits.max_cycles,
                                       "text": "Lucy reached its limit of work rounds."})
@@ -333,7 +333,7 @@ async def _model_turns(
             break
         remaining = deadline - time.monotonic()
         if remaining <= 0:
-            raise TimeoutError()
+            raise TimeoutError
         cycles += 1
         events.state("streaming", cycles, steps)
         held = Round(writer)

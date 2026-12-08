@@ -52,7 +52,7 @@ HERE = Path(__file__).parent / "library_migrations"
 # equal to what the chain leaves on a new file. A file can lose one only by hand or by damage, and
 # then `db.connect`'s hand-made schema makes it again with its own columns alone (or, for a table
 # only the chain makes, nothing does), so every store read of it would fail: such a file is
-# behind, and `bring_forward` adopts the table again (T-20261126-6a7f).
+# behind, and `bring_forward` adopts the table again.
 ADOPTED = (
     "ratings",
     "songs",
@@ -94,7 +94,8 @@ ADOPTED = (
 # every column added since, and of these tables only an adopted one's names `workspace_id`. One
 # statement on the schema SQLite already holds, so `db.connect`'s fast path can ask it each time.
 _ADOPTED_THERE = (
-    "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' "
+    # only ? marks are joined in
+    "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' "  # noqa: S608
     f"AND name IN ({', '.join('?' * len(ADOPTED))}) AND instr(sql, 'workspace_id') > 0"
 )
 
@@ -179,7 +180,7 @@ def _all_adopted(conn: sqlite3.Connection | sa.Connection) -> bool:
     return int(there) == len(ADOPTED)
 
 
-# One engine per library file. It keeps a few idle connections (T-20261125-ecd7): opening one
+# One engine per library file. It keeps a few idle connections: opening one
 # per read cost milliseconds on Windows, which a page of songs or a plan of hundreds paid per
 # song. A nested read takes another connection, never the one in use. Anything that replaces
 # or removes the file calls `forget` first, which closes them (a restore does, `backup`).

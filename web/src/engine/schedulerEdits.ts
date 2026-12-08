@@ -22,7 +22,7 @@ import { stopSource } from './schedulerParts';
 /** How long the account may take to answer an edit; a slower one is not waited for. */
 export const EDITS_WITHIN_MS = 4000;
 /** How many songs before this one the planner hears about, to vary how long songs play. */
-export const RECENT_SONGS = 10;
+const RECENT_SONGS = 10;
 /** Shortest stretch between two seams worth asking about (the planner keeps at least 30 s). */
 const SHORTEST_ASK_S = 30;
 
@@ -95,7 +95,7 @@ export function editMemory() {
     },
   };
 }
-export type EditMemory = ReturnType<typeof editMemory>;
+type EditMemory = ReturnType<typeof editMemory>;
 
 /** The playing song's edit for the transition out planned as `schedule`: asked of the provider
  * (bounded by EDITS_WITHIN_MS), or the one it already plays. `ok: false` with a reason when the

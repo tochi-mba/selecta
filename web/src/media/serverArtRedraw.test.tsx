@@ -1,11 +1,11 @@
 import { render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetArtStoreForTests } from './artStore';
-import { fakeIndexedDb } from './fakeIndexedDb';
+import { fakeIndexedDb } from '../test/fakeIndexedDb';
 import { bindServerArt, resetServerArtForTests } from './serverArt';
 import { CoverArt } from '../views/CoverArt';
 
-/** T-20261125-4054: in the local app a served cover is fetched once and redrawn at display size
+/** In the local app a served cover is fetched once and redrawn at display size
  * (first frame only) before it is shown, so the full picture never sits in a Library row. */
 
 const made = vi.hoisted(() => ({ calls: 0 }));

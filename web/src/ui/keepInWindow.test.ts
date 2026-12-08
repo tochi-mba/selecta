@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { keepMenuInWindow, keepTipInWindow } from './controls';
 
-// Menus and tooltips stay inside the window (T-20261201-bd41, T-20261201-b1a1). jsdom draws
+// Menus and tooltips stay inside the window. jsdom draws
 // nothing, so each test gives the boxes the sizes Edge measured at 320 px.
 
 const innerWidth = window.innerWidth;

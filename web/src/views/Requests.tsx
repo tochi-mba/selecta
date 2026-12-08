@@ -1,13 +1,15 @@
+import { errorText } from '../errors';
 import { flagOn, useFlag, useFlagHeard } from '../flags';
 import { Icon } from '../ui/Icon';
 import { RouteDiagram, SongMotif } from '../ui/MusicObjects';
-import { Action, Problem, Skeleton } from '../ui/controls';
+import { Action, Problem } from '../ui/controls';
+import { Skeleton } from '../ui/Skeleton';
 import { AudioPreview } from '../ui/AudioPreview';
 import { createContext, Fragment, KeyboardEvent, useContext, useEffect, useRef, useState } from 'react';
 import { ApiError, SERVER_FAILED_WORDS, MixData, MixItem, Request, SongRow } from '../api';
 import { useApi, useRequest } from '../requestContext';
 import { usePreview } from '../audio/focus';
-import { etaWords } from '../lib';
+import { clock, etaWords } from '../lib';
 import { operationId } from '../state/async';
 import { orderOf } from '../state/readiness';
 import { TermHint } from '../ui/Glossary';
@@ -19,11 +21,8 @@ import {
   type Playback, type RequestRow, type Stage, type Transition,
 } from './requestWords';
 
-export { playingNow, requestWords, stageOf, waitingRequestCount } from './requestWords';
-export type { RequestRow, Stage } from './requestWords';
-
 type RequestList = { requests: RequestRow[]; settled?: string[] };
-export type BridgeOption = {
+type BridgeOption = {
   best: boolean;
   songs: { id: number; title: string; artist?: string | null; bridge: boolean }[];
   song_ids: number[];
@@ -33,7 +32,7 @@ export type BridgeOption = {
   words: string;
   transitions: Transition[];
 };
-export type BridgeSearch = { options: BridgeOption[]; looked_at: number; direct: boolean; unsteady?: boolean; capped?: boolean };
+type BridgeSearch = { options: BridgeOption[]; looked_at: number; direct: boolean; unsteady?: boolean; capped?: boolean };
 type Notify = (message: string, undo?: boolean | (() => Promise<void>)) => void;
 
 const WORKING = new Set<Stage>(['adding', 'preparing', 'ready', 'analysing']);
@@ -111,7 +110,7 @@ export function useRequests(playback?: Playback, notify?: Notify, override?: Req
     try {
       return await send();
     } catch (problem) {
-      const words = (problem as Error).message;
+      const words = errorText(problem);
       setRequests((rows) => undo(rows ?? []));
       setError(words && !['Not Found', SERVER_FAILED_WORDS].includes(words) ? words : failed);
       return null;
@@ -140,7 +139,7 @@ export function useRequests(playback?: Playback, notify?: Notify, override?: Req
     const consider = async () => {
       // A hidden tab is not the active listener. It must not autonomously
       // change the current mix based on an audio position no one can hear, unless it is the
-      // tab making the sound (T-20261125-4891): then the room's pick joins without the host.
+      // tab making the sound: then the room's pick joins without the host.
       if (document.visibilityState === 'hidden' && !mayJoinWhileHidden(latest.current, flagOn('requests.join_while_hidden'))) return;
       // a check already under way was for how things were, so one more follows it
       if (working) { again = true; return; }
@@ -219,7 +218,7 @@ export function useRequests(playback?: Playback, notify?: Notify, override?: Req
     return () => { mounted.current = false; };
   }, [on]);
   // the saved list only; looking for a spot above stays its own, already visibility-aware loop
-  // (cloud.quiet_polls: a slow look while Cloud's event stream is live, T-20261130-8c24)
+  // (cloud.quiet_polls: a slow look while Cloud's event stream is live)
   const quiet = useQuietPolls();
   useVisiblePoll(refreshList, quiet ? QUIET_REQUESTS_MS : 4000, on);
 
@@ -594,7 +593,7 @@ function TransitionPreviews({ request }: { request: RequestRow; playback?: Playb
       await post(`/requests/${request.id}/hear`, { keys: [item.key] });
     } catch (error) {
       setWanted('');
-      setProblem((error as Error).message);
+      setProblem(errorText(error));
       return false; // said here, so the button draws no tick
     }
   };
@@ -751,7 +750,7 @@ export function RequestsPanel() {
                 <button className={already === 'Requested' ? 'picked' : ''} disabled={!!already} onClick={() => pick(song)} data-identity={identity}>
                   <span className="request-name">
                     <b>{song.title ?? 'Untitled'}</b>{' '}
-                    <span>{song.artist ?? 'Unknown artist'}{duplicate ? ` · ${song.duration > 0 && !sameLength ? `${Math.floor(song.duration / 60)}:${String(Math.floor(song.duration % 60)).padStart(2, '0')}` : `Song ${song.id}`}` : ''}{song.where ? ` · ${song.where}` : ''}</span>
+                    <span>{song.artist ?? 'Unknown artist'}{duplicate ? ` · ${song.duration > 0 && !sameLength ? clock(song.duration, Math.floor) : `Song ${song.id}`}` : ''}{song.where ? ` · ${song.where}` : ''}</span>
                   </span>{' '}
                   <small>{already === 'Requested' ? <><Icon name="check" size="compact" /> Requested</> : already || <><Icon name="plus" size="compact" /> Request</>}</small>
                 </button>

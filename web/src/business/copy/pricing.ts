@@ -1,4 +1,4 @@
-// The business pricing page and the product boundary (ADR-0441 BZ-0441-04, -05). Plain words,
+// The business pricing page and the product boundary (ADR-0441). Plain words,
 // ex VAT, says SelectaDJ. Manager-facing only: the kiosk, guest and display bundles never import
 // this module.
 

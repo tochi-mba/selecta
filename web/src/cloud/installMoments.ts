@@ -1,3 +1,4 @@
+import { writeLocal } from '../storage';
 import { flagOn } from '../flags';
 import { feelNeutral } from '../feel/root';
 import { showToast } from '../ui/toasts';
@@ -14,7 +15,7 @@ import { readPersistState, requestPersist } from './persistence';
 // button, since it has no install prompt):
 // - `import`: a long import is running, so an app window keeps it out of the way of other tabs.
 // - `played`: the first hand-off has been heard: a hand-over played to its end in this tab while it
-//   was on screen (audio/handoffHeard.ts, T-20261125-ebda), not a guess from how long it played.
+//   was on screen (audio/handoffHeard.ts), not a guess from how long it played.
 // - `room`: a room is open to host a party.
 // The Workspace's own offer (StorageCard, VenuePosture) stays as it was.
 //
@@ -45,7 +46,7 @@ export type OfferFacts = {
 };
 
 export const FIRST_VISIT_QUIET_MS = 60_000;
-export const MAX_DISMISSALS = 2;
+const MAX_DISMISSALS = 2;
 /** A long import: it has run this long, or has this many files. */
 export const LONG_IMPORT_MS = 90_000;
 export const LONG_IMPORT_FILES = 300;
@@ -63,7 +64,7 @@ export function decideOffer(moment: InstallMoment, facts: OfferFacts, memory: Mo
   return 'show';
 }
 
-export type MomentSignals = { importHere: boolean; importMs: number; importTotal: number | null; handoffHeard: boolean; roomOpen: boolean };
+type MomentSignals = { importHere: boolean; importMs: number; importTotal: number | null; handoffHeard: boolean; roomOpen: boolean };
 
 /** The moments that have arrived, most pressing first. */
 export function dueMoments(signals: MomentSignals): InstallMoment[] {
@@ -94,7 +95,7 @@ export function offerWords(moment: InstallMoment, how: 'prompt' | 'home_screen')
   return WORDS[moment][how];
 }
 
-export const NOT_INSTALLED_WORDS = 'Not installed. You can install SelectaDJ later from the browser menu.';
+const NOT_INSTALLED_WORDS = 'Not installed. You can install SelectaDJ later from the browser menu.';
 
 const MEMORY_KEY = 'selecta.install.moments';
 const MOMENTS: readonly InstallMoment[] = ['import', 'played', 'room'];
@@ -128,7 +129,7 @@ function readMemory(now: number): MomentMemory {
 }
 
 function writeRaw(memory: MomentMemory): void {
-  try { localStorage.setItem(MEMORY_KEY, JSON.stringify(memory)); } catch { /* no storage: it may offer again next visit */ }
+  writeLocal(MEMORY_KEY, JSON.stringify(memory));
 }
 
 /** Write this tab's change merged into what is stored now, and return the result. */

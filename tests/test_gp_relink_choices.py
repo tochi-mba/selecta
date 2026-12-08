@@ -6,7 +6,7 @@ one."""
 from __future__ import annotations
 
 import pytest
-from test_folder_relink import _library, _song
+from support.folder_relink import _library, _song
 
 from selecta import mix
 from selecta.library.relink import RelinkError, commit_relink, preview_relink

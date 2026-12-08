@@ -3,9 +3,8 @@
 import json
 import time
 
-from fastapi.testclient import TestClient
+from support.desktop_api import desktop_client
 
-from selecta.api import create_app
 from selecta.config import Settings
 
 
@@ -25,7 +24,7 @@ def test_export_retry_recovers_previous_job_despite_stale_order_after_restart(tm
     (folder / f"{previous['id']}.json").write_text(json.dumps(previous), encoding="utf-8")
     # The new server starts with an empty current mix. The old x-mix-order
     # would ordinarily reject this POST before it reached the export route.
-    client = TestClient(create_app(Settings(tmp_path), tmp_path / "no-web"))
+    client = desktop_client(Settings(tmp_path))
     headers = {"x-operation-id": previous["operation"], "x-mix-order": "12,13"}
     result = client.post("/api/exports/jobs", headers=headers)
     assert result.status_code == 200

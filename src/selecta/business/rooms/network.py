@@ -1,4 +1,4 @@
-"""Venue networks and the join gate for standing rooms (ADR-0451, BZ-0451-07).
+"""Venue networks and the join gate for standing rooms (ADR-0451).
 
 A whole bar of guests shares the venue's Wi-Fi, so they reach us from one public address. The
 kiosk's public address, reported on its heartbeat, is recorded as that venue's **venue network**

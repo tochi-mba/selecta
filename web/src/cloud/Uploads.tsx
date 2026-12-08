@@ -1,3 +1,5 @@
+import { errorText } from '../errors';
+import type { Request as RightsRequest } from '../api';
 import { ChangeEvent, CSSProperties, DragEvent, ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { feelOn, feelParts, onFeelChange } from '../feel/root';
 import { flagListed, useFlag } from '../flags';
@@ -10,7 +12,7 @@ import { settledCheck } from './uploadChecks';
 import { fileSha256, resumableFor, sendParts, unfinishedUploads, UploadEntry, UploadSession, UploadStatus } from './uploadParts';
 import { UnfinishedUploads } from './UnfinishedUploads';
 import { RightsStatement } from './RightsStatement';
-import { agreeToRights, readUploadRights, rightsAsked, type Request as RightsRequest, type UploadRights } from './uploadConsent';
+import { agreeToRights, readUploadRights, rightsAsked, type UploadRights } from './uploadConsent';
 import { UploadPage } from './uploadPage/UploadPage';
 import { memberWords } from './uploadPage/uploadPageWords';
 
@@ -153,7 +155,7 @@ function EarlierUploadsPanel({ api, workspaceId, setError, setNotice, blocked, o
         : { name, status: result.status === 'accepted' ? 'Upload accepted' : result.status, detail: result.error ?? undefined });
       if (result.status === 'accepted') onAccepted?.();
     } catch (problem) {
-      next.push({ name, status: 'Needs attention', detail: (problem as Error).message, outcome: 'failed' });
+      next.push({ name, status: 'Needs attention', detail: errorText(problem), outcome: 'failed' });
     }
   };
 
@@ -186,8 +188,8 @@ function EarlierUploadsPanel({ api, workspaceId, setError, setNotice, blocked, o
           // cloud.move_to_cloud: the workspace has not agreed to the current statement yet
           const asked = rightsAsked(problem);
           if (asked) { setStatement(asked); throw new Error('Agree to the upload statement above, then start the upload again.'); }
-          // A business organisation asks for the upload rights statement first (ADR-0449
-          // BZ-0449-04): confirm it for this batch, then plan again naming the batch.
+          // A business organisation asks for the upload rights statement first
+          // (ADR-0449): confirm it for this batch, then plan again naming the batch.
           const detail = attestationAsked(problem);
           if (!detail || !(await askRights(detail.statement))) throw problem;
           const batch = await api<{ batch_id: string }>('/business/uploads/attestation', { method: 'POST', body: JSON.stringify({ file_count: fresh.length, statement_version: detail.statement_version, attested: true }) }, workspaceId);
@@ -224,7 +226,7 @@ function EarlierUploadsPanel({ api, workspaceId, setError, setNotice, blocked, o
           if (!perFile) { await one(entry); continue; }
           // One file's trouble (a refused cancel, a lost status) is that file's outcome only.
           try { await one(entry); } catch (problem) {
-            next.push({ name: entry.name, status: 'Needs attention', detail: (problem as Error).message, outcome: 'failed' });
+            next.push({ name: entry.name, status: 'Needs attention', detail: errorText(problem), outcome: 'failed' });
             setItems([...next]);
           }
         }
@@ -238,10 +240,10 @@ function EarlierUploadsPanel({ api, workspaceId, setError, setNotice, blocked, o
         setNotice('Upload finished. If anything was interrupted, choose the same file again to carry on.');
       }
     } catch (problem) {
-      setError((problem as Error).message);
+      setError(errorText(problem));
       if (perFile) {
         // The batch stopped (the plan itself was refused, say): every file still gets its line.
-        const all = withUnreached(next, chosen, `Not uploaded: ${(problem as Error).message}`);
+        const all = withUnreached(next, chosen, `Not uploaded: ${errorText(problem)}`);
         setItems(all);
         setNotice(uploadSummary(all).text);
       }

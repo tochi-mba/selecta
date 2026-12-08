@@ -9,6 +9,7 @@ singing" is checked rather than assumed.
 
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 
 import numpy as np
@@ -18,6 +19,8 @@ from selecta.config import Settings
 
 # whether to listen is a flag read the planner core shares; it stays importable from here
 from selecta.planner_core.moves import sense_on
+
+log = logging.getLogger(__name__)
 
 FRAME_SECONDS = 0.05
 PRESENT_DB = -35.0
@@ -42,7 +45,8 @@ def singing_spans(
     try:
         stems = separate_window(settings, source, start, seconds)
         voice, rate = sf.read(stems.vocals, dtype="float32")
-    except Exception:
+    except Exception:  # noqa: BLE001 - any separation or read fault means no voice spans
+        log.warning("voice separation failed for a seam window", exc_info=True)
         return None
     return spans_in(voice, rate, start)
 

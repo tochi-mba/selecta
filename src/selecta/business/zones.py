@@ -1,4 +1,4 @@
-"""Zones: areas of a venue, each with its own speaker (ADR-0442, BZ-0442-03).
+"""Zones: areas of a venue, each with its own speaker (ADR-0442).
 
 Names are unique within a venue ignoring case (an archived zone keeps its name too, because the
 unique index covers every row). A paused or archived zone, or any zone of a paused or archived
@@ -197,4 +197,4 @@ def is_playable(zone_row, venue_row) -> bool:
 
 
 # The name the routes call; `list_zones` avoids shadowing the builtin inside this module.
-list = list_zones  # noqa: A001
+list = list_zones

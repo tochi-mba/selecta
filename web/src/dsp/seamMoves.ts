@@ -1,4 +1,4 @@
-/** The browser's EQ and filter moves for scripted seams (ADR-0459 Tier 1, BF-0459-04).
+/** The browser's EQ and filter moves for scripted seams (ADR-0459 Tier 1).
  *
  * The reference engine (`src/selecta/render/dsp.py`) splits a song into three zero-phase bands
  * that sum back to the input exactly: low is a 2nd-order Butterworth low-pass at 200 Hz run forwards
@@ -154,7 +154,7 @@ export function biquadMagnitude(type: 'lowpass' | 'highpass' | 'allpass', f0: nu
 }
 
 /** One biquad's complex response at `hz`, [real, imaginary]. */
-export function biquadResponse(type: 'lowpass' | 'highpass' | 'allpass', f0: number, hz: number, rate: number): [number, number] {
+function biquadResponse(type: 'lowpass' | 'highpass' | 'allpass', f0: number, hz: number, rate: number): [number, number] {
   const w0 = (2 * Math.PI * f0) / rate;
   const q = type === 'allpass' ? BUTTERWORTH_Q : 10 ** (BUTTERWORTH_Q_DB / 20);
   const alpha = Math.sin(w0) / (2 * q);

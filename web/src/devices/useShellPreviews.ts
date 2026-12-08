@@ -3,7 +3,7 @@ import { connectMainPlayer, mainPlayerTouched, stopPreviewsOnly } from '../audio
 import { sayThisTabIsPlaying, whenAnotherTabPlays } from '../state/tabs';
 import { showToast } from '../ui/toasts';
 
-// ADR-0475 F44 (T-20261124-2629): one sound per device, previews included. A preview (a harmonic
+// ADR-0475 F44: one sound per device, previews included. A preview (a harmonic
 // match, a transition) in one tab while another tab of this browser plays the mix used to sound
 // over it in the Cloud shell, which never joined the audio focus (audio/focus.ts) the local app
 // uses. Here the shell's player is the mix for that focus, so:
@@ -15,7 +15,7 @@ import { showToast } from '../ui/toasts';
 
 type ShellPlayer = { state: { phase: string }; togglePause: () => Promise<void> };
 
-export const PREVIEW_ELSEWHERE_WORDS = 'A preview is playing in another tab, so the mix paused here. Press Play to carry on.';
+const PREVIEW_ELSEWHERE_WORDS = 'A preview is playing in another tab, so the mix paused here. Press Play to carry on.';
 
 export function useShellPreviews({ player, speaking, playing }: {
   player: ShellPlayer;

@@ -13,17 +13,7 @@ import lucy_cloud_paths
 import pytest
 from cloud_helpers import grant_hosted_media
 from cloud_party import ALICE, auth
-from test_lucy_cloud_plans import (
-    _party,
-    converse,
-    events,
-    of,
-    plan,
-    runs,
-    script,
-    send,
-    songs,
-)
+from support.lucy_cloud_plans import _party, converse, events, of, plan, runs, script, send, songs
 
 from selecta import flags
 from selecta.lucy import cloud_agent, cloud_prompt, cloud_weft

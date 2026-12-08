@@ -14,7 +14,7 @@ import time
 import pytest
 import sqlalchemy as sa
 from cloud_party import BOB, CAROL, auth
-from test_lucy_cloud_seeds import conversation, songs
+from support.lucy_cloud_seeds import conversation, songs
 
 from selecta import flags
 from selecta.lucy import cloud_ops, cloud_plans, cloud_port

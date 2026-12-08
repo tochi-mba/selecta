@@ -1,3 +1,4 @@
+import { writeLocal } from '../storage';
 import { useState } from 'react';
 import { Dialog } from '../ui/controls';
 import { Icon } from '../ui/Icon';
@@ -24,7 +25,7 @@ export function PlacesNote({ accountId }: { accountId: string }) {
   const [explaining, setExplaining] = useState(false);
   if (hidden) return null;
   const gotIt = () => {
-    try { localStorage.setItem(key(accountId), 'seen'); } catch { /* shown again next visit */ }
+    writeLocal(key(accountId), 'seen');
     setHidden(true);
   };
   return (

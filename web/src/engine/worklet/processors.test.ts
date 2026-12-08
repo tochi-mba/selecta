@@ -3,7 +3,7 @@ import { process as limit } from '../../dsp/limiter';
 import { limiterProcessorOptions } from '../limiter';
 import { LIMITER_PROCESSOR, LIMITER_PROCESSOR_SOURCE, limiterDelaySamples, LimiterStats } from './limiterProcessor';
 import { PROBE_PROCESSOR, PROBE_PROCESSOR_SOURCE, PROBE_REPORT_AFTER_BLOCKS } from './probeProcessor';
-import { loadProcessorSource } from './testScope';
+import { loadProcessorSource } from '../../test/workletScope';
 
 afterEach(() => {
   vi.unstubAllGlobals();

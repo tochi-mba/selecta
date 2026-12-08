@@ -172,9 +172,9 @@ class BrowserPlanner:
 
     def withdraw(self, workspace_id: str, song_request_id: str) -> None:
         if not song_request_id.startswith(BROWSER_REQUEST_PREFIX):
-            return None
+            return
         self._announce(workspace_id, {"action": "withdrawn", "song_request_id": song_request_id})
-        return None
+        return
 
 
 @dataclass

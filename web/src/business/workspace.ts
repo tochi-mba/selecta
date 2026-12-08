@@ -8,6 +8,7 @@
 // - A device holding a zone lease is a venue's speaker: it never leaves the workspace mid-service
 //   (ADR-0443). A device playing personal music asks first and switches only once confirmed.
 
+import { changes } from '../store';
 import type { Workspace } from './apiTypes';
 
 export type WorkspaceState = {
@@ -22,14 +23,14 @@ export type WorkspaceState = {
   online: boolean;
 };
 
-export type SwitchBlock = {
+type SwitchBlock = {
   code: 'offline' | 'unknown' | 'zone_lease' | 'playing_personal';
   reason: string;
   /** The person may go ahead after confirming (only for personal music playing here). */
   confirmable: boolean;
 };
 
-export type SwitchResult = { ok: true; workspace: Workspace } | ({ ok: false } & SwitchBlock);
+type SwitchResult = { ok: true; workspace: Workspace } | ({ ok: false } & SwitchBlock);
 
 export const SWITCH_REASONS: Record<SwitchBlock['code'], string> = {
   offline: "You're offline. Switch when you're back.",
@@ -68,10 +69,10 @@ export function rememberWorkspace(userId: string | null, workspaceId: string) {
   write(() => sessionStorage, TAB_KEY, JSON.stringify({ user: userId, id: workspaceId }));
 }
 
-export const personalOf = (workspaces: Workspace[]) => workspaces.find((w) => w.kind === 'personal') ?? null;
+const personalOf = (workspaces: Workspace[]) => workspaces.find((w) => w.kind === 'personal') ?? null;
 
 /** The workspace to open: the remembered one if still listed, else personal, else the first. */
-export function pickCurrent(workspaces: Workspace[], remembered: string | null): string | null {
+function pickCurrent(workspaces: Workspace[], remembered: string | null): string | null {
   if (remembered && workspaces.some((w) => w.id === remembered)) return remembered;
   return personalOf(workspaces)?.id ?? workspaces[0]?.id ?? null;
 }
@@ -79,7 +80,7 @@ export function pickCurrent(workspaces: Workspace[], remembered: string | null):
 export const currentWorkspace = (state: WorkspaceState) => state.workspaces.find((w) => w.id === state.currentId) ?? null;
 
 /** Why switching to `targetId` (or anywhere, when omitted) is not allowed right now, or null. */
-export function switchBlock(state: WorkspaceState, targetId?: string): SwitchBlock | null {
+function switchBlock(state: WorkspaceState, targetId?: string): SwitchBlock | null {
   if (targetId !== undefined && targetId === state.currentId) return null;
   if (targetId !== undefined && !state.workspaces.some((w) => w.id === targetId)) {
     return { code: 'unknown', reason: SWITCH_REASONS.unknown, confirmable: false };
@@ -107,17 +108,16 @@ export function createWorkspaceStore(init: { userId: string | null; workspaces?:
     playingPersonal: false,
     online: init.online ?? true,
   };
-  const listeners = new Set<() => void>();
+  const listeners = changes();
   const set = (next: Partial<WorkspaceState>) => {
     state = { ...state, ...next };
-    for (const listener of listeners) listener();
+    listeners.emit();
   };
 
   return {
     getState: () => state,
     subscribe(listener: () => void) {
-      listeners.add(listener);
-      return () => { listeners.delete(listener); };
+      return listeners.subscribe(listener);
     },
     /** A fresh list from the server; keeps the current workspace when it is still listed. */
     setWorkspaces(next: Workspace[]) {

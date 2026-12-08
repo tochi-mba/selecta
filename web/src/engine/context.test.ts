@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createEngineContext, isUnsupported } from './context';
 import { createEngineStore, UnsupportedHere } from './state';
-import { FakeAudioContext, FakeDocument, FakeEvents } from './testAudio';
+import { FakeAudioContext, FakeDocument, FakeEvents } from '../test/audio';
 
 const open = (overrides: Partial<Parameters<typeof createEngineContext>[0]> = {}) => {
   const store = createEngineStore();

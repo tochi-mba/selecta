@@ -11,7 +11,7 @@ import pytest
 import sqlalchemy as sa
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
-from test_cloud_billing_fakes import PRICE_MAP, PRICES_JSON, FakeStripe, subscription
+from support.cloud_billing_fakes import PRICE_MAP, PRICES_JSON, FakeStripe, subscription
 
 from selecta.billing import stripe_sync
 from selecta.billing.schema import entitlement_overrides, entitlement_snapshots, subscriptions
@@ -607,7 +607,7 @@ def test_a_second_reconciliation_finds_nothing_left_to_fix(cloud_engine):
 def test_insert_ignore_refuses_a_database_it_was_not_written_for():
     from types import SimpleNamespace
 
-    from selecta.billing.schema import insert_ignore
+    from selecta.persistence import insert_ignore
 
     with pytest.raises(RuntimeError, match="Unsupported database: oracle"):
         insert_ignore(SimpleNamespace(dialect=SimpleNamespace(name="oracle")), subscriptions,

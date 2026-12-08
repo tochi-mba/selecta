@@ -1,4 +1,4 @@
-"""The repo's to-do list, read only, on the console's To-do page (T-20261124-6448).
+"""The repo's to-do list, read only, on the console's To-do page.
 
 The list is one Markdown file per item under `docs/todo/items/` (scripts/todo.py writes them).
 The console only reads it: adding, closing and editing items stays in the repo, so the page and

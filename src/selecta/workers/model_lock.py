@@ -100,7 +100,7 @@ def verify(models: Sequence[PinnedModel], root: Path) -> None:
 
 
 def _download(url: str) -> BinaryIO:
-    return urllib.request.urlopen(url, timeout=120)  # noqa: S310 - https only, checked above
+    return urllib.request.urlopen(url, timeout=120)  # https only, checked above
 
 
 def fetch(models: Sequence[PinnedModel], root: Path, opener: Opener = _download) -> list[Path]:
@@ -140,13 +140,13 @@ def fetch(models: Sequence[PinnedModel], root: Path, opener: Opener = _download)
 def main(argv: Sequence[str] | None = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
     if len(args) < 3 or args[0] not in {"fetch", "verify", "verify-then-run"}:
-        print(__doc__, file=sys.stderr)
+        print(__doc__, file=sys.stderr)  # noqa: T201 - the command's own output
         return 2
     command, lock, root = args[0], Path(args[1]), Path(args[2])
     models = load_lock(lock)
     if command == "fetch":
         for path in fetch(models, root):
-            print(f"pinned {path}")
+            print(f"pinned {path}")  # noqa: T201 - the command's own output
         return 0
     verify(models, root)
     if command == "verify":
@@ -155,9 +155,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     if rest[:1] == ["--"]:
         rest = rest[1:]
     if not rest:
-        print("verify-then-run needs a command after --", file=sys.stderr)
+        print("verify-then-run needs a command after --", file=sys.stderr)  # noqa: T201
         return 2
-    os.execv(rest[0], rest)  # noqa: S606 - the image's own entry point
+    os.execv(rest[0], rest)  # the image's own entry point
     return 0  # pragma: no cover - execv does not return
 
 

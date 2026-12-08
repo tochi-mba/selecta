@@ -7,10 +7,9 @@ import statistics
 import time
 
 import pytest
-from fastapi.testclient import TestClient
+from support.desktop_api import desktop_client
 
 from selecta import db
-from selecta.api import create_app
 from selecta.config import ANALYSIS_VERSION, Settings
 
 TOTAL = 20_000
@@ -44,7 +43,7 @@ def library(tmp_path):
 
 @pytest.fixture
 def client(tmp_path, library):
-    return TestClient(create_app(Settings(tmp_path), tmp_path / "no-web"))
+    return desktop_client(Settings(tmp_path))
 
 
 def _plan(conn, sql, params=()):
@@ -63,7 +62,7 @@ def test_a_page_seeks_the_sort_order_index_and_never_sorts_the_whole_library(lib
         # the same shape library_page builds for a later page of the whole library
         plan = _plan(
             library,
-            f"SELECT s.id {joins}WHERE s.duplicate_of IS NULL AND +s.is_music=1 "  # noqa: S608
+            f"SELECT s.id {joins}WHERE s.duplicate_of IS NULL AND +s.is_music=1 "
             f"AND {order} >= ? AND ({order} > ? OR s.id > ?) ORDER BY {order}, s.id LIMIT 101",
             ("song 02500", "song 02500", 1),
         )

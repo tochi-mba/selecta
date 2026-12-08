@@ -1,3 +1,4 @@
+import { errorText } from '../../errors';
 import * as provider from '../../dsp/seamProvider';
 import type { WorkerSeamProvider } from '../../dsp/seamProvider';
 import type { TonalProfile } from '../../dsp/analysis/tonalProfile';
@@ -77,7 +78,7 @@ export type TryBlendParts = {
   profile?: (mono: Float32Array) => Promise<TonalProfile | null>;
 };
 
-const words = (problem: unknown) => (problem instanceof Error ? problem.message : String(problem || 'unknown reason'));
+const words = (problem: unknown) => (errorText(problem) || 'unknown reason');
 
 /** A plain sentence for a song this page cannot blend, or null. */
 export function fileProblem(file: File, which: string): string | null {

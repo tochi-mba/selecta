@@ -1,7 +1,7 @@
 import { sha256 } from '@noble/hashes/sha2.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
 
-/** WAV encoding and validation for local export (ADR-0457, BF-0457-06).
+/** WAV encoding and validation for local export (ADR-0457).
  *
  * The encoder takes rendered PCM chunks (render.ts output, or anything with the same shape) and
  * writes one RIFF file in 16-bit or 24-bit PCM, with a sha256 checksum computed before anyone is

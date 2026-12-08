@@ -1,4 +1,4 @@
-"""The explicit flag from a file's own tags (ADR-0450, BZ-0450-02).
+"""The explicit flag from a file's own tags (ADR-0450).
 
 - MP4/M4A `rtng`: 1 explicit, 2 or 4 clean.
 - ID3 `TXXX:ITUNESADVISORY`: 1 explicit, 2 clean.

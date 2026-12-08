@@ -35,13 +35,11 @@ def target_energy(
     return anchors[-1][1]
 
 
-def feasible_curve(
-    energies: list[float], points: int = 61, preset: str = "slow_burn"
-) -> list[float]:
+def feasible_curve(energies: list[float], points: int = 61) -> list[float]:
     if not energies:
         return [0.0] * points
     ordered = sorted(energies)
     return [
-        min(ordered, key=lambda value: abs(value - target_energy(i / (points - 1), preset)))
+        min(ordered, key=lambda value: abs(value - target_energy(i / (points - 1), "slow_burn")))
         for i in range(points)
     ]

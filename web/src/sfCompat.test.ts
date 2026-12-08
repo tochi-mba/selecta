@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ALIASES, parseRoute, pathOf } from './router';
 
-// SF-0236-05 and SF-0241-02: every older address still lands on the page it always meant, and the
+// Every older address still lands on the page it always meant, and the
 // current addresses round-trip, so a redesigned page never breaks a saved link or bookmark.
 describe('SF-0236-05 SF-0241-02 older addresses keep their meaning', () => {
   it('each older address opens exactly the page its replacement opens, never "missing"', () => {

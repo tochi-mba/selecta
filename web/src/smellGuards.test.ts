@@ -2,13 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { appSource, fs, readSource, ROOT, SOURCE_FILES } from './test/sheets';
 
 /**
- * Guards for the 6 Dec 2026 smell audit (docs/engineering/code-smell-audit-2026-12.md,
- * T-20261206-6b90), so what it cleared does not come back:
+ * Guards for the 6 Dec 2026 smell audit (docs/engineering/code-smell-audit-2026-12.md),
+ * so what it cleared does not come back:
  * - an empty catch hides a failure unless it says why nothing should happen, so every one in app
- *   source has a comment on its line or the line above (T-20261206-c991);
- * - an export that no other file names, and that its own file never uses, is dead code
- *   (T-20261206-7502). A name a test or a browser spec uses counts as used, since state seams and
- *   registers read only by tests are kept on purpose.
+ *   source has a comment on its line or the line above;
+ * - an export that no other file names is either dead code or a name only its
+ *   own file uses, which hides the module's real surface. A name a test, a browser
+ *   spec or a config file uses counts as named, since state seams and registers read only by tests
+ *   are kept on purpose.
  * No list of entry points or files loaded by name is needed: an entry point exports nothing, and a
  * page loaded with import() is named where it is loaded (`m.Page`).
  */
@@ -54,7 +55,14 @@ describe('empty catches', () => {
   });
 });
 
-const EXPORTED = /^export\s+(?:async\s+)?(?:const|let|function\*?|class|type|interface|enum)\s+([A-Za-z_$][\w$]*)/gm;
+describe('error text', () => {
+  it('reads a thrown value through errors.ts:errorText, never a cast that is wrong when something other than an Error is thrown (T-20261207-7d93)', () => {
+    const casts = APP.filter((file) => /as Error\)\.message/.test(readSource(file)));
+    expect(casts).toEqual([]);
+  });
+});
+
+const EXPORTED =/^export\s+(?:async\s+)?(?:const|let|function\*?|class|type|interface|enum)\s+([A-Za-z_$][\w$]*)/gm;
 const WORD = /[A-Za-z_$][\w$]*/g;
 const WEB = `${ROOT}web/`;
 
@@ -62,29 +70,29 @@ const WEB = `${ROOT}web/`;
  * browser specs and the build's own config files. */
 function otherTexts(): string[] {
   const tests = SOURCE_FILES.filter((file) => /\.tsx?$/.test(file) && !APP.includes(file)).map(readSource);
-  const specs = ['e2e', 'e2e-cloud'].flatMap((dir) => (fs.existsSync(WEB + dir) ? fs.readdirSync(WEB + dir, { recursive: true }) : [])
+  const specs = ['e2e', 'e2e-cloud'].flatMap((dir) => (fs.existsSync(WEB + dir) ? fs.readdirSync(WEB + dir, { recursive: true, encoding: 'utf8' }) : [])
     .map((name) => `${dir}/${name.replace(/\\/g, '/')}`)
     .filter((name) => /\.tsx?$/.test(name))
     .map((name) => fs.readFileSync(WEB + name, 'utf8')));
-  const configs = (fs as unknown as { readdirSync(path: string): string[] }).readdirSync(WEB)
+  const configs = fs.readdirSync(WEB)
     .filter((name) => /\.m?ts$/.test(name))
     .map((name) => fs.readFileSync(WEB + name, 'utf8'));
   return [...tests, ...specs, ...configs];
 }
 
 describe('exports', () => {
-  it('every export in app source is named somewhere besides its own line', () => {
-    const exported = new Map<string, string[]>();
+  it('every export in app source is named by another file', () => {
     const texts = new Map(APP.map((file) => [file, readSource(file)]));
+    const wordsOf = (text: string) => new Set(text.match(WORD) ?? []);
+    const appWords = new Map([...texts].map(([file, text]) => [file, wordsOf(text)]));
+    const otherWords = wordsOf(otherTexts().join(' '));
+    const ownOnly: string[] = [];
     for (const [file, text] of texts) {
-      for (const match of text.matchAll(EXPORTED)) exported.set(match[1], [...(exported.get(match[1]) ?? []), file]);
+      for (const [, name] of text.matchAll(EXPORTED)) {
+        const named = otherWords.has(name) || [...appWords].some(([other, words]) => other !== file && words.has(name));
+        if (!named) ownOnly.push(`${file}: ${name}`);
+      }
     }
-    // how many times each exported name appears anywhere, so one appearance is its own definition
-    const seen = new Map<string, number>();
-    for (const text of [...texts.values(), ...otherTexts()]) {
-      for (const [word] of text.matchAll(WORD)) if (exported.has(word)) seen.set(word, (seen.get(word) ?? 0) + 1);
-    }
-    const unused = [...exported].filter(([name, files]) => (seen.get(name) ?? 0) <= files.length).map(([name, files]) => `${files.join(', ')}: ${name}`);
-    expect(unused).toEqual([]);
+    expect(ownOnly).toEqual([]);
   });
 });

@@ -455,7 +455,7 @@ describe('LX-0363 conversation history', () => {
     expect(within(dialog).getByRole('button', { name: 'Delete conversation' })).toBeInTheDocument();
   });
 
-  // T-20261206-c991: a rename the server refuses says so, rather than leaving the box open in silence
+  // A rename the server refuses says so, rather than leaving the box open in silence
   it('a rename that fails says why', async () => {
     fakeBackend({
       'GET /lucy/conversations': { conversations },
@@ -473,7 +473,7 @@ describe('LX-0363 conversation history', () => {
 });
 
 describe('Lucy memory', () => {
-  // T-20261206-c991: an edit the server refuses is reported where the page reports its problems
+  // An edit the server refuses is reported where the page reports its problems
   it('an edit that fails says why', async () => {
     const fact = { id: 'mf_1', kind: 'explicit' as const, subject: 'tempo', value: 'slow', label: 'Tempo', source: {}, confidence: null, conversation_id: null, updated_at: '' };
     fakeBackend({

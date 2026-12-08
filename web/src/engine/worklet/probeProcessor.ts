@@ -1,6 +1,6 @@
 import { processorSource, WorkletScope } from './scope';
 
-/** The capability probe's processor (ADR-0457, BF-0457-02).
+/** The capability probe's processor (ADR-0457).
  *
  * It does nothing musical: it counts the render quanta it is actually given, watches the frame
  * counter for gaps (a jump means the engine skipped scheduling it), and posts one report. The

@@ -13,7 +13,7 @@ import record from './artefact.json';
 
 export const BEAT_MODEL_IMPLEMENTATION = NEURAL_BEATS_IMPLEMENTATION;
 
-/** The Tier 3 record this model is evaluated under (ADR-0459, BF-0459-07). */
+/** The Tier 3 record this model is evaluated under (ADR-0459). */
 export const BEATS_TIER3_RECORD_ID = 'bf-tier3-beat-this-2026-11-26';
 
 /** The signed Tier 3 record (docs/verification/bf-tier3-beat-this-2026-11-26.md: MIT code and
@@ -23,7 +23,7 @@ export const BEATS_TIER3_RECORD_ID = 'bf-tier3-beat-this-2026-11-26';
 export const BEATS_LICENCE_RECORD: string | null = BEATS_TIER3_RECORD_ID;
 
 /** Where the file is served on SelectaDJ's own site: `/models/beat-this/<id>/<sha256>.onnx`. */
-export function beatModelUrl(origin = typeof location !== 'undefined' ? location.origin : ''): string {
+function beatModelUrl(origin = typeof location !== 'undefined' ? location.origin : ''): string {
   return `${origin.replace(/\/+$/, '')}${record.path}`;
 }
 

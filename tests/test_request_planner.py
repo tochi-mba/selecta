@@ -5,7 +5,7 @@ from selecta.request_planner import proposals
 
 def test_waiting_request_does_not_block_fit_and_known_failures_are_not_retried(monkeypatch):
     songs = [
-        NS(id=i, bpm=120, exit_cues=lambda: [], entry_cues=lambda: []) for i in (1, 2, 3, 8, 9)
+        NS(id=i, bpm=120, exit_cues=list, entry_cues=list) for i in (1, 2, 3, 8, 9)
     ]
     monkeypatch.setattr(
         "selecta.request_planner.handoff_quality",
@@ -46,7 +46,7 @@ def test_missing_analysis_and_existing_song_have_distinct_waiting_reasons():
 
 
 def _pair_setup(monkeypatch, recipes):
-    songs = [NS(id=i, bpm=120, exit_cues=lambda: [], entry_cues=lambda: []) for i in (1, 2, 9)]
+    songs = [NS(id=i, bpm=120, exit_cues=list, entry_cues=list) for i in (1, 2, 9)]
     monkeypatch.setattr("selecta.request_planner.handoff_quality", lambda *a: 0.9)
     monkeypatch.setattr(
         "selecta.request_planner.enumerate_candidates",

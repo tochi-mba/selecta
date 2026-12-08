@@ -22,7 +22,7 @@ export function viewerIsManager(org: Org, pinsOn: boolean, holderRole: Role | nu
 }
 
 /** Payment grace on its last day (or ended, so the music stops at this close). */
-export function graceLastDay(org: Org, now: number): boolean {
+function graceLastDay(org: Org, now: number): boolean {
   const billing = org.billing;
   if (billing.status === 'grace_ended') return true;
   return billing.status === 'grace' && billing.grace_ends_at != null && billing.grace_ends_at - now <= DAY;

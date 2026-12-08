@@ -13,8 +13,12 @@ from dataclasses import replace
 import lucy_cloud_paths
 import pytest
 from cloud_party import ALICE, CAROL
-from test_cloud_rooms_first_free import end_room, open_room
-from test_lucy_cloud import converse, lucy, script, send  # noqa: F401
+from support.cloud_rooms_first_free import end_room, open_room
+from support.lucy_cloud import (
+    converse,
+    fixture_lucy,  # noqa: F401
+    send,
+)
 
 from selecta import flags
 from selecta.billing import live_prices, plans, stripe_sync
@@ -101,7 +105,6 @@ def test_the_prompt_is_the_same_words_for_the_same_facts():
     assert cloud_prompt.instructions(DEFAULT) == cloud_prompt.instructions(cloud_facts.defaults())
     assert cloud_prompt.INSTRUCTIONS == cloud_prompt.instructions(DEFAULT)
     assert cloud_prompt.PROMPT_VERSION == "cloud-lucy-11"
-    assert "—" not in cloud_prompt.INSTRUCTIONS
 
 
 # Each fact follows its owner ----------------------------------------------------------------
@@ -314,7 +317,7 @@ class FixedPrices:
                                                            "interval_count": 1}}
 
 
-def test_a_turn_is_told_this_accounts_facts_and_stripes_prices(lucy, monkeypatch):  # noqa: F811
+def test_a_turn_is_told_this_accounts_facts_and_stripes_prices(lucy, monkeypatch):
     monkeypatch.setenv("SELECTA_STRIPE_PRICES", FixedPrices.MAP)
     live_prices.use(LivePrices(client=FixedPrices, background=False))
     provider = Recording([{"chunks": ["Hello."]}])
@@ -331,7 +334,7 @@ def test_a_turn_is_told_this_accounts_facts_and_stripes_prices(lucy, monkeypatch
     assert typed_facts(cloud_prompt.STATIC_TEXT) == []
 
 
-def test_with_live_prices_off_a_turn_is_told_the_built_in_prices(lucy, monkeypatch):  # noqa: F811
+def test_with_live_prices_off_a_turn_is_told_the_built_in_prices(lucy, monkeypatch):
     lucy_cloud_paths.use("-billing.live_prices")
     monkeypatch.setenv("SELECTA_STRIPE_PRICES", FixedPrices.MAP)
     live_prices.use(LivePrices(client=FixedPrices, background=False))

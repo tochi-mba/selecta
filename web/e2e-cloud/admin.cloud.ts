@@ -16,8 +16,8 @@ test('an Owner walks through the console pages', async ({ page, request }) => {
   await request.post('/test/seed', { data: { user: customer, songs: 1, seconds: 4 } });
   await asStaff(page, request);
   const nav = await enter(page, { changes: false });
-  // Service health (8d8073e7) and Catalogue covers (66d1c7fb) joined the console on main
-  await expect(nav.getByRole('link')).toHaveText(['Overview', 'Customers', 'Billing', 'Must-have survey', 'Jobs', 'Workers', 'Service health', 'AI', 'Flags', 'Content', 'Catalogue covers', 'Emergency', 'Staff and security', 'Communications', 'System']);
+  // in the order web/src/admin/AdminArea.tsx PAGES gives; Business pilots is off by default
+  await expect(nav.getByRole('link')).toHaveText(['Overview', 'Customers', 'Billing', 'Must-have survey', 'Jobs', 'Workers', 'Service health', 'AI', 'Flags', 'Content', 'Catalogue covers', 'Emergency', 'Staff and security', 'Communications', 'System', 'To-do']);
   await expect(page.getByText('Viewing. Nothing you do here changes anything.')).toBeVisible();
 
   // Overview: one sentence first, plain names, and what feeds what is not reporting.
@@ -71,5 +71,5 @@ test('an Owner walks through the console pages', async ({ page, request }) => {
 test('a role sees only the pages it can read', async ({ page, request }) => {
   await asStaff(page, request, 'support');
   const nav = await enter(page, { changes: false });
-  await expect(nav.getByRole('link')).toHaveText(['Overview', 'Customers', 'Billing', 'Must-have survey', 'Jobs', 'Workers', 'Service health', 'Flags', 'Emergency', 'Communications', 'System']);
+  await expect(nav.getByRole('link')).toHaveText(['Overview', 'Customers', 'Billing', 'Must-have survey', 'Jobs', 'Workers', 'Service health', 'Flags', 'Emergency', 'Communications', 'System', 'To-do']);
 });

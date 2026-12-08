@@ -1,7 +1,9 @@
+import { randomId } from '../ids';
+import { isAbort } from '../errors';
 import { assertNoPath } from './identity';
 import { TAGS_READ } from './tags';
 import {
-  BATCH_SIZE, collect, defaultTagReader, FIRST_BATCH, isAbort, keptSources, noteSource, postJson, registrationOf, settleFingerprints, sourceOf,
+  BATCH_SIZE, collect, defaultTagReader, FIRST_BATCH, keptSources, noteSource, postJson, registrationOf, settleFingerprints, sourceOf,
   type Candidate, type ImportOptions, type ImportSummary, type ImportWait, type RegisteredSong, type RetryPolicy, type SongRegistration,
 } from './importer';
 import { fileKey, type ImportJournal, type JournalRow } from './importJournal';
@@ -100,7 +102,7 @@ export const patientRetry: RetryPolicy = async (work, { signal, onWait } = {}) =
 type Pending = { name: string; key: string; ref: Candidate['ref']; entry: SongRegistration; sessionFile?: File; source?: SongSource };
 
 function newImportId(): string {
-  return typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  return randomId();
 }
 
 export async function runJournalled(options: ImportOptions & { journal: ImportJournal }): Promise<ImportSummary> {

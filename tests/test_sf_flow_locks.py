@@ -2,11 +2,10 @@
 
 from __future__ import annotations
 
-from fastapi.testclient import TestClient
 from mix_helpers import _song_row
+from support.desktop_api import desktop_client
 
 from selecta import db, mix
-from selecta.api import create_app
 from selecta.config import Settings
 
 
@@ -18,7 +17,7 @@ def _client_with_locked_middle(tmp_path):
     conn.commit()
     mix.write_order(conn, [(1, None, 0), (2, None, 1), (3, None, 0), (4, None, 0)])
     conn.close()
-    return TestClient(create_app(settings, tmp_path / "no-web"))
+    return desktop_client(settings, tmp_path / "no-web")
 
 
 def _order(client):

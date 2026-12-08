@@ -2,7 +2,7 @@
 //
 // Who holds the sound on this device, kept outside React so any source can reach it without
 // being a child of another. The transport dock and the legacy Library player that first shared
-// it were retired (c1c56d7b, T-20261126-73f9); a venue zone's speaker (devices/useZoneSpeaker.ts)
+// it were retired (c1c56d7b); a venue zone's speaker (devices/useZoneSpeaker.ts)
 // claims it now.
 //
 // Exclusive focus (AV-0419-03): whichever source starts playing claims the focus, and the
@@ -12,9 +12,9 @@
 // shows the truth.
 
 export type FocusId = 'library' | 'device' | `zone:${string}`;
-export type FocusHolder = { id: FocusId; pause: () => void };
+type FocusHolder = { id: FocusId; pause: () => void };
 
-export type TransportState = {
+type TransportState = {
   /** Which source holds the sound now, if any. */
   focus: FocusId | null;
   /** Set when one source was paused because the other started, so the dock can say so. */

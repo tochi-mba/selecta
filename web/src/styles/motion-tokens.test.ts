@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { APP_SHEETS, fs, ROOT, SOURCE } from '../test/sheets';
 
 /**
  * ADR-296 (MP-0296-01, MP-0296-02): every animated surface is listed in
@@ -6,17 +7,13 @@ import { describe, expect, it } from 'vitest';
  * token tied to a purpose there, or a listed loop or clock-bound exception.
  */
 // Vitest hands CSS ?raw imports back empty, so the sheets are read from disk (as spacing-tokens.test.ts does).
-type Fs = { readFileSync(path: string, encoding: 'utf8'): string; readdirSync(path: string): string[] };
-const node = (globalThis as unknown as { process: { cwd(): string; getBuiltinModule(id: string): unknown } }).process;
-const fs = node.getBuiltinModule('node:fs') as Fs;
-const SOURCE = `${node.cwd()}/src/`;
-const doc = fs.readFileSync(`${SOURCE}../../docs/engineering/motion-inventory.md`, 'utf8');
+const doc = fs.readFileSync(`${ROOT}docs/engineering/motion-inventory.md`, 'utf8');
 const tokens = fs.readFileSync(`${SOURCE}styles/tokens.css`, 'utf8');
-// The Cloud, Rooms and Devices sheets are under the same rule (ADR-0462 BF-0462-07), and so is every
+// The Cloud, Rooms and Devices sheets are under the same rule (ADR-0462), and so is every
 // sheet that carries feel rules (ADR-0477): styles/feel*.css, and the feature sheets that scope their own
 // feel rules to <html data-feel>.
 const FEEL_FEATURE_SHEETS = ['admin/admin.css', 'business/business.css', 'business/staff/staff.css'];
-const FILES = ['style.css', ...fs.readdirSync(`${SOURCE}styles/`).filter((name) => name.endsWith('.css') && name !== 'tokens.css').map((name) => `styles/${name}`), 'cloud/cloud.css', 'rooms/rooms.css', 'devices/devices.css', ...FEEL_FEATURE_SHEETS];
+const FILES = [...APP_SHEETS.filter((name) => name !== 'styles/tokens.css'), 'cloud/cloud.css', 'rooms/rooms.css', 'devices/devices.css', ...FEEL_FEATURE_SHEETS];
 const sheets = FILES.map((file) => ({ file, text: fs.readFileSync(`${SOURCE}${file}`, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '') }));
 
 /** Raw durations kept on purpose, each named in the inventory. */

@@ -12,7 +12,7 @@ import { peaksInSlices, type PcmChannels } from '../dsp/waveform';
  * file first. It is read only for a hash this workspace's own index has proven from the bytes,
  * and written only after the bytes in hand hashed to that hash. Off, it is drawn each visit, as
  * before. */
-export async function waveformFor(songId: number, deps: {
+async function waveformFor(songId: number, deps: {
   resolve: MediaResolver;
   openStore: () => Promise<MediaStore>;
   shared: boolean;
@@ -48,7 +48,7 @@ export type WaveformDeps = Parameters<typeof waveformFor>[1];
  * for the picture. Peaks made that way stay in this visit's memory only: the device-wide store
  * keeps what was hashed from the bytes here (waveformFor), and the engine's audio carries no
  * such proof of its own. */
-export type WaveformBook = {
+type WaveformBook = {
   /** A song's peaks: kept, or else read from its own file (waveformFor). Null when none can be had. */
   of(songId: number, deps: WaveformDeps): Promise<number[] | null>;
   /** The engine decoded this song to play it: make its peaks from that audio, unless kept already. */

@@ -1,16 +1,18 @@
+import { sizeWords } from '../../ui/amounts';
 import { CSSProperties, memo, useEffect, useMemo, useState } from 'react';
 import { Status, type StatusKind } from '../../ui/controls';
 import { Truncate } from '../../ui/format';
 import { IconButton } from '../../ui/primitives';
-import { memberWords, percentOf, sizeWords, stateOf } from './uploadPageWords';
-import { removeItem, retryItem, stopItem, type UploadItem } from './uploadRun';
+import { memberWords, percentOf, stateOf } from './uploadPageWords';
+import { removeItem, retryItem, stopItem } from './uploadRun';
+import { type UploadItem } from './uploadRunState';
 
 // The chosen songs, one line each: name, size and where it is (`cloud.upload_page`). A long list
 // stays usable: it scrolls inside its own frame, a row that did not change is not drawn again, and
 // only so many rows are drawn at once.
 
 /** Rows drawn before "Show more", and how many more each press adds. */
-export const LIST_STEP = 200;
+const LIST_STEP = 200;
 
 const NEEDS_SOMETHING = new Set(['failed', 'stopped']);
 

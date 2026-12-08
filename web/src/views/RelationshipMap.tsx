@@ -2,12 +2,12 @@ import { useState, useSyncExternalStore } from 'react';
 import { feelParts, onFeelChange } from '../feel/root';
 import type { Link } from '../api';
 
-/** SF-0218-03: an optional map of the word connections the server actually returned. A song is a dot
+/** An optional map of the word connections the server actually returned. A song is a dot
  * only if a returned connection touches it, and a line is drawn only for a returned connection, keyed
  * by the two songs' library IDs in playing order. Nothing is inferred: no line between two songs that
  * merely share an artist, a key or a word nobody returned. The cards stay the full, readable list. */
-export type MapNode = { id: number; title: string; x: number; y: number };
-export type MapEdge = { key: string; from: number; into: number; phrase: string };
+type MapNode = { id: number; title: string; x: number; y: number };
+type MapEdge = { key: string; from: number; into: number; phrase: string };
 
 /** CI-0176-02: the map stays readable however dense the library's connections get. It draws at most this
  * many songs, keeping the most connected ones, and only the returned connections between songs it keeps.

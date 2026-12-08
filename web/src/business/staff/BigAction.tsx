@@ -7,7 +7,7 @@ import { tap } from '../../feel/haptics';
 import { Action } from '../../ui/controls';
 import './staff.css';
 
-export type BigActionProps = Omit<ComponentProps<typeof Action>, 'disabled'> & {
+type BigActionProps = Omit<ComponentProps<typeof Action>, 'disabled'> & {
   /** The reason it cannot be pressed, said in its title and accessible description. */
   disabled?: string | null;
   /** Small words under the label (a count, a time). */

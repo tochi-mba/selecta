@@ -6,9 +6,9 @@
 
 import type { Segment, ZoneCache } from '../business/offline/zoneCache';
 
-export const PARALLEL = 2;
+const PARALLEL = 2;
 
-export type Downloader = {
+type Downloader = {
   urlFor: (key: string) => Promise<string>;
   fetch?: typeof fetch;
 };

@@ -1,5 +1,5 @@
-"""Business uploads: the rights attestation per upload batch and ISRC from tags (ADR-0449
-BZ-0449-04, -07), hooked into the hosted upload path (`storage.api`) while `business.licensing`
+"""Business uploads: the rights attestation per upload batch and ISRC from tags (ADR-0449),
+hooked into the hosted upload path (`storage.api`) while `business.licensing`
 is on.
 
 **Batches.** Before files go into an organisation library, the uploader confirms the upload
@@ -35,10 +35,6 @@ class AttestationRequired(Exception):
         self.code = code
 
 
-def _on() -> bool:
-    return flags.on_if_known(FLAG)
-
-
 def is_business(conn: Connection, workspace_id: str) -> bool:
     from selecta.identity.schema import workspaces
 
@@ -50,7 +46,7 @@ def is_business(conn: Connection, workspace_id: str) -> bool:
 def require_batch(conn: Connection, workspace_id: str, batch_id: str | None,
                   file_count: int) -> None:
     """Refuse an organisation upload plan without a matching attested batch."""
-    if not _on() or not is_business(conn, workspace_id):
+    if not flags.on_if_known(FLAG) or not is_business(conn, workspace_id):
         return
     try:
         terms.require_upload_attestation(conn, workspace_id, batch_id,
@@ -65,7 +61,7 @@ def require_batch(conn: Connection, workspace_id: str, batch_id: str | None,
 def record_isrc(conn: Connection, workspace_id: str, asset_id: str, code: str | None, *,
                 actor: str, now: float) -> str | None:
     """Keep the ISRC the sandbox read from an organisation upload's tags."""
-    if not code or not _on() or not is_business(conn, workspace_id):
+    if not code or not flags.on_if_known(FLAG) or not is_business(conn, workspace_id):
         return None
     return isrc.record_tag_isrc(conn, workspace_id, asset_id, {"ISRC": code}, actor=actor,
                                 now=now)

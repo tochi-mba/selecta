@@ -2,14 +2,15 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { PageLink } from '../shell/PageLink';
 import { Icon } from '../ui/Icon';
 import { OPTIMISTIC_MS, speakerOutput } from './PlayingBar';
-import { advancing, clock, soundWords, stateWords, whereWords } from './remoteNow';
+import { clock } from '../lib';
+import { advancing, soundWords, stateWords, whereWords } from './remoteNow';
 import { RemoteQueue } from './RemoteQueue';
 import { RemoteMove } from './RemoteMove';
 import type { Remote } from './useRemote';
 import { askWords, stillAsking, type AskState } from './playOn';
 import { bestHolder, type DeviceHolding } from './controller';
 import { holdingWords } from './ControllerListen';
-import { levelOf, NO_SPEAKER_WORDS } from './usePlaybackDevice';
+import { levelOf, NO_SPEAKER_WORDS } from './playbackWire';
 import { countOf } from '../ui/format';
 import { PlayNoticeLine } from './PlayNoticeLine';
 import type { PlayNotice } from './useWhereToPlay';
@@ -164,7 +165,7 @@ export function RemoteListen({ remote, playableHere, ways, refusal, speakerSongs
               <input
                 type="range"
                 aria-label="Position in the song"
-                aria-valuetext={`${clock(position)} of ${clock(duration)}`}
+                aria-valuetext={`${clock(position / 1000, Math.floor)} of ${clock(duration / 1000, Math.floor)}`}
                 min={0}
                 max={duration}
                 step={1000}
@@ -180,8 +181,8 @@ export function RemoteListen({ remote, playableHere, ways, refusal, speakerSongs
               <p className="remote-no-length">This song’s length isn’t known here, so it can’t be moved through.</p>
             )}
             <p className="remote-times">
-              <span data-testid="remote-elapsed">{clock(position)}</span>
-              {duration !== null && <span data-testid="remote-total">{clock(duration)}</span>}
+              <span data-testid="remote-elapsed">{clock(position / 1000, Math.floor)}</span>
+              {duration !== null && <span data-testid="remote-total">{clock(duration / 1000, Math.floor)}</span>}
             </p>
           </div>
           <div className="remote-transport" role="group" aria-label="Playback controls" aria-busy={remote.pending ? true : undefined} data-pending={remote.pending ?? undefined}>

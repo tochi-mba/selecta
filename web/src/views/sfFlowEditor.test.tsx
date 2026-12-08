@@ -19,7 +19,7 @@ function Harness({ start, state = status() }: { start: MixItem[]; state?: Status
 
 const titles = () => Array.from(document.querySelectorAll('.timeline .song .song-name b')).map((node) => node.textContent);
 
-// SF-0220-05: moving a song past a locked one is refused out loud, and the timeline stays as it was.
+// Moving a song past a locked one is refused out loud, and the timeline stays as it was.
 describe('SF-0220-05 locked positions', () => {
   it('says why a move past a locked song did nothing, and leaves every row where it was', async () => {
     const start = songs(seam('ready', 'a'), seam('ready', 'b')).map((item) => (item.position === 1 ? { ...item, locked: true } : item));

@@ -1,14 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { fs, ROOT } from '../test/sheets';
 
 /**
  * FP-0269-01/02/03: docs/engineering/action-tier-register.md lists every primary surface's actions with a
  * tier. This keeps it linked to the real JSX: every label must still be in its source file, every tier
  * must be one of three, and each surface state has one primary action or a pair the rubric justifies.
  */
-type Fs = { readFileSync(path: string, encoding: 'utf8'): string };
-const node = (globalThis as unknown as { process: { cwd(): string; getBuiltinModule(id: string): unknown } }).process;
-const fs = node.getBuiltinModule('node:fs') as Fs;
-const ROOT = `${node.cwd()}/../`;
 const doc = fs.readFileSync(`${ROOT}docs/engineering/action-tier-register.md`, 'utf8');
 const register = doc.slice(doc.indexOf('## Register'), doc.indexOf('## Consequence-specific labels'));
 const rows = register.split('\n').filter((line) => line.startsWith('| ') && !line.startsWith('| Surface') && !line.startsWith('|---'))

@@ -368,7 +368,7 @@ def placed(
 
 
 def _undo_entry(current: list[tuple], name: str) -> dict:
-    return dict(label="adding a request", name=name, items=[list(item) for item in current])
+    return {"label": "adding a request", "name": name, "items": [list(item) for item in current]}
 
 
 def insert_ready(

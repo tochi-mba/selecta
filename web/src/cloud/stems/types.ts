@@ -3,7 +3,7 @@
  * presentational and the integrator only adapts the engine's store to `StemsStore`. */
 
 /** Why a device cannot split songs into stems. `reason` is the plain words a member reads. */
-export type UnsupportedCode = 'no_webgpu_wasm_slow' | 'crash_guard' | 'budget_floor' | 'licence' | 'other';
+type UnsupportedCode = 'no_webgpu_wasm_slow' | 'crash_guard' | 'budget_floor' | 'licence' | 'other';
 
 /** Why a download did not finish. */
 export type DownloadFailure = 'network' | 'checksum' | 'storage_full' | 'other';

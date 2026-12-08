@@ -11,7 +11,7 @@ from dataclasses import replace
 import pytest
 import sqlalchemy as sa
 from alembic.runtime.migration import MigrationContext
-from test_cloud_jobs_support import made_provenance, make_store, output, worker
+from support.cloud_jobs import made_provenance, make_store, output, worker
 
 from selecta.cloud_mixes import PRODUCER, revision_provenance
 from selecta.mix_contract import SongRef, new_contract

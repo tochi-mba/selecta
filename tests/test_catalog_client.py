@@ -13,21 +13,9 @@ import time
 import httpx
 import pytest
 from catalog_kit import ALBUM, ISRC, RECORDING, Replay, cover, musicbrainz, tiny_jpeg
+from support.clocks import Clock
 
 from selecta.catalog import client
-
-
-class Clock:
-    def __init__(self) -> None:
-        self.now = 100.0
-        self.slept: list[float] = []
-
-    def __call__(self) -> float:
-        return self.now
-
-    def sleep(self, seconds: float) -> None:
-        self.slept.append(seconds)
-        self.now += seconds
 
 
 class Bucket:
@@ -68,7 +56,7 @@ def test_a_search_sends_only_the_quoted_title_and_artist():
 
 
 def test_the_gate_spaces_requests_and_takes_a_token_only_for_musicbrainz():
-    clock = Clock()
+    clock = Clock(100.0)
     gate = client.Gate(1.0, clock=clock, sleep=clock.sleep)
     gate.limiter = bucket = Bucket()
     replay = Replay({"/ws/2/recording/": "recording", "/release/": cover()})

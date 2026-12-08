@@ -32,7 +32,7 @@ export type LibraryRowActions = {
   removeUnbacked?: (song: LibrarySong) => void;
 };
 
-export type LibraryRowProps = {
+type LibraryRowProps = {
   song: LibrarySong;
   page: number;
   actions: LibraryRowActions;
@@ -101,7 +101,7 @@ const HERE: Record<string, { kind: StatusKind; words: string }> = {
  * "No device right now". Null leaves the plain availability words. */
 export function deviceChip(songId: number, availability: string, holder: MusicHolder | null, cloudWords = false): { kind: StatusKind; words: string; why: string; hint?: boolean } | null {
   if (!holder) return null;
-  // library.places (T-20261125-67ba): a song in the cloud library is not on this device
+  // library.places: a song in the cloud library is not on this device
   if (availability === 'hosted' && cloudWords) return { kind: 'ready', words: 'In your cloud library', why: 'Your cloud library plays it on any of your devices.' };
   if (availability === 'here' || availability === 'hosted') return { kind: 'ready', words: 'This device', why: 'This device has the file, so it can play here.' };
   if (availability !== 'elsewhere' && availability !== 'nowhere') return null;

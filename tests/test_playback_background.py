@@ -9,13 +9,12 @@ in front) says so with its heartbeat, so the session gives it a longer lease and
 - The devices list counts a hidden speaker with a live lease as online between its heartbeats.
 """
 
-# ruff: noqa: F811 -- imported pytest fixtures are intentionally requested by test arguments.
 
 from __future__ import annotations
 
 import pytest
-from cloud_party import ALICE, auth, party  # noqa: F401
-from test_cloud_playback_fakes import USER, WORKSPACE, follow_clock
+from cloud_party import ALICE, auth
+from support.cloud_playback_fakes import USER, WORKSPACE, follow_clock
 
 from selecta import flags
 from selecta.local_media import api as local_media_api
@@ -28,6 +27,8 @@ from selecta.playback.model import (
     Position,
 )
 from selecta.playback.store import session_payload
+
+pytest_plugins = ("cloud_party",)
 
 
 @pytest.fixture

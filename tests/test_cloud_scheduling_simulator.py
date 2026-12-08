@@ -9,7 +9,7 @@ from dataclasses import replace
 import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
-from test_cloud_jobs_support import UNLIMITED
+from support.cloud_jobs import UNLIMITED
 
 from selecta.scheduling import simulator
 from selecta.scheduling.policy import PolicyConfig
@@ -26,7 +26,7 @@ from selecta.scheduling.simulator import (
     simulate,
 )
 
-NO_CAPS = PolicyConfig(lane_caps={tier: UNLIMITED for tier in ("free", "standard", "premium")})
+NO_CAPS = PolicyConfig(lane_caps=dict.fromkeys(("free", "standard", "premium"), UNLIMITED))
 HOUR = 3_600.0
 NIGHTLY = os.environ.get("HYPOTHESIS_PROFILE") == "nightly"
 

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { peaksFrom, peaksInSlices, type PcmChannels } from '../dsp/waveform';
 import { waveformBook, type WaveformDeps } from './sharedWaveforms';
 
-// T-20261125-2e79: the next song's waveform comes from the audio the engine decoded to play it, so
+// The next song's waveform comes from the audio the engine decoded to play it, so
 // the live blend has it before the hand-over and the file is never decoded twice for the picture.
 
 const pcm = (length: number): PcmChannels => {

@@ -29,6 +29,7 @@ from selecta.business.access.directory import Directory
 from selecta.business.access.guard import default_authorize
 from selecta.business.content import editing, store
 from selecta.business.content.engine import SongFacts
+from selecta.identity.route_access import business_principal
 from selecta.persistence import transaction
 
 FLAG = "business.content_controls"
@@ -68,10 +69,7 @@ def request_workspace(request: Request, *, engine: Engine, current_claims: Calla
         if not chosen:
             raise HTTPException(status_code=404, detail={"code": "not_found"})
         return chosen
-    found = principal_for(engine, current_claims(request), chosen)
-    if found.workspace.kind != "business":
-        raise HTTPException(status_code=404, detail={"code": "not_found"})
-    return found.workspace.id
+    return business_principal(principal_for, engine, request, current_claims(request)).workspace.id
 
 
 def request_actor(request: Request, conn: Connection, workspace_id: str, *,
@@ -93,7 +91,7 @@ def zone_in_org(directory: Directory, conn: Connection, actor: BusinessActor, zo
     """The zone, 404 (`BusinessNotFound`) when it isn't in the actor's organisation."""
     zone = directory.zone(conn, zone_id)
     if zone is None or zone.organisation_id != actor.organisation_id:
-        raise BusinessNotFound()
+        raise BusinessNotFound
     return zone
 
 
@@ -140,7 +138,7 @@ def install_routes(
     def venue_in_org(conn: Connection, actor: BusinessActor, venue_id: str):
         venue = directory.venue(conn, venue_id)
         if venue is None or venue.organisation_id != actor.organisation_id:
-            raise BusinessNotFound()
+            raise BusinessNotFound
         return venue
 
     in_org_zone = functools.partial(zone_in_org, directory)

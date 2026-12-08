@@ -10,7 +10,14 @@ import lucy_cloud_paths
 import pytest
 import sqlalchemy as sa
 from cloud_party import ALICE, BOB, auth
-from test_lucy_cloud import converse, events, lucy, script, send, snapshot  # noqa: F401
+from support.lucy_cloud import (
+    converse,
+    events,
+    fixture_lucy,  # noqa: F401
+    script,
+    send,
+    snapshot,
+)
 
 from selecta.ai import usage_units
 from selecta.ai.schema import ai_runs, ai_spend_daily, ai_usage
@@ -77,7 +84,7 @@ def count(party, table, workspace: str) -> int:
                            .where(table.c.workspace_id == workspace))
 
 
-def test_shadow_recording_leaves_the_turn_model_rows_and_events_identical(lucy):  # noqa: F811
+def test_shadow_recording_leaves_the_turn_model_rows_and_events_identical(lucy):
     alice, bob = lucy.workspaces[ALICE], lucy.workspaces[BOB]
     before = spent(lucy)
 
@@ -102,7 +109,7 @@ def test_shadow_recording_leaves_the_turn_model_rows_and_events_identical(lucy):
     assert count(lucy, lucy_usage_ledger, bob) == len(TURNS)
 
 
-def test_the_pages_get_exactly_the_same_keys_with_shadow_on_and_off(lucy):  # noqa: F811
+def test_the_pages_get_exactly_the_same_keys_with_shadow_on_and_off(lucy):
     def keys(token):
         account = lucy.client.get("/api/account", headers=auth(token)).json()
         settings = lucy.client.get("/api/account/lucy", headers=auth(token)).json()
@@ -117,7 +124,7 @@ def test_the_pages_get_exactly_the_same_keys_with_shadow_on_and_off(lucy):  # no
 
 
 @pytest.mark.parametrize("broken", ["record_shadow", "settle"])
-def test_a_failure_in_shadow_code_never_breaks_a_turn(lucy, monkeypatch, broken):  # noqa: F811
+def test_a_failure_in_shadow_code_never_breaks_a_turn(lucy, monkeypatch, broken):
     lucy_cloud_paths.use("+lucy.usage_shadow")
 
     def explode(*args, **kwargs):

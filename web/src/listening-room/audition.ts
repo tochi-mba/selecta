@@ -1,3 +1,5 @@
+import { pairKey } from '../ids';
+import { errorText } from '../errors';
 import { releaseAudio, takeAudio } from '../audio/focus';
 import { accountSeamPlanner, type AccountSeamAnswer, type AccountSeamAsk } from '../cloud/accountSeams';
 import { browserMovesAllowed, browserMovesOn } from '../cloud/browserMoves';
@@ -43,9 +45,9 @@ import type { Chooser, Label, LiveVariant, Played, Variant } from './session';
 
 export const LEAD_SECONDS = 15;
 export const TAIL_SECONDS = 12;
-export const SWITCH_FADE_MS = 250;
+const SWITCH_FADE_MS = 250;
 export const STOP_FADE_MS = 600;
-export const LEVEL_CHECK_SECONDS = 8;
+const LEVEL_CHECK_SECONDS = 8;
 export const FOLLOW_MS = 100;
 /** An audition that has not reached its transition this long after it should have is stopped. */
 const OVERRUN_SECONDS = 20;
@@ -53,7 +55,7 @@ const PREPARED_KEPT = 3;
 const DECODED_KEPT = 4;
 const OWNER = 'listening-room';
 
-export type PairSong = { songId: number; title: string };
+type PairSong = { songId: number; title: string };
 export type Pair = { from: PairSong; to: PairSong; settings: SeamSettingsLike | null };
 
 export type Progress = {
@@ -118,7 +120,7 @@ export function scheduledSpan(transition: Transition | null, record: SeamRecord 
   }
 }
 
-export type AuditionRoom = {
+type AuditionRoom = {
   /** Open the sound from inside a press; a sentence when this device cannot. */
   open(): Promise<string | null>;
   /** Decode both songs, measure their levels and plan the transition once. */
@@ -133,7 +135,7 @@ export type AuditionRoom = {
   dispose(): void;
 };
 
-const words = (problem: unknown) => (problem instanceof Error ? problem.message : String(problem || 'unknown reason'));
+const words = (problem: unknown) => (errorText(problem) || 'unknown reason');
 const pause = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 const levelKey = (buffer: AudioBuffer) => `${buffer.length}/${buffer.sampleRate}/${buffer.numberOfChannels}`;
 
@@ -158,7 +160,7 @@ export function createAuditionRoom({ workspaceId, resolve }: { workspaceId: stri
   const decoded = new Map<number, Promise<AudioBuffer>>();
   const prepared = new Map<string, Promise<Prepared>>();
   const measured = new Map<string, Promise<number>>();
-  const pairKey = (pair: Pair) => `${pair.from.songId}>${pair.to.songId}`;
+  const keyOf = (pair: Pair) => pairKey(pair.from.songId, pair.to.songId);
 
   const levelOf = (buffer: AudioBuffer): Promise<number> => {
     const key = levelKey(buffer);
@@ -316,7 +318,7 @@ export function createAuditionRoom({ workspaceId, resolve }: { workspaceId: stri
 
   const prepare = (pair: Pair, variants: readonly Variant[] = []): Promise<Prepared> => {
     const choosers = [...new Set(variants.flatMap((variant) => (variant.kind === 'live' && variant.chooser && variant.chooser !== 'device' ? [variant.chooser] : [])))];
-    const key = `${pairKey(pair)}|${choosers.join(',')}`;
+    const key = `${keyOf(pair)}|${choosers.join(',')}`;
     let found = prepared.get(key);
     if (!found) {
       found = (async () => {

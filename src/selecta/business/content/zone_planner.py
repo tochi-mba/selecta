@@ -1,4 +1,4 @@
-"""The zone's horizon under the content rules (ADR-0450, BZ-0450-08 and BZ-0450-11).
+"""The zone's horizon under the content rules (ADR-0450).
 
 `business.horizon` (the kiosk zone's next four hours) calls `content_horizon` on every read and
 every render tick, so the cached horizon is re-checked against the zone's current policy
@@ -18,6 +18,7 @@ runs: the horizon is the programme, as before.
 
 from __future__ import annotations
 
+import logging
 from collections import OrderedDict
 from collections.abc import Callable
 from datetime import UTC, datetime
@@ -30,6 +31,9 @@ from sqlalchemy.engine import Connection
 from selecta.business.content import gate
 from selecta.business.content.engine import RecentPlays, SongFacts, allowed
 from selecta.business.content.pool import horizon_after_change
+from selecta.persistence import missing_table
+
+log = logging.getLogger(__name__)
 
 HORIZON_S = 4 * 3600.0
 MIN_POOL = 20
@@ -79,7 +83,9 @@ def content_horizon(conn: Connection, workspace_id: str, zone_id: str,
     try:
         with conn.begin_nested():
             zone = directory.zone(conn, zone_id)
-    except Exception:  # noqa: BLE001 - no organisation tables: not a business zone
+    except Exception as error:  # noqa: BLE001 - the horizon still shows, unfiltered
+        if not missing_table(error):  # no organisation tables: not a business zone
+            log.warning("zone lookup failed for a content horizon", exc_info=True)
         return songs
     if zone is None or zone.workspace_id != workspace_id:
         return songs

@@ -81,10 +81,10 @@ With four threads: 105 ms per second. Not measured: any real browser, WebGPU, an
 
 ## Which source a device uses
 
-`beatThis/gate.ts::chooseBeatSource`, once per measuring pass, in this order:
+`dsp/analysis/beatThis/gate.ts::chooseBeatSource`, once per measuring pass, in this order:
 
 1. The Tier 3 record (docs/verification/bf-tier3-beat-this-2026-11-26.md) has passed:
-   `BEATS_LICENCE_RECORD` in `beatThis/model.ts` names it. Today it is null, so every device
+   `BEATS_LICENCE_RECORD` in `dsp/analysis/beatThis/model.ts` names it. Today it is null, so every device
    uses the interim source.
 2. The file is on this device and matches its SHA-256 (the stem model's manager fetches, resumes,
    verifies and keeps it in OPFS; the worker hashes it again before loading). Data saver skips

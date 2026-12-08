@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { fs, ROOT } from '../../test/sheets';
 import { camelotCompatible } from '../deviceMusicDiscoveries';
 import { LucySandbox } from './LucySandbox';
 import {
@@ -16,7 +17,12 @@ describe('the scripted scenarios say only what their numbers say', () => {
     // the moved song lands beside one close enough to beatmatch, in a key that sits with it
     expect(tempoGap(CLIMBED, JUMP_TO)).toBeLessThanOrEqual(BEATMATCH_GAP);
     expect(camelotCompatible(CLIMBED.key, JUMP_TO.key)).toBe(true);
-    expect(BEATMATCH_GAP).toBe(0.045);
+  });
+
+  it('beatmatches at the same tempo gap as the planner (fit.py CLOSE_TEMPO), so the sandbox cannot drift from the real choice', () => {
+    const planner = fs.readFileSync(`${ROOT}src/selecta/planner_core/fit.py`, 'utf8').match(/^CLOSE_TEMPO = ([\d.]+)$/m);
+    expect(planner).not.toBeNull();
+    expect(BEATMATCH_GAP).toBe(Number(planner![1]));
   });
 
   it('the two-hour arc is eight quarter hours, every key change sits with the one before, and the peak is the most energy', () => {

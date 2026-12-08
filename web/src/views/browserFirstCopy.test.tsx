@@ -10,7 +10,8 @@ import { GLOSSARY } from '../ui/glossaryTerms';
 import { InterfaceChoices } from './InterfaceChoices';
 import { Links } from './Links';
 import { Mixes } from './Mixes';
-import { RequestRow, RequestsContext, RequestsPanel, RequestsState } from './Requests';
+import { RequestsContext, RequestsPanel, RequestsState } from './Requests';
+import { RequestRow } from './requestWords';
 
 // What the shared views say in browser-first Cloud, where nothing is analysed or rendered ahead:
 // Word connections, Request a song, Make a Mix's layout, the interface choices and the glossary.

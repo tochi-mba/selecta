@@ -4,7 +4,7 @@ import type { NowState } from '../player';
 import type { PlayerLike } from '../playerContract';
 import { OPTIMISTIC_MS } from './PlayingBar';
 import { bookOf, entryAt, hasNext, previousTarget, remotePosition, remoteSession, sameProgramme, whereWords, type RemoteEntry, type RemoteSession, type SongBook, type SongDetails } from './remoteNow';
-import { levelOf, type SessionView } from './usePlaybackDevice';
+import { levelOf, type SessionView } from './playbackWire';
 import { asConfirmed, type Unconfirmed } from './pressConfirm';
 
 // The remote session as the shell and the Listen page use it (flag `devices.remote_control`).
@@ -18,7 +18,7 @@ import { asConfirmed, type Unconfirmed } from './pressConfirm';
 // With the flag off, or on the speaker itself, the hook answers null and nothing changes.
 
 /** What this hook needs from usePlaybackDevice. */
-export type RemoteDevice = {
+type RemoteDevice = {
   view: SessionView | null;
   send: (name: string, args?: Record<string, unknown>) => Promise<boolean>;
   /** The session state the last press made (its seq); 0 when unknown. */

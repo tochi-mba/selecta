@@ -1,3 +1,4 @@
+import type { Api } from '../cloud/api';
 import { useEffect, useRef } from 'react';
 import { pickCandidates, type CrowdMark, type MeasuredPair } from './roundCandidates';
 
@@ -19,7 +20,6 @@ import { pickCandidates, type CrowdMark, type MeasuredPair } from './roundCandid
 /** CloudApp dispatches this on `window` for each `room.round` event on the workspace stream. */
 export const ROOM_ROUND_EVENT = 'selecta:room-round';
 
-type Api = <T>(path: string, init?: RequestInit, workspaceId?: string) => Promise<T>;
 type Send = <T>(path: string, init?: RequestInit) => Promise<T>;
 type Playing = { mix: readonly { song_id: number }[]; player: { state: { phase: string; position: number } } };
 type RoundEvent = { room_id?: string; round_id?: string; state?: string; opened_by?: string };

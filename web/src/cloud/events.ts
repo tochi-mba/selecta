@@ -20,7 +20,7 @@ import { setStreamLive } from './quietPolls';
 export type CloudEvent = { id: number; topic: string; payload: unknown };
 export type StreamState = 'connecting' | 'live' | 'polling';
 
-export type StreamOptions = {
+type StreamOptions = {
   token: () => Promise<string>;
   workspaceId: string;
   onEvent: (event: CloudEvent) => void;

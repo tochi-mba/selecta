@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import StartPage, { START_COPY } from './StartPage';
 
-// /business/start (ADR-0453 BZ-0453-04): with sign-up off it is the pilot contact form and never
+// /business/start (ADR-0453): with sign-up off it is the pilot contact form and never
 // creates an organisation; with sign-up on it names one and opens its setup.
 
 describe('StartPage', () => {

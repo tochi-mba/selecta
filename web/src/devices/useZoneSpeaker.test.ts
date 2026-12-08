@@ -1,10 +1,11 @@
+import type { Api } from '../cloud/api';
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Api, Speaker } from './usePlaybackDevice';
+import type { Speaker } from './playbackWire';
 import { SPEAKER_ROUTES, useZoneSpeaker } from './useZoneSpeaker';
 import { claimFocus, resetTransport, transportState } from '../cloud/cloudTransport';
 
-// Play here for a business zone (ADR-0443 BZ-0443-05): register in the organisation, take the
+// Play here for a business zone (ADR-0443): register in the organisation, take the
 // lease (asking first when the server says a kiosk is playing), play the zone's programme,
 // heartbeat with the fence, stop when someone else holds the lease, and hand back.
 

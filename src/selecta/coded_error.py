@@ -28,3 +28,8 @@ def refusal(error: CodedError) -> Any:
         status_code=error.status,
         detail={"code": error.code, "message": error.message, **error.extra},
     )
+
+
+def refuse(status: int, code: str, message: str, **extra: Any) -> Any:
+    """The same answer for a route that refuses without a domain error to hand."""
+    return refusal(CodedError(code, message, status, **extra))

@@ -12,7 +12,8 @@ from __future__ import annotations
 import pytest
 import sqlalchemy as sa
 from cloud_party import ALICE, CAROL, auth
-from test_cloud_rooms_fakes import PEPPER
+from support.cloud_rooms_fakes import PEPPER
+from support.cloud_rooms_first_free import end_room, open_room
 
 from selecta import flags
 from selecta.authz.schema import audit_events
@@ -46,15 +47,6 @@ def current(party, token: str = CAROL) -> dict:
     answer = party.client.get("/api/rooms/current", headers=auth(token))
     assert answer.status_code == 200, answer.text
     return answer.json()
-
-
-def open_room(party, token: str = CAROL, name: str = "First party"):
-    return party.client.post("/api/rooms", headers=auth(token), json={"name": name})
-
-
-def end_room(party, room_id: str, token: str = CAROL) -> None:
-    answer = party.client.post(f"/api/rooms/{room_id}/end", headers=auth(token))
-    assert answer.status_code == 200, answer.text
 
 
 def host_one(party, token: str = CAROL) -> str:

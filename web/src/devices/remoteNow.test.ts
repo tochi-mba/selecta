@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { advancing, bookOf, clock, entryAt, hasNext, previousTarget, remotePosition, remoteSession, sameProgramme, stateWords, upNext, whereWords, type RemoteSession } from './remoteNow';
-import type { SessionState, SessionView } from './usePlaybackDevice';
+import { clock } from '../lib';
+import { advancing, bookOf, entryAt, hasNext, previousTarget, remotePosition, remoteSession, sameProgramme, stateWords, upNext, whereWords, type RemoteSession } from './remoteNow';
+import type { SessionState, SessionView } from './playbackWire';
 
 // The pure rules behind the remote on Listen (flag devices.remote_control).
 
@@ -119,8 +120,8 @@ describe('the words', () => {
   });
 
   it('write time as minutes and seconds', () => {
-    expect(clock(0)).toBe('0:00');
-    expect(clock(65_900)).toBe('1:05');
-    expect(clock(-5)).toBe('0:00');
+    expect(clock(0 / 1000, Math.floor)).toBe('0:00');
+    expect(clock(65_900 / 1000, Math.floor)).toBe('1:05');
+    expect(clock(-5 / 1000, Math.floor)).toBe('0:00');
   });
 });

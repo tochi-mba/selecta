@@ -10,7 +10,7 @@ import { Notice } from './AccountLayout';
 // server decides the moment (billing/standing.py); this only words it. Dismissing hides that one
 // event in this browser for good; a new event (a new state or date) has a new key and shows again.
 
-export const STANDING_FLAG = 'billing.standing';
+const STANDING_FLAG = 'billing.standing';
 /** Pausing a plan in the Stripe portal (docs/saas/08-billing.md §8.8). Off, a paused plan is said
  * nowhere, as before there was a pause. */
 export const PAUSE_FLAG = 'billing.pause';
@@ -75,7 +75,7 @@ export function standingWords(standing: BillingStanding, timeZone?: string): { t
         ? `Your ${plan} plan ended on ${date} because payment failed. Your music and mixes are still here.`
         : `Your ${plan} plan ended because payment failed. Your music and mixes are still here.` };
     case 'pausing': {
-      // chosen in the portal, not started: the plan runs as it is until then (T-20261129-3f80)
+      // chosen in the portal, not started: the plan runs as it is until then
       const back = standing.resumes_at ? dateWords(standing.resumes_at, { timeZone }) : null;
       return { tone: 'info', action: 'Remove the pause', text: date && back
         ? `Your ${plan} plan pauses on ${date} and starts again on ${back}.`

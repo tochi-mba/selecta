@@ -1,5 +1,4 @@
-/** A picture's declared size and whether it moves, read from its header bytes alone
- * (T-20261125-c6b3, T-20261125-4054).
+/** A picture's declared size and whether it moves, read from its header bytes alone.
  *
  * A small file can declare an enormous picture (a flat colour compresses to almost nothing), and
  * decoding it allocates width x height x 4 bytes before any check after the decode can refuse it.

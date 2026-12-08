@@ -1,4 +1,4 @@
-"""Resolve the caller in an organisation and check one permission at one venue (BZ-0452-02).
+"""Resolve the caller in an organisation and check one permission at one venue.
 
 - `can()` is pure: does this actor hold `permission` at this venue (or zone)?
 - `require()` resolves the zone to its venue through the directory, answers 404 for a venue that
@@ -141,16 +141,16 @@ def require(
             or (venue_id is not None and zone.venue_id != venue_id)
         ):
             _deny(conn, actor, permission, "not_found", venue_id=venue_id, zone_id=zone_id)
-            raise BusinessNotFound()
+            raise BusinessNotFound
         venue_id = zone.venue_id
     if venue_id is not None:
         venue = directory.venue(conn, venue_id)
         if venue is None or venue.organisation_id != actor.organisation_id:
             _deny(conn, actor, permission, "not_found", venue_id=venue_id, zone_id=zone_id)
-            raise BusinessNotFound()
+            raise BusinessNotFound
     if venue_id is not None and not in_scope(actor, venue_id, zone_id):
         _deny(conn, actor, permission, "out_of_scope", venue_id=venue_id, zone_id=zone_id)
-        raise BusinessNotFound()
+        raise BusinessNotFound
     if not can(actor, permission, venue_id=venue_id, zone_id=zone_id):
         _deny(conn, actor, permission, "forbidden", venue_id=venue_id, zone_id=zone_id)
         raise BusinessForbidden(code="forbidden")
@@ -181,9 +181,9 @@ def actor_for(
                 workspace_id=workspace_id,
                 org_role=roles.OWNER,
             )
-        raise BusinessNotFound()
+        raise BusinessNotFound
     if member["status"] != "active" or member["organisation_id"] != organisation_id:
-        raise BusinessNotFound()
+        raise BusinessNotFound
     venue_roles: dict[str, str] = {}
     for row in conn.execute(
         sa.select(business_venue_roles.c.venue_id, business_venue_roles.c.role).where(
@@ -228,7 +228,7 @@ def device_actor(
 ) -> BusinessActor:
     """A kiosk or shared tablet principal from its bearer token; `BusinessNotFound` otherwise."""
     if not token:
-        raise BusinessNotFound()
+        raise BusinessNotFound
     digest = token_hash(token)
     from selecta.business.people.schema import business_shared_tablets as tablets
 
@@ -256,10 +256,10 @@ def device_actor(
         )
     kiosk = _kiosk_row(conn, digest)
     if kiosk is None or not kiosk["zone_id"] or not kiosk["workspace_id"]:
-        raise BusinessNotFound()
+        raise BusinessNotFound
     zone = (directory or SqlDirectory()).zone(conn, kiosk["zone_id"])
     if zone is None:
-        raise BusinessNotFound()
+        raise BusinessNotFound
     return BusinessActor(
         kind=DEVICE,
         id=kiosk["device_id"] or kiosk["id"],

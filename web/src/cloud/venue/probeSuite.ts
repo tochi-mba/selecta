@@ -6,13 +6,13 @@ import type { OutputRoute } from '../onboarding/state';
 import { BenchmarkResult, buildRecord, CapabilityRecord, CodecAnswer, MediaSourceKind, Probes, workletEvidence } from './capabilityRecord';
 import { deviceIdentity, DeviceIdentity } from './deviceIdentity';
 
-/** The probe suite (ADR-0460, BF-0460-01): every probe this device can run without a person,
+/** The probe suite (ADR-0460): every probe this device can run without a person,
  * gathered into one capability record. Each probe is feature detection or a measurement; none of
  * them asks who the device is. The worklet probe needs a running AudioContext, so the caller runs
  * it from a press (the venue flow's "Check this tablet") and passes the answer in. */
 
 /** The common formats a music library holds, with the MIME type the browser is asked about. */
-export const CODECS: Readonly<Record<string, string>> = {
+const CODECS: Readonly<Record<string, string>> = {
   mp3: 'audio/mpeg',
   aac: 'audio/mp4; codecs="mp4a.40.2"',
   flac: 'audio/flac',
@@ -36,7 +36,7 @@ export function codecAnswers(element: CanPlay | null = typeof Audio === 'undefin
   return answers;
 }
 
-export const BENCHMARK_IMPLEMENTATION = 'synthetic-biquad-main-thread-v1';
+const BENCHMARK_IMPLEMENTATION = 'synthetic-biquad-main-thread-v1';
 const BLOCK = 128;
 
 /** A calibrated-shape synthetic DSP benchmark: a stereo biquad over 128-frame blocks, timed per
@@ -84,7 +84,7 @@ export function runBenchmark(options: { batches?: number; blocksPerBatch?: numbe
 
 /** Whether output selection exists here (`setSinkId`), by feature detection. Its presence is not a
  * tested route: ADR-0460 uses it only on tuples where the route test passed. */
-export function outputSelectionApi(): boolean {
+function outputSelectionApi(): boolean {
   try {
     return typeof AudioContext !== 'undefined' && 'setSinkId' in AudioContext.prototype;
   } catch {

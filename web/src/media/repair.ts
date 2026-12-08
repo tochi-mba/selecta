@@ -1,7 +1,7 @@
 import type { TrackIdentity } from './identity';
 import type { StoredSong } from './store';
 
-// Missing-media repair (ADR-0458, BF-0458-05).
+// Missing-media repair (ADR-0458).
 //
 // A recipe is metadata-only and follows the member between devices; the files may not. Opening
 // a recipe where 5 of 8 tracks are missing is a repair flow, not an error page: this module is

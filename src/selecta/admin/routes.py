@@ -140,7 +140,7 @@ def install_routes(
     @app.get("/api/admin/jobs")
     def admin_jobs(
         request: Request, claims: SignedIn, job_id: str | None = None,
-        workspace_id: str | None = None, type: str | None = None,  # noqa: A002 - query name
+        workspace_id: str | None = None, type: str | None = None,  # query name
         state: str | None = None, limit: int = Query(default=50, ge=1),
     ):
         return {"jobs": run(request, claims, lambda conn, actor: read_models.search_jobs(

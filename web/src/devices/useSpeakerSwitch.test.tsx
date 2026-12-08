@@ -110,7 +110,7 @@ describe('Play on, from the control to the music moving', () => {
   });
 });
 
-// T-20261130-8953: Play opens this same list to choose where the music plays (ADR-0475 rule 4),
+// Play opens this same list to choose where the music plays (ADR-0475 rule 4),
 // with Make this my default, in place of the older Where should the music play? dialog
 function Choosing({ act: doing, onChose, note = null }: { act: SpeakerActions; onChose: (device: { device_id: string; name: string }, makeDefault: boolean) => void; note?: string | null }) {
   const speaker = useSpeakerSwitch({

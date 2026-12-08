@@ -26,15 +26,15 @@ import {
   type StemSide,
 } from './types';
 
-export const INTERTWINE_BARS = 16;
+const INTERTWINE_BARS = 16;
 /** `TRANSITION_SECONDS`: the nominal timeline the curves are drawn on. */
 export const NOMINAL_LENGTH = 28;
-export const INTERTWINE_RULE: MoveRule = { label: 'intertwined stems', maxTempoGap: 0.03, minGrid: 0.55, maxKeyDistance: 1 };
+const INTERTWINE_RULE: MoveRule = { label: 'intertwined stems', maxTempoGap: 0.03, minGrid: 0.55, maxKeyDistance: 1 };
 
 type Nominal = ReadonlyArray<readonly [number, number]>;
 
 /** The curves of `render_intertwined`, on the nominal timeline. */
-export const INTERTWINE_CURVES: Record<StemSide, Record<StemName, Nominal>> = {
+const INTERTWINE_CURVES: Record<StemSide, Record<StemName, Nominal>> = {
   a: {
     drums: [[0, 1], [12, 1], [16, 0]],
     bass: [[0, 1], [12, 1], [14, 0]],
@@ -50,7 +50,7 @@ export const INTERTWINE_CURVES: Record<StemSide, Record<StemName, Nominal>> = {
 };
 
 /** Nominal points scaled onto the real overlap, held at their last value until `end`. */
-export function scaleNominal(points: Nominal, start: number, duration: number): GainPoint[] {
+function scaleNominal(points: Nominal, start: number, duration: number): GainPoint[] {
   const scaled: GainPoint[] = points.map(([at, value]) => [start + (at * duration) / NOMINAL_LENGTH, value]);
   scaled.push([start + duration, points[points.length - 1][1]]);
   return scaled;

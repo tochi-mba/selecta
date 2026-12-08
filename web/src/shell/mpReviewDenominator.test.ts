@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import inventory from '../../../docs/adr/mp-0272-surface-inventory.json' with { type: 'json' };
 import summary from '../../../docs/adr/mp-0272-measured-summary.json' with { type: 'json' };
+import { fs, ROOT } from '../test/sheets';
 
 // Markdown outside web/ can't be imported ?raw, so it is read from disk as spacing-tokens.test.ts does.
-type Fs = { readFileSync(path: string, encoding: 'utf8'): string };
-const node = (globalThis as unknown as { process: { cwd(): string; getBuiltinModule(id: string): unknown } }).process;
-const page = (node.getBuiltinModule('node:fs') as Fs).readFileSync(`${node.cwd()}/../docs/adr/mp-0299-review-denominator.md`, 'utf8');
+const page = fs.readFileSync(`${ROOT}docs/adr/mp-0299-review-denominator.md`, 'utf8');
 
 /** MP-0299-01: the review denominator page states exactly what the inventory and the measured
  * summary say is required, captured and reviewed, per group and in total. */

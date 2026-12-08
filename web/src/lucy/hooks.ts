@@ -8,7 +8,7 @@ import { serializePageContext, type LucyPageContext } from './pageStarters';
  * the page words them here, with the names it already shows. A hook only fills Lucy's drawer: nothing
  * is sent until the person sends it. */
 
-export type HookWords = { label: string; prompt: string };
+type HookWords = { label: string; prompt: string };
 
 export function hookWords(id: string, ctx: LucyPageContext): HookWords | null {
   const picked = ctx.selectedSongIds?.length ?? 0;

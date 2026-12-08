@@ -16,7 +16,7 @@ ignored how long the running ones had already taken. This rule (`mix_estimate`):
   once the one before them has its answer, so they run one after another, each on one slot,
   after everything else (`in_turn`): a mix of N songs takes about N - 1 transitions back to back.
   The answer is when the last one ends.
-- **Shared with the other accounts on the pool** (T-20261125-7aac). The workspace's own
+- **Shared with the other accounts on the pool**. The workspace's own
   transaction cannot see other accounts' jobs, so the caller counts them in a system read
   (`others_on_pool`: each other account's live jobs on the pool, no more than a number each).
   The scheduler serves accounts with work waiting in turn (start-time fair queuing), so each gets

@@ -14,7 +14,7 @@ const song = (more: Partial<LibrarySong> = {}): LibrarySong => ({
 
 const read = (one: LibrarySong) => Object.fromEntries(capabilities(one).map((item) => [item.name, `${item.kind}: ${item.words}`]));
 
-// SF-0227-03: play, mixes, stems and lyrics each have their own state, and one never borrows another's.
+// Play, mixes, stems and lyrics each have their own state, and one never borrows another's.
 describe('SF-0227-03 readiness by capability', () => {
   afterEach(() => setFlags(null));
 

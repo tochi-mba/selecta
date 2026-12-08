@@ -1,3 +1,4 @@
+import { errorText } from '../errors';
 import { ReactElement, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ApiError, MixData, SongDetail, SongGrid } from '../api';
 import { useApi } from '../requestContext';
@@ -7,17 +8,18 @@ import { cleanMoveName, clock } from '../lib';
 import { VolumeControl } from '../shell/Shell';
 import { playLabel, SEAM_LABEL, songArtist, songTitle, transportClock } from '../audio/transportWords';
 import { orderOf } from '../state/readiness';
-import { Action, Problem, Skeleton, Status, Tooltip } from '../ui/controls';
+import { Action, Problem, Status, Tooltip } from '../ui/controls';
+import { Skeleton } from '../ui/Skeleton';
 import { useShownTheme } from '../state/prefs';
 import { TermHint } from '../ui/Glossary';
 import { Icon } from '../ui/Icon';
 import { useReducedMotion } from '../ui/useReducedMotion';
 import { seamFacts } from '../ui/seam';
 import { seamFamily, SongMotif } from '../ui/MusicObjects';
-import { RequestsContext, RequestTag, waitingRequestCount } from './Requests';
+import { RequestsContext, RequestTag } from './Requests';
+import { waitingRequestCount } from './requestWords';
 import { clearVisualState, createVisualState, migrateSpectrumShape, paintVisualFrame, SPECTRUM_MODES, type SpectrumShape } from './spectrumVisuals';
-import { createFeatureTracker } from './visualizer/features';
-import { createFrameSource, gridOf } from './visualizer/source';
+import { createFeatureTracker, createFrameSource, gridOf } from '../feel/musicFeatures';
 import { ViewProps } from './shared';
 import { CloudPreparedTransitions, PlayedTransitions, playedKey, StemSurfacesContext } from './liveTransitions';
 import { FirstHandoff } from './FirstHandoff';
@@ -183,7 +185,7 @@ function TransitionCountdown({
   ready: boolean;
   inSeam: boolean;
   switchAt?: number;
-  /** The shared phrase, passed only when the rendered move really is a word hand-off on it (SF-0213-05). */
+  /** The shared phrase, passed only when the rendered move really is a word hand-off on it. */
   phrase?: string;
   /** The live transition technique name (e.g. Bass swap, Filter blend) shown alongside the handoff header. */
   moveLabel?: string;
@@ -259,7 +261,7 @@ function TransitionCountdown({
   );
 }
 
-/** SF-0212-07: below this every level counts as silence, so a still visualizer looks again (up to
+/** Below this every level counts as silence, so a still visualizer looks again (up to
  * MAX_STILL_RETRIES times, STILL_RETRY_MS apart) for a frame with sound in it before holding one. */
 const SILENT_LEVEL = 0.02;
 const STILL_RETRY_MS = 250;
@@ -382,7 +384,7 @@ export function MusicVisualizer({ player, active, stage, intensity, spectrumShap
         interval = cost > FRAME_BUDGET_MS ? SLOW_FRAME_MS : FRAME_MS;
         node.dataset.frameMs = cost.toFixed(2);
       }
-      // SF-0212-07: a still visualizer keeps one frame with sound in it. Play starts on silence, so a frame
+      // A still visualizer keeps one frame with sound in it. Play starts on silence, so a frame
       // taken then was blank and stayed blank for the whole song (2026-11-12 reduced-motion review); until
       // real levels arrive it looks again a few times a second, then holds that frame as before.
       const heard = !features.silent && features.levels.some((level) => level > SILENT_LEVEL);
@@ -427,7 +429,7 @@ export function MusicVisualizer({ player, active, stage, intensity, spectrumShap
   return <canvas ref={canvas} className={`music-visualizer ${stage ? 'large' : ''} ${intensity === 'focused' ? 'focused' : ''}`} data-active={active ? 'on' : 'off'} role="img" aria-label={active ? `${SPECTRUM_MODES.find((mode) => mode.id === spectrumShape)?.label ?? 'Frequency'} - actual mixed-audio frequency levels` : 'Audio frequency visualizer paused'} />;
 }
 
-export const CLOUD_MADE_WORDS = 'Made ahead by SelectaDJ from both songs in your cloud library, and ready to play as one finished piece.';
+const CLOUD_MADE_WORDS = 'Made ahead by SelectaDJ from both songs in your cloud library, and ready to play as one finished piece.';
 export const CLOUD_MAKING_WORDS = 'SelectaDJ is making it from both songs in your cloud library. If it is not ready in time, it is worked out in your browser.';
 
 /** What's coming, what was asked for, and what will really play, kept apart. Whether it exists as
@@ -628,7 +630,7 @@ export function Now(props: ViewProps) {
       notify(swapped ? `Next up: ${after?.title}.` : `Nothing else fits there, so ${before ?? 'the next song'} stays next.`, true);
     } catch (error) {
       if (error instanceof ApiError && error.code === 'mix_changed') refreshMix();
-      setProblem((error as Error).message);
+      setProblem(errorText(error));
     } finally {
       swapInFlight.current = false;
       setSwapBusy(false);
@@ -636,7 +638,7 @@ export function Now(props: ViewProps) {
   };
 
   const seam = next?.seam?.state;
-  // SF-0213-05: a shared phrase is shown only for a finished word move that didn't fall back, so a
+  // A shared phrase is shown only for a finished word move that didn't fall back, so a
   // planned or substituted transition never claims wordplay it doesn't have.
   const provenPhrase = next?.seam && seam?.status === 'ready' && !seam.fell_back && seamFamily(seam.style) === 'words'
     ? next.seam.settings.phrase || undefined
@@ -683,7 +685,7 @@ export function Now(props: ViewProps) {
         : now.phase === 'paused'
           ? `Paused · ${mixName}`
           : mixName;
-  // a song the catalogue has no length for takes the one the engine decoded (T-20261125-8ab8)
+  // a song the catalogue has no length for takes the one the engine decoded
   const known = detail && detail.id === item?.song_id ? detail : null;
   const shown = useMemo(() => (known && !(known.duration > 0) && now.duration > 0 ? { ...known, duration: now.duration } : known), [known, now.duration]);
   useEffect(() => { setBeatGrid(gridOf(shown)); return () => setBeatGrid(null); }, [shown]);
@@ -703,11 +705,11 @@ export function Now(props: ViewProps) {
   const thumbs = on('ratings') && !!now.lastSeamKey && !rated;
   const steering = !!next && on('listen.steering');
   const why = !!next && on('listen.why_transition');
-  // T-20261126-7a23: for a device's first blends the reason sits open under Up Next, then folds
+  // For a device's first blends the reason sits open under Up Next, then folds
   // away into DJ controls as before (listen.why_first_blends)
   const blendsHeard = useBlendsHeard();
   const whyOpen = why && on('listen.why_first_blends') && blendsHeard < FIRST_BLENDS_OPEN;
-  // T-20261129-0765 (mixes.first_peak): someone who has heard no blend yet is offered their first as
+  // mixes.first_peak: someone who has heard no blend yet is offered their first as
   // soon as it is ready, on the same button, which only ever jumps when pressed
   const firstBlend = on('mixes.first_peak') && blendsHeard === 0 && now.seamAt !== null && now.songTime < now.seamAt;
   const controls = on('requests') || display || thumbs || steering || (why && !whyOpen);
@@ -791,7 +793,7 @@ export function Now(props: ViewProps) {
 
           {!stage && (
             <>
-              {/* SF-0209-02: Previous, Play/Pause and Next are one named group; Play/Pause is its one primary */}
+              {/* Previous, Play/Pause and Next are one named group; Play/Pause is its one primary */}
               <div className="transport" role="group" aria-label="Song controls">
                 {withKey('Previous song (P)', <button aria-label="Previous song" title={keys ? undefined : 'Previous song'} disabled={idle} data-nudge="back" onClick={() => void player.previous()}><Icon name="previous" /></button>)}
                 <button

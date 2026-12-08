@@ -15,7 +15,7 @@ from starlette.routing import Match
 from selecta import flags
 
 # Where one request keeps its route's owner, so the build guard, the account middleware and
-# the strict check walk the route list once between them (T-20261130-13d6). Starlette passes
+# the strict check walk the route list once between them. Starlette passes
 # the same scope dict through every middleware to the router.
 _SCOPE_KEY = "selecta.flag_route"
 
@@ -89,15 +89,15 @@ def install(app: FastAPI, *, strict: bool = False) -> None:
     async def feature_flags(request, call_next):
         if request.url.path.startswith("/api/"):
             route, flag_id = _matched(request.app, request.scope)
-            if flag_id is None and strict:
-                if route is not None and route.path.startswith("/api/"):
-                    return JSONResponse(
-                        {
-                            "code": "feature_flag_owner_missing",
-                            "detail": "This Cloud route has no feature-flag owner.",
-                        },
-                        status_code=500,
-                    )
+            api_route = route is not None and route.path.startswith("/api/")
+            if flag_id is None and strict and api_route:
+                return JSONResponse(
+                    {
+                        "code": "feature_flag_owner_missing",
+                        "detail": "This Cloud route has no feature-flag owner.",
+                    },
+                    status_code=500,
+                )
             if flag_id is not None and not flags.on(flag_id):
                 return refusal(flag_id)
         return await call_next(request)

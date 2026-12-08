@@ -1,6 +1,6 @@
 import { writeFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
-import { build } from 'vite';
+import { bundleOf, loadBundle } from './bundled';
 import { limiterProcessorOptions } from '../src/engine/limiter';
 import { LIMITER_PROCESSOR, LIMITER_PROCESSOR_SOURCE } from '../src/engine/worklet/limiterProcessor';
 import { PROBE_PROCESSOR, PROBE_PROCESSOR_SOURCE } from '../src/engine/worklet/probeProcessor';
@@ -68,6 +68,8 @@ test('the shipped probe and limiter worklets genuinely process audio, with recor
       scope.engineTruth = new AudioContext();
       void scope.engineTruth.resume();
     });
+    // above the app's own shell, which otherwise covers the end of the page
+    button.style.cssText = 'position: fixed; inset: 0 auto auto 0; z-index: 2147483647;';
     document.body.append(button);
   });
   await page.click('#engine-truth-start');
@@ -195,17 +197,7 @@ test('the shipped probe and limiter worklets genuinely process audio, with recor
 let probeBundle = '';
 
 test.beforeAll(async () => {
-  const built = await build({
-    configFile: false,
-    logLevel: 'silent',
-    build: {
-      write: false,
-      minify: false,
-      lib: { entry: new URL('./engineProbeEntry.ts', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'), formats: ['iife'], name: 'SelectaProbe' },
-    },
-  });
-  const outputs = (Array.isArray(built) ? built : [built]) as { output: { code?: string }[] }[];
-  probeBundle = outputs[0].output.map((chunk) => chunk.code ?? '').join('\n');
+  probeBundle = await bundleOf('./engineProbeEntry.ts', 'SelectaProbe');
   expect(probeBundle).toContain('probe-report');
 });
 
@@ -219,7 +211,7 @@ type AppProbe = {
 test('the application probe (engine/probe.ts) passes on this engine with real worklet processing', async ({ page, request }, testInfo) => {
   await signedIn(page, request, listener('engine-probe'));
   await skipWithoutWebAudio(page, testInfo.project.name);
-  await page.addScriptTag({ content: probeBundle });
+  await loadBundle(page, probeBundle, 'SelectaProbe');
   await page.evaluate(() => {
     const button = document.createElement('button');
     button.id = 'engine-probe-start';
@@ -231,6 +223,8 @@ test('the application probe (engine/probe.ts) passes on this engine with real wo
       scope.silentContext = new AudioContext();
       void scope.silentContext.resume();
     });
+    // above the app's own shell, which otherwise covers the end of the page
+    button.style.cssText = 'position: fixed; inset: 0 auto auto 0; z-index: 2147483647;';
     document.body.append(button);
   });
   await page.click('#engine-probe-start');

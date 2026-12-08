@@ -26,6 +26,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from selecta.authz.roles import WorkspaceAction
 from selecta.engine_store import EngineStore
+from selecta.identity.route_access import allowed_principal
 from selecta.identity.tokens import Claims
 from selecta.storage.artifacts import ArtifactStore
 
@@ -126,9 +127,7 @@ def install(
     """Mount the discovery routes for Cloud accounts."""
 
     def store_for(request: Request, claims: Claims, action: WorkspaceAction) -> EngineStore:
-        principal = principal_for(engine, claims, request.headers.get("x-workspace-id"))
-        if not principal.can(action):
-            raise HTTPException(status_code=403, detail={"code": "not_allowed"})
+        principal = allowed_principal(principal_for, engine, request, claims, action)
         if rules is not None:
             from selecta.flags import cloud_gate
             from selecta.persistence import transaction

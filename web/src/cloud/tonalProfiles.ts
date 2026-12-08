@@ -1,3 +1,5 @@
+import { openDatabase } from '../media/idb';
+import { writeLocal } from '../storage';
 import type { MediaResolver, MediaStore, StoredSong } from '../media';
 import { breathe } from '../media/breathe';
 import { TONAL_PROFILE_IMPLEMENTATION, type TonalProfile } from '../dsp/analysis/tonalProfile';
@@ -81,7 +83,7 @@ export type TonalStore = {
 
 /** Shared mode (`cloud.content_cache`): the hashes this workspace's own song index holds and has
  * proven from the bytes, which are the only ones it may read from the device-wide store. */
-export type SharedProfiles = { held: () => Promise<Iterable<string>>; open?: () => Promise<DerivedStore> };
+type SharedProfiles = { held: () => Promise<Iterable<string>>; open?: () => Promise<DerivedStore> };
 
 /** The hashes a song index has proven: imported by reading the bytes, or checked since. A hash
  * from the fingerprint memo, or a file found changed, proves nothing yet. */
@@ -92,22 +94,7 @@ export function provenHashes(songs: readonly StoredSong[]): string[] {
 const MIGRATED = (workspaceId: string) => `selecta.derived.migrated.tonal.${workspaceId}`;
 
 function openDb(workspaceId: string): Promise<IDBDatabase | null> {
-  try {
-    if (typeof indexedDB === 'undefined' || !indexedDB) return Promise.resolve(null);
-    const opening = indexedDB.open(`${DB_PREFIX}-${workspaceId}`, DB_VERSION);
-    opening.onupgradeneeded = () => {
-      const db = opening.result;
-      if (!db.objectStoreNames.contains(PROFILES)) db.createObjectStore(PROFILES);
-      if (!db.objectStoreNames.contains(REVIEWS)) db.createObjectStore(REVIEWS);
-    };
-    return new Promise((resolve) => {
-      opening.onsuccess = () => resolve(opening.result);
-      opening.onerror = () => resolve(null);
-      opening.onblocked = () => resolve(null);
-    });
-  } catch {
-    return Promise.resolve(null);
-  }
+  return openDatabase(`${DB_PREFIX}-${workspaceId}`, DB_VERSION, { [PROFILES]: undefined, [REVIEWS]: undefined });
 }
 
 function asPromise<T>(request: IDBRequest<T>): Promise<T> {
@@ -201,7 +188,7 @@ function sharedTonalStore(workspaceId: string, shared: SharedProfiles, local: To
       if (!held.has(record.sha) || (await derived.get('tonal', record.implementation, record.sha))) continue;
       if (!(await derived.put('tonal', record.implementation, record.sha, record))) return;
     }
-    try { localStorage.setItem(MIGRATED(workspaceId), '1'); } catch { /* copied again next visit */ }
+    writeLocal(MIGRATED(workspaceId), '1');
   })().catch(() => undefined)); // a copy that fails is tried again next visit, since the marker was not set
 
   return {
@@ -281,7 +268,7 @@ async function asTheMeasuringTab(pass: () => Promise<void>): Promise<void> {
   await locks.request(PROFILER_LOCK, { ifAvailable: true }, async (lock) => { if (lock) await pass(); });
 }
 
-export type ProfilerOptions = {
+type ProfilerOptions = {
   store: TonalStore;
   openMedia: () => Promise<MediaStore>;
   resolve: MediaResolver;

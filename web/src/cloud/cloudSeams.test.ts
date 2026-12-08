@@ -1,9 +1,9 @@
+import type { Request } from '../api';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { WORKER_CALIBRATION_IMPLEMENTATION } from '../dsp/budget';
 import { makeWorkerSeamProvider, type SeamRecord } from '../dsp/seamProvider';
 import type { SeamAbilities } from '../dsp/seamScript';
 import type { SeamSchedule, TrackTiming } from '../dsp/seams';
-import type { Request } from './accountFacts';
 import type { AccountSeamAsk } from './accountSeams';
 import {
   ALLOWANCE_USED_LINE, askPair, clipFrom, CLOUD_TRANSITION_WHY, CloudSeams, cloudWaitMs, ERRORS_TRIED, gainOf, LOSSLESS_WAIT_MS, POLL_FOR_MS,
@@ -348,7 +348,7 @@ describe('the seam provider with a clip from the cloud', () => {
   });
 });
 
-// T-20261125-b2cd: what a first Play waited for. Before the seams are followed, a song's resolve
+// What a first Play waited for. Before the seams are followed, a song's resolve
 // waits up to LOSSLESS_WAIT_MS for them; the player now follows them in the press itself.
 describe('a first press does not wait for the seams to be followed', () => {
   it('waits the whole LOSSLESS_WAIT_MS before a follow, and nothing after one', async () => {

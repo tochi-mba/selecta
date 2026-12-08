@@ -37,12 +37,12 @@ describe('where a song is kept', () => {
   it('gives this device and the cloud library a row each, with its size', () => {
     shown(song({ device: 'here', cloud: CLOUD }));
     expect(within(row('This device')).getByText('Plays here')).toBeInTheDocument();
-    expect(within(row('Your cloud library')).getByText('12.4 MB, FLAC. Plays on all your devices')).toBeInTheDocument();
+    expect(within(row('Your cloud library')).getByText('12 MB, FLAC. Plays on all your devices')).toBeInTheDocument();
   });
 
   it('says how many copies are kept when there is more than one, and when one is getting ready', () => {
     shown(song({ cloud: { ...CLOUD, copies: 2, measuring: true } }));
-    expect(within(row('Your cloud library')).getByText('12.4 MB, FLAC. 2 copies kept. Getting ready')).toBeInTheDocument();
+    expect(within(row('Your cloud library')).getByText('12 MB, FLAC. 2 copies kept. Getting ready')).toBeInTheDocument();
     expect(within(row('This device')).getByText('Not on this device')).toBeInTheDocument();
   });
 
@@ -108,7 +108,7 @@ describe('Remove from cloud library', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Remove from cloud library' }));
     const dialog = await screen.findByRole('alertdialog');
     expect(within(dialog).queryByTestId('places-last-copy')).toBeNull();
-    expect(within(dialog).getByText(/Its 2 copies in your cloud library are deleted \(12\.4 MB\)/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Its 2 copies in your cloud library are deleted \(12 MB\)/)).toBeInTheDocument();
   });
 
   it('is not offered for a song with no cloud copy', () => {
@@ -133,7 +133,7 @@ describe('with no music on this account’s devices', () => {
   it('a song’s details have no row for this device', () => {
     cloudOnly();
     shown(song({ cloud: CLOUD }));
-    expect(within(row('Your cloud library')).getByText('12.4 MB, FLAC. Plays on all your devices')).toBeInTheDocument();
+    expect(within(row('Your cloud library')).getByText('12 MB, FLAC. Plays on all your devices')).toBeInTheDocument();
     expect(screen.queryByText('This device', { selector: 'dt' })).toBeNull();
     expect(screen.queryByText('Not on this device')).toBeNull();
   });

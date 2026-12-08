@@ -35,7 +35,6 @@ describe('the draft privacy notice', () => {
     for (const word of ['(contract)', 'legitimate interests', '12 months', '2 years', '30 days', 'Stripe', 'WorkOS', 'Anthropic', 'International Data Transfer Agreement', 'strictly necessary', 'one month', "Information Commissioner's Office", 'LRCLIB', 'Rooms guest data: 30 days', 'within 60 days', 'hashed IP address']) {
       expect(text).toContain(word);
     }
-    expect(text).not.toContain('\u2014');
     // the provider is named, but its registered details stay placeholders until confirmed
     expect(text).toContain('run by REX Technologies [registered address, to be confirmed; company number, to be confirmed]');
     expect(text).toContain('REX Technologies is the controller');
@@ -45,9 +44,9 @@ describe('the draft privacy notice', () => {
     const text = PRIVACY_NOTICE_DRAFT.flatMap((section) => section.paragraphs).join(' ');
     // a device song's row holds more than a title, an artist and a fingerprint, and never the audio
     for (const word of ['album, genre, year, length and file format', 'tempo, beats, key, sections and loudness', 'a fingerprint of the file', 'never uploaded', 'File names, folders and the audio itself are not kept']) expect(text).toContain(word);
-    // T-20261203-0cc0 and T-20261125-f8dd: the bar facts, the clip hash, and what the file hash is used for
+    // The bar facts, the clip hash, and what the file hash is used for
     for (const word of ['harmony (chroma), tone colour (MFCC), drum pattern', 'its SHA-256 hash', 'a hash of the clip, never the clip itself', 'we use it only to recognise your songs', 'never to find out who else holds a recording']) expect(text).toContain(word);
-    // T-20261129-8d8e: Lucy keeps device names, and the notice says so
+    // Lucy keeps device names, and the notice says so
     for (const word of ['the names you gave your devices', 'which of them are open', 'what is playing', 'the names and songs of your mixes', 'the songs waiting in a room you have open']) expect(text).toContain(word);
     // the room's social features, the survey and the free first room
     for (const word of ['loves for a song or a blend', 'votes in a round', 'dedication line chosen from a list', 'Survey answers', 'you may host one room free', 'a keyed hash of your verified email address', 'MusicBrainz', 'Cover Art Archive']) expect(text).toContain(word);

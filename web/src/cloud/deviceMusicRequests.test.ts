@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { MixData, MixItem, Request } from '../api';
 import { setFlags } from '../flags';
-import type { RequestRow } from '../views/Requests';
-import { requestWords } from '../views/Requests';
+import type { RequestRow } from '../views/requestWords';
+import { requestWords } from '../views/requestWords';
 import type { PlayableSong } from './deviceMusicMixes';
 import {
   JOINS_BY_HAND, NO_BRIDGES, NO_MIX_YET, NOT_ON_THIS_DEVICE, NOTHING_TO_HEAR, requestsFamily, ROOM_REQUEST_EVENT, type RoomRequest,

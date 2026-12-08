@@ -451,9 +451,8 @@ class KioskSim:
             self.need_resync = True
 
     async def heartbeat(self, now: float) -> None:
-        if self.need_resync:
-            if not await self.resync(now):
-                return
+        if self.need_resync and not await self.resync(now):
+            return
         self.beats += 1
         body: dict[str, Any] = {
             "device_id": self.device_id,

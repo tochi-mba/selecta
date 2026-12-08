@@ -1,22 +1,13 @@
-import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { join } from 'node:path';
 import { act, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { activityEntries } from '../state/activity';
 import { announce, LiveRegion } from './controls';
 import { clearToasts, setToastsQuiet, showProblem, showToast, Toaster } from './toasts';
+import { appSource, readSource } from '../test/sheets';
 
 /** GP-0257: a long session stays calm. Routine news is said once, in Activity if not on screen;
  * problems and anything with an Undo always reach the listener. */
 
-const SRC = join(process.cwd(), 'src');
-function sources(dir: string): string[] {
-  return readdirSync(dir).flatMap((name) => {
-    const path = join(dir, name);
-    if (statSync(path).isDirectory()) return sources(path);
-    return /\.tsx?$/.test(name) && !/\.test\./.test(name) ? [path] : [];
-  });
-}
 
 afterEach(() => {
   act(() => clearToasts());
@@ -28,8 +19,8 @@ const shown = () => [...document.body.querySelectorAll('.toast-row')].map((row) 
 describe('GP-0257 notification budget', () => {
   it('GP-0257-01 counts the foreground messages by severity, and every problem goes through the problem tone', () => {
     const counts = { info: 0, undo: 0, problem: 0 };
-    for (const file of sources(SRC)) {
-      const text = readFileSync(file, 'utf8');
+    for (const file of appSource(/\.tsx?$/)) {
+      const text = readSource(file);
       counts.problem += (text.match(/showProblem\(|tone: 'problem'/g) ?? []).length;
       counts.undo += (text.match(/notify\([^;]*\{ undo|showToast\([^;]*undo:/g) ?? []).length;
       counts.info += (text.match(/\bnotify\(|showToast\(/g) ?? []).length;

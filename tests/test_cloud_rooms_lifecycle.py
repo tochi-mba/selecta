@@ -7,13 +7,7 @@ from __future__ import annotations
 import threading
 
 import pytest
-from test_cloud_rooms_fakes import (
-    HOST,
-    OTHER_HOST,
-    follow_clock,
-    make_rooms,
-    request_rows,
-)
+from support.cloud_rooms_fakes import HOST, OTHER_HOST, follow_clock, make_rooms, request_rows
 
 from selecta.rooms import codes, guests, lifecycle
 from selecta.rooms.errors import Refusal, RoomError

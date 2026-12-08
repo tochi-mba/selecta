@@ -1,4 +1,4 @@
-// The WorkspaceBand (ADR-0453 D9, BZ-0453-17): a thin band at the top of every business page (and
+// The WorkspaceBand (ADR-0453 D9): a thin band at the top of every business page (and
 // the personal app when someone belongs to an organisation) naming the workspace, with a building
 // mark for business and the role in words, so nobody mistakes a business page for their own
 // library. Colour is never the only signal: the mark, the name and the words all change.

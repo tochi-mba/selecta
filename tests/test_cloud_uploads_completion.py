@@ -12,12 +12,20 @@ import pytest
 import sqlalchemy as sa
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
-from test_cloud_storage_fakes import FakeS3, Limits, Quota, r2_would_accept
+from support.cloud_storage_fakes import FakeS3, Limits, Quota, r2_would_accept
+from support.cloud_uploads_completion import (
+    WS,
+    RealQuota,
+    complete,
+    fixture_fake,  # noqa: F401
+    fixture_quota,  # noqa: F401
+    fixture_uploads,  # noqa: F401
+    planned_sizes,
+)
 
 from selecta.persistence import transaction
 from selecta.storage.objects import GiB, MiB, ObjectHead, Part, R2Error, R2NotFound
 from selecta.storage.parts import MAX_PARTS, PART_SIZE, check_parts
-from selecta.storage.ports import QuotaExceeded
 from selecta.storage.schema import upload_sessions
 from selecta.storage.uploads import (
     SESSION_TTL,
@@ -28,23 +36,7 @@ from selecta.storage.uploads import (
 )
 from selecta.usage import quota as real_quota
 
-WS = "ws-a"
 STAGING = "sel-staging"
-
-
-@pytest.fixture
-def fake() -> FakeS3:
-    return FakeS3()
-
-
-@pytest.fixture
-def quota() -> Quota:
-    return Quota()
-
-
-@pytest.fixture
-def uploads(fake, quota) -> Uploads:
-    return Uploads(fake, quota=quota, limits=Limits(max_file_bytes=5 * GiB))
 
 
 def start(engine, uploads: Uploads, size: int):
@@ -52,11 +44,6 @@ def start(engine, uploads: Uploads, size: int):
         planned = uploads.plan_batch(conn, WS, [FileSpec("song.wav", size)])[0]
     assert planned.session is not None and planned.session.status is Status.UPLOADING
     return planned.session
-
-
-def complete(engine, uploads: Uploads, session_id: str):
-    with transaction(engine, WS) as conn:
-        return uploads.complete(conn, session_id, workspace_id=WS)
 
 
 def status_of(engine, uploads: Uploads, session_id: str) -> Status:
@@ -72,11 +59,6 @@ def shift_expiry(engine, session_id: str, seconds: float) -> None:
             .where(upload_sessions.c.id == session_id)
             .values(expires_at=upload_sessions.c.expires_at + seconds)
         )
-
-
-def planned_sizes(size: int) -> list[int]:
-    count = -(-size // PART_SIZE)
-    return [PART_SIZE] * (count - 1) + [size - PART_SIZE * (count - 1)]
 
 
 # -- the happy path ---------------------------------------------------------------------------
@@ -382,31 +364,6 @@ def test_property_completion_succeeds_exactly_when_the_r2_rules_hold_and_the_tot
 
 
 # -- against the real quota tables ------------------------------------------------------------
-
-
-class RealQuota:
-    def reserve(self, conn, workspace_id, size, session_id):
-        return real_quota.reserve(conn, workspace_id, size, session_id).id
-
-    def reserve_many(self, conn, workspace_id, wanted):
-        return [
-            QuotaExceeded(workspace_id, size, found.usage.available_bytes, str(found))
-            if isinstance(found, real_quota.QuotaExceeded) else found.id
-            for found, (_session, size) in zip(
-                real_quota.reserve_many(conn, workspace_id, wanted), wanted, strict=True)
-        ]
-
-    def commit(self, conn, reservation_id):
-        real_quota.commit(conn, reservation_id)
-
-    def renew(self, conn, reservation_id, until):
-        real_quota.renew(conn, reservation_id, until)
-
-    def revive(self, conn, reservation_id):
-        real_quota.revive(conn, reservation_id)
-
-    def release(self, conn, reservation_id):
-        real_quota.release(conn, reservation_id)
 
 
 def _usage(engine):

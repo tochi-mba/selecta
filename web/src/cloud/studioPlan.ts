@@ -1,5 +1,5 @@
-/** Which studio makes each transition of the current mix (cloud.studio_seams, two-places plan
- * Phase 5; docs/engineering/device-studio-playback.md, "Transitions made in the cloud").
+/** Which studio makes each transition of the current mix (cloud.studio_seams;
+ * docs/engineering/device-studio-playback.md, "Transitions made in the cloud").
  *
  * - `cloud`: both songs have their OWN copy in the cloud library (a version's copy does not
  *   count: the seams route finds each song by its own hashes). A song held in both places uses the
@@ -13,7 +13,7 @@
  * A transition whose cue points the member chose stays theirs. Pure, so every case is tested.
  */
 
-export type SeamStudio = 'cloud' | 'device' | 'live';
+type SeamStudio = 'cloud' | 'device' | 'live';
 
 /** One song of the mix, in play order. */
 export type PlanSong = {
@@ -28,7 +28,7 @@ export type PlanSong = {
 
 export type ConnectionLike = { saveData?: boolean; type?: string } | null | undefined;
 
-export type StudioPlan = {
+type StudioPlan = {
   /** `seams[i]`: the transition from song i into song i + 1. */
   seams: SeamStudio[];
   /** `lossless[i]`: song i plays from its lossless file, next to a cloud seam. */

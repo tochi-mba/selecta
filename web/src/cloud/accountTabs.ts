@@ -4,8 +4,8 @@
 // tab asks the others whether any of them is playing, hosting an open room or importing, so the
 // person can be told what signing out will stop.
 
-export type TabBusy = { playing: boolean; room: boolean; importing: boolean; uploading?: boolean };
-export type AccountMessage =
+type TabBusy = { playing: boolean; room: boolean; importing: boolean; uploading?: boolean };
+type AccountMessage =
   | { kind: 'signed-out'; userId: string | null }
   | { kind: 'signed-in'; userId: string; email: string }
   | { kind: 'busy?'; id: string }

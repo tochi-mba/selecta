@@ -1,7 +1,7 @@
-// S2, the HQ multi-venue console (ADR-0453 D7, BZ-0453-08, BZ-0453-09 S2 side).
+// S2, the HQ multi-venue console (ADR-0453 D7, S2 side).
 //
 // Layout: desktop puts Needs attention (a complementary landmark) beside the health grid; tablet
-// (768 to 1023 px) folds it into a chip with a count above the grid; phone (under 768 px) shows a
+// (761 to 1024 px) folds it into a chip with a count above the grid; phone (760 px and under) shows a
 // list of venue cards sorted by severity. Wall mode shows the grid only, for an operations room.
 //
 // Wall mode contract for the shell: while it is on, `document.documentElement` carries
@@ -9,7 +9,7 @@
 // bar and WorkspaceBand while that attribute is present.
 
 import { ReactNode, useEffect, useMemo, useRef, useState } from 'react';
-import { Skeleton } from '../../ui/controls';
+import { Skeleton } from '../../ui/Skeleton';
 import { useMediaQuery } from '../../ui/useMediaQuery';
 import { useVisiblePoll } from '../../ui/useVisiblePoll';
 import { RollingCount } from '../../views/feelPieces';
@@ -30,11 +30,13 @@ export function HqConsole({ wall: wallProp = false }: { wall?: boolean }) {
   const { org, venues, now, offline, health, loading, updatedAt, go, refresh } = useBusiness();
   const [wall, setWall] = useState(wallProp);
   const [attentionOpen, setAttentionOpen] = useState(false);
-  const phone = useMediaQuery('(max-width: 767px)');
-  const tablet = useMediaQuery('(min-width: 768px) and (max-width: 1023px)');
+  const phone = useMediaQuery('(max-width: 760px)');
+  const tablet = useMediaQuery('(min-width: 761px) and (max-width: 1024px)');
   const polling = health.stream === 'polling';
 
-  useEffect(() => setWall(wallProp), [wallProp]);
+  // a new wallProp resets this during render, without an effect's extra pass
+  const [seenWallProp, setSeenWallProp] = useState(wallProp);
+  if (seenWallProp !== wallProp) { setSeenWallProp(wallProp); setWall(wallProp); }
   useEffect(() => {
     const root = document.documentElement;
     if (wall) root.setAttribute('data-wall', 'on');

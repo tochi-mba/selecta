@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { fs, SOURCE, SOURCE_FILES } from '../test/sheets';
 
 /**
  * S4-0090-01: every colour consumer in the site goes through a semantic role. uf-cascade.test.ts already
@@ -7,11 +8,7 @@ import { describe, expect, it } from 'vitest';
  * new page or overlay cannot bring its own literal colour in quietly. The few literals that remain
  * are listed here with the reason each one has to be literal.
  */
-type Fs = { readFileSync(path: string, encoding: 'utf8'): string; readdirSync(path: string, options: { recursive: true }): string[] };
-const node = (globalThis as unknown as { process: { cwd(): string; getBuiltinModule(id: string): unknown } }).process;
-const fs = node.getBuiltinModule('node:fs') as Fs;
-const SOURCE = `${node.cwd()}/src/`;
-const ALL = fs.readdirSync(SOURCE, { recursive: true }).map((file) => file.replace(/\\/g, '/'));
+const ALL = SOURCE_FILES;
 const strip = (text: string) => text.replace(/\/\*[\s\S]*?\*\//g, '');
 const LITERAL = /#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?)\(/g;
 

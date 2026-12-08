@@ -1,3 +1,4 @@
+import { pairKey } from '../ids';
 import { useSyncExternalStore } from 'react';
 import type { MixItem } from '../api';
 import { onHandoffHeard, type HandoffHeard } from '../audio/handoffHeard';
@@ -34,7 +35,7 @@ export type HeardBlend = {
   rating?: 'good' | 'bad';
 };
 
-export type SeamScore = { from: number; to: number; score: number };
+type SeamScore = { from: number; to: number; score: number };
 
 function read(key: string): string | null {
   try { return window.localStorage.getItem(key); } catch { return null; }
@@ -113,7 +114,6 @@ export function noteBlendRated(seamKey: string | null | undefined, rating: strin
   tell();
 }
 
-const pairKey = (from: number, to: number) => `${from}>${to}`;
 
 /** The planner's own score for each hand-off of a mix it just planned (first_listen.py). */
 export function noteSeamScores(seams: readonly Partial<SeamScore>[] | null | undefined): void {
@@ -128,7 +128,7 @@ export function noteSeamScores(seams: readonly Partial<SeamScore>[] | null | und
 export const recapSeen = (): boolean => read(FIRST_RECAP_KEY) === '1';
 export const rememberRecapSeen = (): void => write(FIRST_RECAP_KEY, '1');
 
-export type Recap = {
+type Recap = {
   /** Different blends heard to their end in this visit. */
   blends: number;
   /** Different songs those blends joined. */
@@ -180,7 +180,7 @@ export function recapOf(mix: readonly MixItem[], heardNow: readonly HeardBlend[]
   for (const one of named) {
     const seam = one.pair.into.seam;
     const state = seam?.state;
-    // as on Listen (SF-0213-05): only a finished word move that did not fall back shares words
+    // as on Listen: only a finished word move that did not fall back shares words
     if (seam && state?.status === 'ready' && !state.fell_back && seamFamily(state.style) === 'words' && seam.settings.phrase) {
       links.push({ phrase: seam.settings.phrase, from: one.pair.from.title, into: one.pair.into.title });
     }

@@ -6,19 +6,12 @@ from types import SimpleNamespace
 
 import pytest
 from cloud_admin_kit import make_world
+from support.clocks import Clock
 
 from selecta import maintain_hosted
 from selecta.admin import alerts
 from selecta.billing import live_prices, price_drift
 from selecta.billing.live_prices import LivePrices
-
-
-class Clock:
-    def __init__(self) -> None:
-        self.now = 1000.0
-
-    def __call__(self) -> float:
-        return self.now
 
 
 def test_the_alert_waits_an_hour_then_comes_once_a_day(cloud_engine):

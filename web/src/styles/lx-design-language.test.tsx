@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { Status, type StatusKind } from '../ui/controls';
 import { LifecyclePill } from '../views/LucyProposal';
 import { SongMotif } from '../ui/MusicObjects';
+import { fs, ROOT, SOURCE } from '../test/sheets';
 
 /**
  * LX-0364-01, -04 and -06: Lucy's stylesheet uses only the app's tokens, every token the shared
@@ -10,13 +11,9 @@ import { SongMotif } from '../ui/MusicObjects';
  * real running work that Still and reduced motion both remove.
  * See docs/engineering/library-lucy-design-language.md.
  */
-type Fs = { readFileSync(path: string, encoding: 'utf8'): string };
-const node = (globalThis as unknown as { process: { cwd(): string; getBuiltinModule(id: string): unknown } }).process;
-const fs = node.getBuiltinModule('node:fs') as Fs;
-const SOURCE = `${node.cwd()}/src/`;
 const lucyCss = fs.readFileSync(`${SOURCE}styles/lucy.css`, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
 const tokens = fs.readFileSync(`${SOURCE}styles/tokens.css`, 'utf8');
-const doc = fs.readFileSync(`${SOURCE}../../docs/engineering/library-lucy-design-language.md`, 'utf8');
+const doc = fs.readFileSync(`${ROOT}docs/engineering/library-lucy-design-language.md`, 'utf8');
 
 /** A selector list split at its own commas, not the ones inside :is(...) or :not(...). */
 function topLevel(list: string): string[] {

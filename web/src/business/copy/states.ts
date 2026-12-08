@@ -75,7 +75,7 @@ export function stateWords(state: BusinessState, ctx: StateContext): string {
   }
 }
 
-export const FEATURE_NAMES: Record<string, string> = {
+const FEATURE_NAMES: Record<string, string> = {
   'business.sso': 'Single sign-on',
   'business.zones': 'Another zone',
   'business.rooms': 'Rooms for Business',

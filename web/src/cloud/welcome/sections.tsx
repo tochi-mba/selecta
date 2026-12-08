@@ -14,7 +14,7 @@ import './landing.css';
 // Styles: styles/boot.css (.welcome-promises, .welcome-yours, .welcome-plans), and for the
 // dual-track plans welcome/landing.css.
 
-/** The three faults SelectaDJ's own rules rule out (cloud.welcome_promises, T-20261126-fd85).
+/** The three faults SelectaDJ's own rules rule out (cloud.welcome_promises).
  *
  * Reviews of other auto DJs name five: endings cut off, first verses skipped, clashing keys, the
  * same songs on repeat, and blending over vocals. Each was checked against the planner and the
@@ -56,7 +56,7 @@ export function Promises() {
   );
 }
 
-/** "Your files. No platform can switch them off." (cloud.welcome_durability, T-20261126-3767).
+/** "Your files. No platform can switch them off." (cloud.welcome_durability).
  * SelectaDJ mixes files the member already has, so no streaming service can take the music away.
  * What it keeps is said in the words the privacy entry uses for music connected from a device
  * (copy.ts glossaryPrivacy): the song's details and measurements and a fingerprint, never the
@@ -78,10 +78,10 @@ export function Durability() {
   );
 }
 
-/** What each plan is for, in one line (cloud.welcome_prices, T-20261126-012b). The paid lines are
+/** What each plan is for, in one line (cloud.welcome_prices). The paid lines are
  * the plan cards' own (Billing.tsx PLAN_JOBS); Free is the whole auto DJ, because no plan gates the
  * transitions (billing/plans.py lists only Rooms and Lucy's deep plan as Premium's own). */
-export const PLAN_FOR: Record<PlanId, { icon: IconName; line: string }> = {
+const PLAN_FOR: Record<PlanId, { icon: IconName; line: string }> = {
   free: { icon: 'music', line: 'The full auto DJ on your own music.' },
   standard: { icon: 'mic', line: 'Your own DJ, planning with you.' },
   premium: { icon: 'users', line: 'Host the night: guests request, you stay in charge.' },
@@ -95,7 +95,7 @@ export const EVERY_PLAN = 'Every plan, Free included, gets the transitions.';
  * countdown and nothing preselected.
  * "Prices include VAT" is said only when Stripe reports every price as tax inclusive. A price
  * made without a tax behaviour rests on the Stripe account's own tax settings, which the code
- * cannot read, so nothing is said about VAT for it (T-20261124-8c73). */
+ * cannot read, so nothing is said about VAT for it. */
 export function PlansStrip() {
   const { prices, includeVat } = usePriceList();
   return (
@@ -133,7 +133,7 @@ export type Period = 'month' | 'year';
 
 /** What each v3 plan is for, in one line: Free's is the strip's own, Plus and Pro the plan cards'
  * job lines (cloud/billingPlans.ts V3_JOBS), so the two pages say the same thing. */
-export const DUAL_PLAN_FOR: Record<PlanId, { icon: IconName; line: string }> = {
+const DUAL_PLAN_FOR: Record<PlanId, { icon: IconName; line: string }> = {
   free: PLAN_FOR.free,
   standard: { icon: 'mic', line: `${V3_JOBS.standard}.` },
   premium: { icon: 'users', line: `${V3_JOBS.premium}.` },

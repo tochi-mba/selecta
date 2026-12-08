@@ -2,7 +2,7 @@
 
 A completed encode can still leave a damaged or truncated file. Export state
 may only become 'ready' after every frame was decoded successfully. The decode also yields a
-checksum of the decoded 16-bit samples (SF-0246-06), so the job can record exactly which audio
+checksum of the decoded 16-bit samples, so the job can record exactly which audio
 it froze and a later check can compare a file against the frozen plan without trusting its bytes.
 The same pass can also measure the file's loudness outline (`shape`), so the finished-file card
 draws the waveform of what was really written, at no extra decode.

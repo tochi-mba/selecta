@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import pytest
 import sqlalchemy as sa
-from test_cloud_jobs_support import made_provenance, make_store, worker
+from support.cloud_jobs import made_provenance, make_store, worker
 
 from selecta.billing import plans
 from selecta.persistence import transaction

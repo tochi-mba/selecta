@@ -1,3 +1,5 @@
+import { countOf } from '../ui/format';
+import { errorText } from '../errors';
 import { Icon } from '../ui/Icon';
 import { FormEvent, memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { DraftInfo, DraftList } from '../api';
@@ -7,7 +9,8 @@ import { etaRangeWords, length, nth } from '../lib';
 import { PageLink } from '../shell/PageLink';
 import { keepUnchangedDrafts } from '../state/keepUnchanged';
 import { draftReadiness } from '../state/readiness';
-import { Action, Dialog, Menu, Problem, Skeleton, Status } from '../ui/controls';
+import { Action, Dialog, Menu, Problem, Status } from '../ui/controls';
+import { Skeleton } from '../ui/Skeleton';
 import { useVisiblePoll } from '../ui/useVisiblePoll';
 import { MenuItem } from '../ui/primitives';
 import { MixSignature } from '../ui/MusicObjects';
@@ -16,7 +19,7 @@ import { foldAway, useFeelOn, useMotionOn } from './feelPieces';
 import { MixArt } from './MixArt';
 
 type Props = Pick<ViewProps, 'notify' | 'openDraft' | 'playDraft' | 'setView'> & {
-  /** SF-0204-02: My Mixes has one primary action, and the drafts own it (the first draft's Edit, or
+  /** My Mixes has one primary action, and the drafts own it (the first draft's Edit, or
    * starting the first draft) unless the page leads with something else. */
   lead?: boolean;
 };
@@ -68,7 +71,7 @@ function RenderLine({ inLine, current, onMove, onLeave }: {
       </p>
       <p className="hint" role="status">
         {current.left > 0
-          ? `Your current mix goes first, with ${current.left} seam${current.left === 1 ? '' : 's'} left (${etaRangeWords(current.eta)}).`
+          ? `Your current mix goes first, with ${countOf(current.left, 'seam')} left (${etaRangeWords(current.eta)}).`
           : 'Your current mix is done, so these are rendering in order, ahead of everything else.'}
       </p>
       <ol className="line-list">
@@ -111,7 +114,7 @@ const DraftRow = memo(function DraftRow({ draft, twin, failure, renaming, editor
   renaming: boolean;
   editor: boolean;
   line: boolean;
-  /** SF-0204-02: this row's Edit is the page's one primary action */
+  /** This row's Edit is the page's one primary action */
   primary: boolean;
   actions: RowActions;
   /** ADR-0477: the draft wears its own face (the feel is on) */
@@ -272,7 +275,7 @@ export function Drafts({ notify, openDraft, playDraft, lead = true }: Props) {
       await work();
       return true;
     } catch (error) {
-      setFailures((before) => ({ ...before, [draft.id]: `Couldn’t ${doing}: ${(error as Error).message || 'try again.'}` }));
+      setFailures((before) => ({ ...before, [draft.id]: `Couldn’t ${doing}: ${errorText(error) || 'try again.'}` }));
       return false;
     }
   };
@@ -282,7 +285,7 @@ export function Drafts({ notify, openDraft, playDraft, lead = true }: Props) {
       setProblem('');
       return true;
     } catch (error) {
-      setProblem((error as Error).message);
+      setProblem(errorText(error));
       return false;
     }
   };
@@ -528,7 +531,7 @@ export function RenameDraft({ id, name, onDone }: { id: number; name: string; on
       const answer = await post<{ name: string }>(`/drafts/${id}/name`, { name: text });
       onDone(answer.name);
     } catch (error) {
-      setProblem((error as Error).message || 'Couldn’t save that name.');
+      setProblem(errorText(error) || 'Couldn’t save that name.');
       setSaving(false);
     }
   };

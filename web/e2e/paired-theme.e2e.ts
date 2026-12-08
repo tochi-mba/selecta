@@ -61,6 +61,7 @@ for (const viewport of VIEWPORTS) {
       semanticSha256: string; screenshot: string;
     }> = [];
     const expectedSemantics = new Map<string, string>();
+    const lightControls = new Map<string, string>();
     const hash = (value: string) => createHash('sha256').update(value).digest('hex');
 
     for (const theme of ['light', 'dark'] as const) {
@@ -103,13 +104,24 @@ for (const viewport of VIEWPORTS) {
           }))),
         );
         if (theme === 'dark') {
-          await expect.poll(async () => hash(await semantics()), {
-            timeout: 10_000,
-            message: `Theme changed semantic controls in ${id} at ${viewport.width}px`,
-          }).toBe(expectedSemantics.get(id));
+          try {
+            await expect.poll(async () => hash(await semantics()), { timeout: 10_000 }).toBe(expectedSemantics.get(id));
+          } catch {
+            // name the controls that differ, so a failure says what changed
+            const entries = (json: string) => (JSON.parse(json) as unknown[]).map((one) => JSON.stringify(one));
+            const light = entries(lightControls.get(id) ?? '[]');
+            const dark = entries(await semantics());
+            const lightOnly = light.filter((one) => !dark.includes(one));
+            const darkOnly = dark.filter((one) => !light.includes(one));
+            throw new Error(`Theme changed semantic controls in ${id} at ${viewport.width}px. Light only: ${lightOnly.join(' ') || 'none'}. Dark only: ${darkOnly.join(' ') || 'none'}`);
+          }
         }
-        const semanticSha256 = hash(await semantics());
-        if (theme === 'light') expectedSemantics.set(id, semanticSha256);
+        const controls = await semantics();
+        const semanticSha256 = hash(controls);
+        if (theme === 'light') {
+          expectedSemantics.set(id, semanticSha256);
+          lightControls.set(id, controls);
+        }
         const screenshot = `candidate-${viewport.width}x${viewport.height}-${id}-${theme}.png`;
         await page.screenshot({
           path: info.outputPath(screenshot), fullPage: true,

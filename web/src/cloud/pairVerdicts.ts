@@ -1,4 +1,4 @@
-import type { Request } from './accountFacts';
+import type { Request } from '../api';
 
 /** The member's Good and Bad for a pair's transitions, sent with each planning request (engine
  * audit D13), as the cloud library's planning reads them (`hosted_brain.pair_preferences`).
@@ -9,12 +9,12 @@ import type { Request } from './accountFacts';
  * audio, nothing about the songs. Read once per pair in a while (ratings change when the member
  * rates, which forgets them here), and bounded in time: no answer is no verdicts. */
 
-export type PairVerdicts = { avoid_moves?: string[]; preferred_moves?: string[] };
+type PairVerdicts = { avoid_moves?: string[]; preferred_moves?: string[] };
 
 /** One read of a pair's ratings is used for this long. */
-export const VERDICTS_FRESH_MS = 60_000;
+const VERDICTS_FRESH_MS = 60_000;
 /** The ratings read may take this long; a slower one plans without them. */
-export const VERDICTS_WITHIN_MS = 4_000;
+const VERDICTS_WITHIN_MS = 4_000;
 const KEPT = 32;
 
 type Rated = { seams?: { move?: string | null; rating?: string | null }[] };

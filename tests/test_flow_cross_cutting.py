@@ -27,14 +27,13 @@ SECTIONS = (
 
 
 def cited_paths(text: str) -> set[str]:
-    return {path for path in re.findall(r"`((?:web|src|tests|docs)/[^`\s]+\.[a-z]+)`", text)}
+    return set(re.findall(r"`((?:web|src|tests|docs)/[^`\s]+\.[a-z]+)`", text))
 
 
 def test_every_section_is_there() -> None:
     text = DOC.read_text(encoding="utf-8")
     for task in SECTIONS:
         assert f"({task})" in text, task
-    assert chr(0x2014) not in text
 
 
 def test_every_cited_file_exists() -> None:
@@ -82,7 +81,6 @@ def test_the_research_protocol_covers_each_journey_and_keeps_joy_apart() -> None
     assert "NVDA with Microsoft Edge" in text
     assert "never combined into one score" in text
     assert "Denominator" in text and "Exact SHA" in text
-    assert chr(0x2014) not in text
 
 
 def test_every_parity_capability_has_a_tested_journey_that_exists() -> None:

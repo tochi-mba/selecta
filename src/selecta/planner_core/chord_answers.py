@@ -90,8 +90,8 @@ LENGTHS = (1, 2, 4)
 """Overlaps this many times the shared bars long; the shared bars are always the last of them."""
 MOVED_LENGTHS = (1,)
 """A key-moved blend's overlap is the shared bars alone: the audition moved the incoming song over
-those bars and no others, so it is never moved over bars the member did not hear moved
-(T-20261204-7673). The chooser offers that length even where the pair's own blend lengths would
+those bars and no others, so it is never moved over bars the member did not hear moved.
+The chooser offers that length even where the pair's own blend lengths would
 not (`choose.enumerate_candidates`), so the blend the member said yes to is never lost to them."""
 
 

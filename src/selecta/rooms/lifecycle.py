@@ -286,7 +286,6 @@ def end_room(
     workspace_id: str,
     room_id: str,
     *,
-    reason: str = EndReason.HOST,
     now: float | None = None,
 ) -> Room:
     with transaction(ctx.engine, workspace_id) as conn:
@@ -294,7 +293,7 @@ def end_room(
         room = load_room(conn, workspace_id, room_id, lock=True)
         if not room.live:
             return room
-        withdrawn = end_in(conn, ctx, room, now, reason)
+        withdrawn = end_in(conn, ctx, room, now, EndReason.HOST)
         room = load_room(conn, workspace_id, room_id)
     withdraw_from_planner(ctx, workspace_id, withdrawn)
     return room

@@ -226,7 +226,7 @@ class ClaimSession:
         if not rows:
             self._fix_empty_head(head)
             return None
-        # Zones of one organisation take turns inside its account (ADR-0443 BZ-0443-10).
+        # Zones of one organisation take turns inside its account (ADR-0443).
         rows = policy.zone_fair_order(list(rows), served=self._zones_served(head.workspace_id))
         for row in rows:
             if not self._flag_on(head.workspace_id, row.flag_id):
@@ -314,7 +314,7 @@ class ClaimSession:
 
     def _zones_served(self, workspace_id: str) -> dict[str, int]:
         """How many jobs of each zone started in the boost window, so zones keep their turns
-        across claims (ADR-0443 BZ-0443-10)."""
+        across claims (ADR-0443)."""
         since = self.now - self.config.boost_window_s
         rows = self.connection.execute(
             sa.select(jobs.c.zone_id, sa.func.count())

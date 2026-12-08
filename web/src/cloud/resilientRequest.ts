@@ -1,3 +1,4 @@
+import { isAbort } from '../errors';
 import { LoginRequiredError } from '@workos-inc/authkit-react';
 import type { Api } from './api';
 import { CloudError } from './api';
@@ -69,10 +70,6 @@ export class TimeoutError extends CloudError {
   }
 }
 
-function isAbort(error: unknown): boolean {
-  return typeof error === 'object' && error !== null && (error as { name?: string }).name === 'AbortError';
-}
-
 /** Why a request failed, in one of a few kinds. */
 export function classify(error: unknown): FailureKind {
   if (error instanceof OfflineError) return 'offline';
@@ -128,7 +125,7 @@ function troubleOf(kind: FailureKind, error: unknown): boolean {
 }
 
 /** Feed the connection store from one outcome. */
-export function noteOutcome(error?: unknown): void {
+function noteOutcome(error?: unknown): void {
   if (error === undefined) { reportOk(); return; }
   const kind = classify(error);
   if (kind === 'signed_out') { reportSignedOut(); return; }
@@ -150,7 +147,7 @@ export function plainMessage(error: unknown): string {
   return FAILURE_WORDS[kind];
 }
 
-export type RetryOptions = {
+type RetryOptions = {
   /** Most tries in all, including the first (default 4). Waiting while offline does not use one. */
   attempts?: number;
   /** The first wait between tries (default 1 s); it doubles each time, up to `maxMs`. */
@@ -228,7 +225,7 @@ export function isIdempotent(init?: RequestInit): boolean {
   return new Headers(init?.headers).has('Idempotency-Key');
 }
 
-export type ResilientOptions = {
+type ResilientOptions = {
   /** Tries for an idempotent call while the connection is fine (default 3). */
   attempts?: number;
   /** The first wait between tries (default 600 ms). */

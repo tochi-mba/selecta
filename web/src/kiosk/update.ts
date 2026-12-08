@@ -1,4 +1,4 @@
-// Auto-update without interrupting service (ADR-0445 BZ-0445-08). A new kiosk version is fetched
+// Auto-update without interrupting service (ADR-0445). A new kiosk version is fetched
 // in the background by the service worker (public/kiosk-sw.js) and activated only while the zone
 // is closed, which includes the 30 minutes before warming. An urgent fix (marked by REX
 // Technologies) may activate while open, only at a song boundary where the next change is a
@@ -7,7 +7,7 @@
 
 import type { DayState } from './startup';
 
-export type UpdateInput = {
+type UpdateInput = {
   running: string;
   latest: { version: string; urgent: boolean } | null;
   day: DayState;
@@ -17,7 +17,7 @@ export type UpdateInput = {
   ready: boolean;
 };
 
-export type UpdateDecision = { activate: boolean; urgent: boolean };
+type UpdateDecision = { activate: boolean; urgent: boolean };
 
 export function updateDecision(input: UpdateInput): UpdateDecision {
   const wanted = input.latest !== null && input.latest.version !== input.running && input.ready;

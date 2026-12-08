@@ -168,7 +168,7 @@ def fill_missing(
             if changed and was and audio_id and audio_id != was:
                 # other audio at the same path: what analysis measured describes audio that is
                 # gone, so its row goes, in this same write, and analysis runs again from the
-                # start. Corrections stay in `song_overrides` (T-20261125-7491).
+                # start. Corrections stay in `song_overrides`.
                 connection.execute(
                     sa.delete(analysis).where(store.mine(analysis), analysis.c.song_id == row.id)
                 )
@@ -211,7 +211,7 @@ def start_in_background(path: Path) -> threading.Event:
             # the usual open first: the upgrade backup and the migration that adds the column
             db.connect(path).close()
             filled = fill_all(library.store_for(path), stop.is_set, pause)
-        except Exception:  # noqa: BLE001 - a hash is never worth the app; the next start retries
+        except Exception:  # a hash is never worth the app; the next start retries
             log.exception("song hashes stopped")
             return
         if filled:

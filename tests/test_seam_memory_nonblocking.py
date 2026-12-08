@@ -7,10 +7,9 @@ import os
 import threading
 import time
 
-from fastapi.testclient import TestClient
+from support.desktop_api import desktop_client
 
 from selecta import db
-from selecta.api import create_app
 from selecta.config import Settings
 from selecta.seams import SeamStore
 
@@ -73,7 +72,7 @@ def test_status_responds_while_transition_index_is_still_running(tmp_path, monke
 
     monkeypatch.setattr(SeamStore, "_refresh_memory", blocked_index)
     try:
-        client = TestClient(create_app(settings, tmp_path / "absent-web"))
+        client = desktop_client(settings, tmp_path / "absent-web")
         answer = client.get("/api/status")
         assert answer.status_code == 200, answer.text
         assert answer.json()["transitions_ready"] == 0

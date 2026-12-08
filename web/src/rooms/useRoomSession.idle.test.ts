@@ -2,7 +2,7 @@ import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ROOM_EVENT, useRoomSession } from './useRoomSession';
 
-// T-20261129-2b49: on a plan without Rooms the shell's room session reads the room once, and keeps
+// On a plan without Rooms the shell's room session reads the room once, and keeps
 // reading only while one is open (a host who downgraded mid-party), since that plan cannot open
 // another. A plan with Rooms reads every minute while none is open, for one opened elsewhere.
 const OPEN = { room: { room: { id: 'room-1', name: 'Friday', status: 'open' }, code: 'ABCD-EFGH', guests: [], inbox: [], coming_up: [] } };

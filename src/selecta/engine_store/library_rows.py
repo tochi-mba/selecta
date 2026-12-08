@@ -1,6 +1,6 @@
 """The library's own statements through the engine store, on a Desktop library file.
 
-ADR-0479, Phase 7: the library slice (docs/engineering/engine-store-library.md). Songs, their
+ADR-0479: the library slice (docs/engineering/engine-store-library.md). Songs, their
 analysis, lyrics and corrections, the library's settings and the current mix all live in the one
 library file. Much of the code that reads them (the Library page, the relink preview, the
 status counts) is long SQLite-only SQL over Desktop-only tables (`songs`, `lyrics`), which Cloud

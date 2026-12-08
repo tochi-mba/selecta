@@ -1,4 +1,4 @@
-/** Spawn helper for the stretch worker (ADR-0459, BF-0459-05).
+/** Spawn helper for the stretch worker (ADR-0459).
  *
  * Same convention and transfer rules as spawn.ts: a channel the caller owns outright is moved,
  * anything else (a view, a SharedArrayBuffer, an AudioBuffer's own channel) is copied once. A

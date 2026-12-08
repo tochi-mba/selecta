@@ -1,10 +1,11 @@
+import type { Request } from '../api';
 import { deviceRank, factsVersion } from '../dsp/analysis/deviceAnalysisIds';
 import type { SongFacts } from '../dsp/analysis/song';
 import { seamWorkIdle } from '../dsp/seamWork';
 import type { StoredSong } from '../media';
-import { accountMeasured, askWithin, noteMeasured, sendingOn, type Measured, type Request } from './accountFacts';
+import { accountMeasured, askWithin, noteMeasured, sendingOn, type Measured } from './accountFacts';
 import { isOnline } from './connection';
-import { observable, type Observable } from '../dsp/stems/observable';
+import { observable, type Observable } from '../store';
 import { factsBody } from './factsWire';
 import { readCached, writeCached } from './offlineCache';
 import { backoffMs } from './resilientRequest';
@@ -28,10 +29,10 @@ export const RESWEEP_MS = 5 * 60_000;
 /** Between two songs, so a big library never sends in a burst (the account allows 300 a minute). */
 export const BETWEEN_SONGS_MS = 1_500;
 /** One save may take this long before it counts as failed and waits its turn again. */
-export const SAVE_WITHIN_MS = 30_000;
+const SAVE_WITHIN_MS = 30_000;
 /** Waits after failures grow from this to the ceiling. */
 export const BACKOFF_BASE_MS = 10_000;
-export const BACKOFF_MAX_MS = 30 * 60_000;
+const BACKOFF_MAX_MS = 30 * 60_000;
 /** A pass that sends this many songs keeps what it sent before carrying on. */
 const KEEP_EVERY = 20;
 const SENT_KEY = 'song-facts-sent';
@@ -44,14 +45,14 @@ export type SentMemory = {
 
 /** Kept with the workspace's other answers in this browser, so "Forget this account here" forgets
  * it too (deviceData.ts). Nothing that names a file: song ids, hashes and a version. */
-export function sentMemory(workspaceId: string): SentMemory {
+function sentMemory(workspaceId: string): SentMemory {
   return {
     read: async () => (await readCached<Record<string, string>>(workspaceId, SENT_KEY))?.value ?? {},
     write: (sent) => writeCached(workspaceId, SENT_KEY, sent),
   };
 }
 
-export type UploaderOptions = {
+type UploaderOptions = {
   /** The Cloud API for this workspace, paths without `/api` (CloudShell's `cloud`). */
   request: Request;
   workspaceId: string;
@@ -64,7 +65,7 @@ export type UploaderOptions = {
   idle?: () => Promise<void>;
 };
 
-/** What the uploader is doing, for the Activity drawer (T-20261126-36c7): a save in hand, and how
+/** What the uploader is doing, for the Activity drawer: a save in hand, and how
  * many songs' measurements it saved to the account in this visit. */
 export type UploadActivity = { saving: boolean; saved: number };
 const uploading = observable<UploadActivity>({ saving: false, saved: 0 });
@@ -80,7 +81,7 @@ const codeOf = (error: unknown) => (error as { code?: string } | null)?.code ?? 
  * A worker's beats a device's, a Python analysis ranks above the browser port, and among the
  * browser's the neural tracker ranks above the interim source above plain `web-dsp-1`
  * (engine_store/facts.py `wins` and `RANK`); an implementation this device doesn't know ranks below. */
-export function accountHolds(account: Measured | undefined, implementation: string): 'better' | 'same' | 'none' {
+function accountHolds(account: Measured | undefined, implementation: string): 'better' | 'same' | 'none' {
   if (!account) return 'none';
   if (account.source !== 'device' || /^python-/.test(account.implementation)) return 'better';
   const theirs = deviceRank(account.implementation);

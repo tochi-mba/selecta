@@ -3,7 +3,7 @@ import { bytesSha256, fileSha256 } from './identity';
 import { findLapsed } from './reauth';
 import { makeResolver } from './resolve';
 import { MediaStore, type StoredSong } from './store';
-import { bytesFile, fakeHandle, type FakeHandle } from './testFixtures';
+import { bytesFile, fakeHandle, type FakeHandle } from '../test/mediaFixtures';
 import { endImportSession, importSnapshotFor, startImportSession } from '../cloud/importSession';
 
 const noCache = async () => null;

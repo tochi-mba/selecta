@@ -15,19 +15,23 @@ const row = (page: Page, title: string) => page.locator('li.song-row', { hasText
  * Where it plays from rides in the chip's title. */
 const chip = (page: Page, title: string) => row(page, title).locator('.lw-state .status');
 const HOSTED = 'Plays from your cloud library in SelectaDJ.';
+/** The one status chip is the row's look with library.places off; the place chips that replace it
+ * are checked in Vitest (PlaceChip.test.tsx). */
+const CHIP = { 'library.places': false };
 
 test('a grandfathered account sees hosted copies, songs on its other devices and songs on none', async ({ page, request }) => {
   const user = listener('lf-library-hosted');
-  // "Song 1.wav" is a hosted copy; the catalogue's "Song 1" is that song by its exact name
-  await seeded(request, user, { songs: 1, local_songs: 3, local_titles: ['Song 1', 'Away song', 'Lost song'], local_absent: 1 });
+  // "Song 1.wav" is a hosted copy that joined the catalogue as an accepted upload does
+  await seeded(request, user, { songs: 1, catalogue: true, local_songs: 2, local_titles: ['Away song', 'Lost song'], local_absent: 1 });
   await openLocalFirst(page, user, '/library', { hosted: true });
 
-  await expect(chip(page, 'Song 1')).toHaveText('Ready');
-  await expect(chip(page, 'Song 1')).toHaveAttribute('title', HOSTED);
-  await expect(chip(page, 'Away song')).toHaveText('Not in this browser');
-  await expect(chip(page, 'Away song')).toHaveAttribute('title', 'Choose your music folder in this browser to play it here.');
-  await expect(chip(page, 'Lost song')).toHaveText('Missing');
-  await expect(chip(page, 'Lost song')).toHaveAttribute('title', 'It is not on any of your devices right now. Connect it again to play it.');
+  // each row's place chip (PlaceChip.tsx) names where the song is kept
+  const place = (title: string) => row(page, title).locator('.place-chip');
+  await expect(place('Song 1')).toHaveAttribute('title', /In your cloud library/);
+  await expect(row(page, 'Song 1').locator('.place-line')).toHaveCount(0);
+  await expect(place('Away song')).toHaveAttribute('title', /^On /);
+  await expect(row(page, 'Away song').locator('.place-line')).toBeVisible();
+  await expect(place('Lost song')).toHaveAttribute('title', 'Not kept anywhere. Where it is kept');
 
   // the details panel's Play line gives the same answer as the row: not playable here
   await page.getByRole('button', { name: /^Details for Away song / }).click();
@@ -38,7 +42,7 @@ test('a new local-first member sees the songs connected on this device as availa
   const user = listener('lf-library-here');
   const made = await seeded(request, user, { local_songs: 3, local_titles: ['Here song', 'Moved song', 'Other song'] });
   const [hereId, movedId] = made.local_songs;
-  await asLocalFirst(page, user);
+  await asLocalFirst(page, user, { features: CHIP });
   // a same-origin page that is not the app, so the app has not opened its store yet
   await page.goto('/api/status');
   await page.evaluate(async ({ hereId, movedId, dbName }) => {

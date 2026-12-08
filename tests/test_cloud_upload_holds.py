@@ -7,8 +7,8 @@ from __future__ import annotations
 
 import pytest
 import sqlalchemy as sa
-from test_cloud_storage_fakes import FakeS3, Limits
-from test_cloud_usage_quota import FREE, commit, reserve, run, set_plan, usage
+from support.cloud_storage_fakes import FakeS3, Limits
+from support.cloud_usage_quota import FREE, commit, reserve, run, set_plan, usage
 
 from selecta.billing.plans import GB
 from selecta.persistence import transaction

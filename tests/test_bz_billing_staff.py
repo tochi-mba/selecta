@@ -5,8 +5,11 @@ from __future__ import annotations
 
 import pytest
 import sqlalchemy as sa
-from test_bz_billing_routes import FakeStripe
-from test_cloud_admin_routes import _staff_without_roles, admin_world  # noqa: F401
+from support.bz_billing_routes import FakeStripe
+from support.cloud_admin_routes import (
+    _staff_without_roles,
+    fixture_admin_world,  # noqa: F401
+)
 
 from selecta import flags
 from selecta.business import orgs, stripe_business
@@ -17,7 +20,7 @@ from selecta.persistence import db_now, transaction
 
 
 @pytest.fixture
-def business(admin_world, monkeypatch):  # noqa: F811
+def business(admin_world, monkeypatch):
     fake = FakeStripe(charges={"ch_ours": {"id": "ch_ours", "customer": "cus_9"},
                                "ch_theirs": {"id": "ch_theirs", "customer": "cus_other"}})
     monkeypatch.setattr(stripe_business, "from_environment", lambda _env: fake)
@@ -39,7 +42,7 @@ def business(admin_world, monkeypatch):  # noqa: F811
         flags.use(None)
 
 
-def test_staff_credit_a_business_with_a_reason_and_it_is_audited(admin_world, business):  # noqa: F811
+def test_staff_credit_a_business_with_a_reason_and_it_is_audited(admin_world, business):
     org_id, fake = business
     answer = admin_world.http.post(
         f"/api/admin/business/orgs/{org_id}/billing/credit", headers=admin_world.headers,
@@ -55,7 +58,7 @@ def test_staff_credit_a_business_with_a_reason_and_it_is_audited(admin_world, bu
         assert audit_rows(conn, org_id, "billing.staff.credit")
 
 
-def test_a_refund_only_touches_this_organisations_charges(admin_world, business):  # noqa: F811
+def test_a_refund_only_touches_this_organisations_charges(admin_world, business):
     org_id, fake = business
     path = f"/api/admin/business/orgs/{org_id}/billing/refund"
     theirs = admin_world.http.post(path, headers=admin_world.headers, json={
@@ -69,7 +72,7 @@ def test_a_refund_only_touches_this_organisations_charges(admin_world, business)
                                          "idempotency_key": "bzrefund:ch_ours:100"})
 
 
-def test_staff_without_the_permission_are_refused_before_the_flag(admin_world, business):  # noqa: F811
+def test_staff_without_the_permission_are_refused_before_the_flag(admin_world, business):
     org_id, _fake = business
     flags.use("-business.billing")
     body = {"amount_minor": 100, "reason": "Goodwill"}
@@ -81,7 +84,7 @@ def test_staff_without_the_permission_are_refused_before_the_flag(admin_world, b
     assert (off.status_code, off.json()["detail"]["code"]) == (403, "flag_off")
 
 
-def test_staff_record_and_revoke_an_enterprise_contract(admin_world, business):  # noqa: F811
+def test_staff_record_and_revoke_an_enterprise_contract(admin_world, business):
     org_id, fake = business
     body = {"term_start": 1_800_000_000, "term_end": 1_830_000_000, "venue_count": 30,
             "zone_count": 60, "seat_count": 90, "price_minor": 1_200_000, "currency": "GBP",

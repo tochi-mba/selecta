@@ -68,12 +68,7 @@ from e2e_home import make_home  # noqa: E402
 from fastapi import Body, HTTPException, Request  # noqa: E402
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
-from test_cloud_rooms_fakes import (  # noqa: E402
-    PEPPER,
-    FakeNowPlaying,
-    FakeRequestPlanner,
-    FakeSongCatalog,
-)
+from support.cloud_rooms_fakes import PEPPER, FakeNowPlaying, FakeRequestPlanner, FakeSongCatalog  # noqa: E402
 
 from selecta import flags as selecta_flags  # noqa: E402
 from selecta.ai import allowance as lucy_allowance  # noqa: E402

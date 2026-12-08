@@ -1,6 +1,6 @@
 """Songs whose file moved: a new path whose audio id matches exactly one song whose file has gone
 takes that song's row, so its analysis, corrections and ratings follow it
-(`library.moved_files`, T-20261125-48ce).
+(`library.moved_files`).
 
 A scan that finds new files and misses others reads each new file that could be one of the missing
 songs (the same kind of file, about as long) once, for its audio id and file hash
@@ -25,7 +25,7 @@ from __future__ import annotations
 import os
 import sqlite3
 from collections import Counter
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -89,39 +89,38 @@ def find_moves(
     return moves
 
 
+def rows_where_in(source: Any, sql: str, values: list[str]) -> Iterator[Any]:
+    """The rows of `sql`, its `{marks}` filled with one `?` per value, 500 values at a time so a
+    long list stays under SQLite's limit on bound values. Only the `?` go into the text."""
+    for start in range(0, len(values), 500):
+        part = values[start : start + 500]
+        yield from source.execute(sql.format(marks=",".join("?" for _ in part)), part)
+
+
 def _gone_rows(source: Any, gone: list[str]) -> list[dict]:
     """The rows at the paths about to be forgotten that have an audio id."""
-    found: list[dict] = []
     try:
-        for start in range(0, len(gone), 500):
-            part = gone[start : start + 500]
-            marks = ",".join("?" for _ in part)  # S608 below: only these `?` go into the text
-            found += [
-                {"id": row[0], "path": row[1], "audio_id": row[2], "duration": row[3]}
-                for row in source.execute(
-                    "SELECT id, path, audio_id, duration FROM songs "  # noqa: S608
-                    f"WHERE path IN ({marks}) AND audio_id IS NOT NULL AND audio_id != ''",
-                    part,
-                )
-            ]
+        return [
+            {"id": row[0], "path": row[1], "audio_id": row[2], "duration": row[3]}
+            for row in rows_where_in(
+                source,
+                "SELECT id, path, audio_id, duration FROM songs "
+                "WHERE path IN ({marks}) AND audio_id IS NOT NULL AND audio_id != ''",
+                gone,
+            )
+        ]
     except sqlite3.OperationalError:
         return []  # a library without the column (core.engine_store off): nothing to match on
-    return found
 
 
 def _holders(source: Any, ids: list[str]) -> dict[str, int]:
     """How many rows of the whole library have each of these audio ids."""
-    counts: dict[str, int] = {}
-    for start in range(0, len(ids), 500):
-        part = ids[start : start + 500]
-        marks = ",".join("?" for _ in part)  # S608 below: only these `?` go into the text
-        rows = source.execute(
-            f"SELECT audio_id, count(*) FROM songs WHERE audio_id IN ({marks}) "  # noqa: S608
-            "GROUP BY audio_id",
-            part,
-        )
-        counts.update({row[0]: int(row[1]) for row in rows})
-    return counts
+    rows = rows_where_in(
+        source,
+        "SELECT audio_id, count(*) FROM songs WHERE audio_id IN ({marks}) GROUP BY audio_id",
+        ids,
+    )
+    return {row[0]: int(row[1]) for row in rows}
 
 
 def _could_be(record: dict, row: dict) -> bool:

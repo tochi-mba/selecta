@@ -11,7 +11,7 @@ import type { Device, Venue } from '../types';
 
 const time = (epoch: number) => new Date(epoch * 1000).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' });
 
-export function kioskLine(device: Device, offlineOn = true): string {
+function kioskLine(device: Device, offlineOn = true): string {
   const parts = [device.role === 'standby' ? 'Standby' : 'Home'];
   parts.push(device.online ? 'Online' : device.not_seen_since ? `Not seen since ${time(device.not_seen_since)}` : 'Not seen yet');
   // saved hours only mean something with offline-first playback on (business.offline)
@@ -26,7 +26,7 @@ export function KioskPlayers({ venue, disabled }: { venue: Venue; disabled: bool
   const [kiosks, setKiosks] = useState<Device[]>([]);
   const [error, setError] = useState('');
   const [replacing, setReplacing] = useState<Device | null>(null);
-  // T-20261129-50ea: a player's QR opened /pair?code=, which led here with the code; it is taken
+  // A player's QR opened /pair?code=, which led here with the code; it is taken
   // out of the address at once, so a reload or a shared screen does not offer it again
   const [fromLink] = useState(() => {
     const code = typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('code');

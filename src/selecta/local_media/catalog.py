@@ -1,4 +1,4 @@
-"""Rooms' song catalogue over the metadata-only local-media tables (ADR-0458, BF-0458-04).
+"""Rooms' song catalogue over the metadata-only local-media tables (ADR-0458).
 
 `LocalMediaCatalog` implements `selecta.rooms.ports.SongCatalogPort`, so a local-first account
 can host a Room whose requestable songs are the tracks its devices recently reported holding: a

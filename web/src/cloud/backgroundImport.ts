@@ -1,3 +1,4 @@
+import { changes } from '../store';
 import { useSyncExternalStore } from 'react';
 import { countOf } from '../ui/format';
 import { showToast } from '../ui/toasts';
@@ -122,17 +123,17 @@ function holdAwake(on: boolean): void {
 // ---- "it carried on while you were away" -------------------------------------------------------
 
 let away = false;
-const awayListeners = new Set<() => void>();
+const awayListeners = changes();
 
 function setAway(next: boolean): void {
   if (away === next) return;
   away = next;
-  for (const listen of awayListeners) listen();
+  awayListeners.emit();
 }
 
 /** True once the person left the tab during the running import and came back to it. */
 export function useImportWasAway(): boolean {
-  return useSyncExternalStore((listen) => { awayListeners.add(listen); return () => { awayListeners.delete(listen); }; }, () => away, () => false);
+  return useSyncExternalStore(awayListeners.subscribe, () => away, () => false);
 }
 
 // ---- the watcher -----------------------------------------------------------------------------------

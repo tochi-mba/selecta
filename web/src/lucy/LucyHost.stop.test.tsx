@@ -6,7 +6,7 @@ import { clearToasts, Toaster } from '../ui/toasts';
 import { lucy } from './client';
 import { LucyHostProvider, useLucyHost } from './LucyHost';
 
-// T-20261206-c991: the booth and the spotlight press Stop without waiting for it, so a stop the
+// The booth and the spotlight press Stop without waiting for it, so a stop the
 // server refuses is said as a problem rather than dropped.
 
 afterEach(() => { cleanup(); clearToasts(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });

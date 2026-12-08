@@ -361,7 +361,9 @@
       "about": "A song can skip a cold intro or a weak verse, loop a groove, or leave on its chorus, always cut on a downbeat where the music matches on both sides. Between the seam into a song and the seam out of it, the planner reads only the song's facts (POST /api/planning/edits) and answers the parts of the song to play, in order; the browser plays them whether the library is in the cloud or on this device, joined with short ramps on the downbeats, and a cloud library export and `selecta set-mix` join them the same way. Listen's queue says its times are the songs as recorded, since a later song's edit is asked only as its own transition out is planned. The Desktop player plays every song straight.",
       "modes": ["cloud"],
       "routes": ["POST /api/planning/edits"],
-      "default": false
+      "default": false,
+      "cloud_surface_kind": "headless",
+      "cloud_surface_reason": "A choice the planner makes inside each mix, with no control or page of its own; it is heard in the render, and the planner tests measure it"
     },
     "render.low_duck": {
       "label": "Kick ducking",

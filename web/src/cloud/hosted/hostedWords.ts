@@ -1,12 +1,13 @@
+import { sizeWords } from '../../ui/amounts';
 import { cleanMoveName } from '../../lib';
 
 // What the hosted card says (cloud.hosted_render): the server's song and mix answers turned into
 // plain words, kept apart from the card so each rule has a test. Both shapes of the songs answer
 // are read: the first (`analysis`, `counts`) and the current one (`status`, `totals`, `moving`).
 
-export type SongStatusNow = { state: 'waiting' | 'running' | 'done' | 'failed'; reason?: string | null; can_retry?: boolean; job_id?: string | null };
+type SongStatusNow = { state: 'waiting' | 'running' | 'done' | 'failed'; reason?: string | null; can_retry?: boolean; job_id?: string | null };
 export type Analysis = { state: string; bpm?: number | null; camelot?: string | null; why?: string };
-export type HostedSong = {
+type HostedSong = {
   asset_id: string; name: string; title?: string | null; artist?: string | null; duration_s?: number | null; analysis: Analysis; status?: SongStatusNow;
   /** Other uploads of the same bytes, and of the same recording (the planner keeps one of each). */
   same_file_as?: string[]; same_recording_as?: string[];
@@ -23,7 +24,7 @@ export type SongsStatus = {
 };
 
 /** A daily cloud-studio allowance that is used up (hosted_caps.used_up): `why` is the server's sentence. */
-export type AllowanceUsed = { kind: string; limit: number; used: number; resets_at: number; why: string };
+type AllowanceUsed = { kind: string; limit: number; used: number; resets_at: number; why: string };
 
 export type Totals = { waiting: number; running: number; done: number; failed: number; total: number };
 
@@ -141,12 +142,6 @@ export function exportWords(state: ExportState): { fraction: number | null; valu
   return { fraction, value, detail: leftWords(state.estimate_s) };
 }
 
-/** "107 MB", "1.2 GB". */
-export function sizeWords(bytes: number): string {
-  if (bytes >= 1e9) return `${(bytes / 1e9).toFixed(1)} GB`;
-  return `${Math.max(1, Math.round(bytes / 1e6))} MB`;
-}
-
 /** What the download is, and a word before a large one on a phone's data. */
 export function downloadWords(state: ExportState, phone: boolean): { label: string; note: string | null } {
   const size = typeof state.size_bytes === 'number' && state.size_bytes > 0 ? sizeWords(state.size_bytes) : null;
@@ -161,7 +156,7 @@ export function downloadWords(state: ExportState, phone: boolean): { label: stri
 }
 
 /** From this size a phone is told to use Wi-Fi first. */
-export const LARGE_DOWNLOAD = 100e6;
+const LARGE_DOWNLOAD = 100e6;
 
 /** "About 3 minutes left.", only for a real estimate. */
 function leftWords(estimate: number | null | undefined): string | null {

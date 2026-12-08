@@ -14,7 +14,7 @@
  * The drawing itself (`Painter`) is separate so a test can count frames without a canvas.
  * The component around it is `ui/DotMatrix.tsx`. */
 
-export type DotTone = 'rest' | 'warm' | 'lit';
+type DotTone = 'rest' | 'warm' | 'lit';
 export type DotTones = Readonly<Record<DotTone, string>>;
 
 /** Two lanes of heights from 0 to 1, read left to right: the song going out and the one coming in. */
@@ -30,7 +30,7 @@ export type Painter = { draw(dots: readonly Dot[], width: number, height: number
 export type FrameClock = { request(run: (time: number) => void): number; cancel(id: number): void; now(): number };
 
 /** What the person and the page allow right now. */
-export type DotGate = { onScreen: boolean; pageVisible: boolean; still: boolean };
+type DotGate = { onScreen: boolean; pageVisible: boolean; still: boolean };
 
 /** What a caller can ask of the matrix. Every call is an answer to something real: a press, a
  * playhead, a measured blend point. None of them starts a loop that outlives its reason. */

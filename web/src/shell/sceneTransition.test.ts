@@ -4,7 +4,7 @@ import { navigate } from '../router';
 import { DEFAULT_PREFS, setPrefs } from '../state/prefs';
 import { changeScene, sceneTransitionsSupported, sceneTransitionsWanted } from './sceneTransition';
 
-/** SF-0208-07: the optional page cross-fade is feature-detected, and anything unsupported or
+/** The optional page cross-fade is feature-detected, and anything unsupported or
  * unwanted gets the instant change it always had. */
 
 type Doc = { startViewTransition?: unknown };

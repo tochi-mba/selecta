@@ -1,4 +1,4 @@
-/** Sound-check truth (ADR-0460, BF-0460-03).
+/** Sound-check truth (ADR-0460).
  *
  * Output becomes verified only because a person said they heard the check tone, and that answer
  * goes stale the moment anything that could have silenced the sound happens: the output route
@@ -12,7 +12,7 @@
  */
 
 /** Why a confirmed check no longer counts. */
-export type StaleReason =
+type StaleReason =
   | 'route_changed'
   | 'hidden'
   | 'wake_released'

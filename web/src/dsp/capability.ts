@@ -1,4 +1,4 @@
-/** The per-feature capability record and registry (ADR-0459, BF-0459-01).
+/** The per-feature capability record and registry (ADR-0459).
  *
  * Three tiers. Tier 1 is the baseline every qualified player has. Tier 2 features exist only on
  * measured devices. Tier 3 features need per-device benchmark evidence plus a model licence
@@ -31,7 +31,7 @@ import { BEAT_MODEL_IMPLEMENTATION, BEATS_LICENCE_RECORD } from './analysis/beat
 import { neuralBeatsState } from './analysis/beatThis/gate';
 
 /** How a seam meets a track from either music path: the whole file decoded before planning. */
-export const WHOLE_FILE_DECODE_IMPLEMENTATION = 'whole-file-decode-v1';
+const WHOLE_FILE_DECODE_IMPLEMENTATION = 'whole-file-decode-v1';
 
 export type Tier = 1 | 2 | 3;
 
@@ -67,7 +67,7 @@ export const STEMS_LICENCE_REASON = "the stem model's licence is still under rev
 /** No evidence from this device at all: nothing has been downloaded or measured here. */
 export const STEMS_NOT_HERE_REASON = 'the stem splitter is not on this device';
 
-/** What stem separation's readiness rests on (ADR-0459 Tier 3, BF-0459-07). */
+/** What stem separation's readiness rests on (ADR-0459 Tier 3). */
 export interface StemEvidence {
   /** The PASS record id the build was cleared under. */
   licenceRecord: string | null;

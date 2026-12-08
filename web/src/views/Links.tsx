@@ -1,3 +1,4 @@
+import { errorText } from '../errors';
 import { flagListed, flagOn } from '../flags';
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { feelParts, onFeelChange } from '../feel/root';
@@ -17,7 +18,8 @@ import { keepIfSame, keepUnchangedItems } from '../state/keepUnchanged';
 import { orderOf } from '../state/readiness';
 import { AudioPreview } from '../ui/AudioPreview';
 import { Icon } from '../ui/Icon';
-import { Action, Menu, Problem, Skeleton, Status } from '../ui/controls';
+import { Action, Menu, Problem, Status } from '../ui/controls';
+import { Skeleton } from '../ui/Skeleton';
 import { TermHint } from '../ui/Glossary';
 import { LinkTabs, SearchField } from '../ui/primitives';
 import { seamFacts } from '../ui/seam';
@@ -145,7 +147,7 @@ export function HarmonicDiscoveries({ secondsToPrepare }: { onListen?: () => voi
       keepGoing.current = true;
       playStep(target.id, from);
     } catch (problem) {
-      if (request === preparingRequest.current) setError((problem as Error).message);
+      if (request === preparingRequest.current) setError(errorText(problem));
     } finally {
       if (request === preparingRequest.current) setGetting(false);
     }
@@ -384,7 +386,7 @@ const LinkCard = memo(function LinkCard({ link, onAdd, names, onRated, drafts, l
         if (request === renderRequest.current) setOverride(late);
       });
       if (request === renderRequest.current) { setOverride(result); setPlaying(true); }
-    } catch (error) { if (request === renderRequest.current) setCardError((error as Error).message); return false; }
+    } catch (error) { if (request === renderRequest.current) setCardError(errorText(error)); return false; }
     finally { if (request === renderRequest.current) setRendering(false); }
   };
   const rate = async (rating: string) => {
@@ -483,7 +485,9 @@ function LinksView({ mix, setMixData, setView, notify, status, analysisAvailable
   const [query, setQuery] = useState(addressQuery);
   // The URL is authoritative across reload, Back and Forward. A history
   // navigation must update the search input as well as the result set.
-  useEffect(() => setQuery(addressQuery), [addressQuery]);
+  // a new addressQuery resets this during render, without an effect's extra pass
+  const [seenAddressQuery, setSeenAddressQuery] = useState(addressQuery);
+  if (seenAddressQuery !== addressQuery) { setSeenAddressQuery(addressQuery); setQuery(addressQuery); }
   const [data, setData] = useState<LinkList | null>(null);
   const [failed, setFailed] = useState(false);
   const [drafts, setDrafts] = useState<{ id: number; name: string }[]>([]);

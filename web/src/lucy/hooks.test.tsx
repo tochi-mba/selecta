@@ -12,7 +12,7 @@ import type { LucyPageContext } from './pageStarters';
 import { forgetReruns } from './reruns';
 import type { Card } from './types';
 
-// ADR-0490 phase 5: "Ask Lucy here" on Listen, Studio, the Library and Rooms (flag lucy.page_hooks),
+// ADR-0490: "Ask Lucy here" on Listen, Studio, the Library and Rooms (flag lucy.page_hooks),
 // and a step card's filter edit run again with no model (flag lucy.reruns).
 
 afterEach(() => {

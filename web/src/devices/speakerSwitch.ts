@@ -41,12 +41,12 @@ export type SpeakerFacts = {
   starting: boolean;
   otherTab: boolean;
   carryOn: boolean;
-  /** T-20261125-13c6: the tab that played only stopped, rather than closing */
+  /** The tab that played only stopped, rather than closing */
   carryOnStopped?: boolean;
 };
 
 /** The line for a tab that carries on where another left off: it closed, or only stopped. */
-export const carriedWords = (stopped: boolean | undefined): string => (stopped ? 'The other tab stopped playing' : 'The tab that was playing closed');
+const carriedWords = (stopped: boolean | undefined): string => (stopped ? 'The other tab stopped playing' : 'The tab that was playing closed');
 
 export function speakerNow({ view, speakingHere, starting, otherTab, carryOn, carryOnStopped }: SpeakerFacts): SpeakerNow {
   // this tab's own sound comes first: nothing said about another tab can stand over it
@@ -133,11 +133,11 @@ export type PlayOnRow = {
   detail: string;
   action: string | null;
   attention?: boolean;
-  /** what sort of device it is, when the holdings say (T-20261130-d2d9) */
+  /** what sort of device it is, when the holdings say */
   kind?: DeviceKind;
 };
 
-export type RowsInput = {
+type RowsInput = {
   now: SpeakerNow;
   /** the devices and what they hold; null until the holdings are read */
   situation: Situation | null;

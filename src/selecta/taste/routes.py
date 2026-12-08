@@ -19,6 +19,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.engine import Engine
 
 from selecta.authz.roles import WorkspaceAction
+from selecta.identity.route_access import allowed_principal
 from selecta.identity.tokens import Claims
 from selecta.persistence import new_id, transaction
 from selecta.taste import favourites
@@ -74,9 +75,7 @@ def install(
     """Mount workspace taste routes (favourites, Cloud listening events, taste summary)."""
 
     def auth(request: Request, claims: Claims, action: WorkspaceAction) -> str:
-        principal = principal_for(engine, claims, request.headers.get("x-workspace-id"))
-        if not principal.can(action):
-            raise HTTPException(status_code=403, detail={"code": "not_allowed"})
+        principal = allowed_principal(principal_for, engine, request, claims, action)
         return str(principal.workspace.id)
 
     songs_here = favourites.songs_here

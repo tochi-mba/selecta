@@ -1,12 +1,14 @@
+import { deviceKey, readLocal, writeLocal } from '../storage';
+import type { Api } from '../cloud/api';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { claimFocus, releaseFocus, type FocusId } from '../cloud/cloudTransport';
 import { audioSpeaker } from './audioSpeaker';
 import { browserName, capabilities, currentFacts, deviceKind } from './deviceInfo';
-import { Api, extrapolate, FADE_MS, HEARTBEAT_MS, Speaker } from './usePlaybackDevice';
+import { extrapolate, FADE_MS, HEARTBEAT_MS, Speaker } from './playbackWire';
 import { holdWakeLock, WakeLockHold } from './wakeLock';
 import { toZoneError, zonePlayback, type ZoneSessionState } from './zonePlayback';
 
-// "Play here" for a business zone (ADR-0443 BZ-0443-05): a staff member's browser becomes the
+// "Play here" for a business zone (ADR-0443): a staff member's browser becomes the
 // zone's speaker. It registers as a device in the organisation, takes the zone lease (asking
 // first when a kiosk is playing: the server answers `confirm_needed`), plays the zone's
 // programme from `/business/zones/{zone}/speaker/...`, heartbeats every 5 s with the fence it
@@ -14,7 +16,7 @@ import { toZoneError, zonePlayback, type ZoneSessionState } from './zonePlayback
 // out without a renewal), and hands back at the person's word with where the music is.
 // While it holds the lease the server refuses personal playback on this browser.
 
-export type ZoneSpeakerPhase = 'idle' | 'confirm' | 'starting' | 'speaking';
+type ZoneSpeakerPhase = 'idle' | 'confirm' | 'starting' | 'speaking';
 export type Segment = { key: string; song_index: number; title?: string; artist?: string };
 type SpeakerFor = (audio: HTMLAudioElement, source: (index: number) => Promise<string | null>) => Speaker;
 
@@ -24,12 +26,11 @@ export const SPEAKER_ROUTES = {
   segment: (zone: string) => `/business/zones/${enc(zone)}/speaker/segment-url`,
 } as const;
 
-const storedKey = (workspaceId: string) => `selecta.device.${workspaceId}`;
 function stored(workspaceId: string): string | null {
-  try { return localStorage.getItem(storedKey(workspaceId)); } catch { return null; }
+  return readLocal(deviceKey(workspaceId));
 }
 function remember(workspaceId: string, id: string) {
-  try { localStorage.setItem(storedKey(workspaceId), id); } catch { /* the cookie still names it */ }
+  writeLocal(deviceKey(workspaceId), id);
 }
 
 /** Where the session says the music is, for a heartbeat when the speaker can't say. */

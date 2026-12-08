@@ -17,8 +17,18 @@ import lucy_cloud_paths
 import pytest
 import sqlalchemy as sa
 from cloud_party import ALICE
-from test_cloud_ai_gateway import POLICY, engine, finish, plan  # noqa: F401
-from test_lucy_cloud import converse, events, lucy, send, snapshot  # noqa: F401
+from support.cloud_ai_gateway import (
+    finish,
+    fixture_engine,  # noqa: F401
+    plan,
+)
+from support.lucy_cloud import (
+    converse,
+    events,
+    fixture_lucy,  # noqa: F401
+    send,
+    snapshot,
+)
 
 from selecta.ai import gateway
 from selecta.ai.registry import DEFAULT_DEPLOYMENTS, Tier
@@ -99,7 +109,7 @@ class Turn:
 
 
 def test_a_step_down_charges_the_account_the_answering_models_tokens_at_its_prices(
-    lucy, monkeypatch  # noqa: F811
+    lucy, monkeypatch
 ):
     turn = Turn(lucy, monkeypatch, [
         *worked_then_failed(40_000, 900),
@@ -119,7 +129,7 @@ def test_a_step_down_charges_the_account_the_answering_models_tokens_at_its_pric
 
 
 def test_a_step_down_books_every_attempt_to_the_platform_at_its_own_prices(
-    lucy, monkeypatch  # noqa: F811
+    lucy, monkeypatch
 ):
     turn = Turn(lucy, monkeypatch, [
         *worked_then_failed(40_000, 900),
@@ -135,7 +145,7 @@ def test_a_step_down_books_every_attempt_to_the_platform_at_its_own_prices(
 
 
 def test_a_turn_that_never_steps_down_costs_exactly_the_pinned_models_prices(
-    lucy, monkeypatch  # noqa: F811
+    lucy, monkeypatch
 ):
     turn = Turn(lucy, monkeypatch, [
         lucy_cloud_paths.search("Burna Boy", tokens_in=40_000, tokens_out=900),
@@ -158,7 +168,7 @@ def test_a_turn_that_never_steps_down_costs_exactly_the_pinned_models_prices(
 
 
 def test_two_step_downs_charge_the_account_only_for_the_third_model(
-    lucy, monkeypatch  # noqa: F811
+    lucy, monkeypatch
 ):
     turn = Turn(lucy, monkeypatch, [
         *worked_then_failed(40_000, 900),
@@ -177,7 +187,7 @@ def test_two_step_downs_charge_the_account_only_for_the_third_model(
 
 
 def test_a_turn_no_model_answers_is_given_back_free_while_the_platform_books_its_attempts(
-    lucy, monkeypatch  # noqa: F811
+    lucy, monkeypatch
 ):
     turn = Turn(lucy, monkeypatch, [*worked_then_failed(40_000, 900), FAIL, FAIL])
 
@@ -190,7 +200,7 @@ def test_a_turn_no_model_answers_is_given_back_free_while_the_platform_books_its
 
 
 def test_the_last_usage_event_shows_the_cost_the_account_is_charged(
-    lucy, monkeypatch  # noqa: F811
+    lucy, monkeypatch
 ):
     turn = Turn(lucy, monkeypatch, [
         *worked_then_failed(40_000, 900),
@@ -206,7 +216,7 @@ def test_the_last_usage_event_shows_the_cost_the_account_is_charged(
 # The gateway on its own -----------------------------------------------------------------------
 
 
-def settled(engine, turn):  # noqa: F811
+def settled(engine, turn):
     with transaction(engine) as conn:
         run = conn.execute(sa.select(ai_runs).where(ai_runs.c.id == turn.run_id)).mappings().one()
         account = conn.execute(sa.select(ai_usage.c.cost_usd)).scalar_one()
@@ -214,7 +224,7 @@ def settled(engine, turn):  # noqa: F811
     return run, account, day
 
 
-def test_finish_turn_charges_the_account_at_the_answering_deployments_prices(engine):  # noqa: F811
+def test_finish_turn_charges_the_account_at_the_answering_deployments_prices(engine):
     turn = plan(engine, tier=Tier.PREMIUM)
     assert turn.deployment.id == OPUS
     haiku = next(d for d in DEFAULT_DEPLOYMENTS if d.id == HAIKU)
@@ -230,7 +240,7 @@ def test_finish_turn_charges_the_account_at_the_answering_deployments_prices(eng
     assert (run["tokens_in"], run["tokens_out"], run["cache_read_tokens"]) == (20_000, 500, 4_000)
 
 
-def test_finish_turn_without_an_answering_deployment_uses_the_pinned_one(engine):  # noqa: F811
+def test_finish_turn_without_an_answering_deployment_uses_the_pinned_one(engine):
     turn = plan(engine, tier=Tier.PREMIUM)
 
     summary = finish(engine, turn, tokens_in=20_000, tokens_out=500, cache_read_tokens=4_000,
@@ -243,7 +253,7 @@ def test_finish_turn_without_an_answering_deployment_uses_the_pinned_one(engine)
                                           account_cost_usd=old, answered_deployment_id=OPUS)
 
 
-def test_a_refunded_turn_still_books_the_attempts_that_did_not_answer(engine):  # noqa: F811
+def test_a_refunded_turn_still_books_the_attempts_that_did_not_answer(engine):
     turn = plan(engine, tier=Tier.PREMIUM)
 
     summary = finish(engine, turn, outcome=Outcome.FAILED, earlier_cost_usd=0.4)

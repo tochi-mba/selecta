@@ -13,7 +13,7 @@ import pytest
 from bz_contract.invariants import (  # noqa: F401
     allow_snapshot,
     at,
-    bz_trace,
+    fixture_bz_trace,
     record_access,
     record_audio,
     record_grace_end,
@@ -123,7 +123,6 @@ def only(trace: BusinessTrace, invariant: str) -> list[BusinessViolation]:
 def test_names_are_exactly_b1_to_b9() -> None:
     assert list(NAMES) == [f"B{number}" for number in range(1, 10)]
     assert set(NOT_CHECKED_IN_DB) == set(NAMES)
-    assert all(chr(0x2014) not in sentence for sentence in NAMES.values())
 
 
 def test_clean_trace_has_no_violations() -> None:
@@ -135,7 +134,7 @@ def test_empty_trace_is_clean() -> None:
     assert check_trace(BusinessTrace()) == []
 
 
-def test_bz_trace_fixture_yields_a_fresh_trace(bz_trace: BusinessTrace) -> None:  # noqa: F811
+def test_bz_trace_fixture_yields_a_fresh_trace(bz_trace: BusinessTrace) -> None:
     """The fixture hands out an empty trace and checks it at teardown (gate P3)."""
     assert bz_trace.plays == [] and bz_trace.windows == []
     record_venue(bz_trace, "v1", "o1", ["z1"])

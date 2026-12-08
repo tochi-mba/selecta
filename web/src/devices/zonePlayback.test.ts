@@ -1,6 +1,6 @@
+import type { Api } from '../cloud/api';
 import { renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import type { Api } from './usePlaybackDevice';
 import { HOLDING_ROUTE, heldZone, heldZoneName, useHeldZone } from './zonePlayback';
 
 const answering = (answer: unknown): Api & ReturnType<typeof vi.fn> =>

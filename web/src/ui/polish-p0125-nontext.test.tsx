@@ -5,11 +5,9 @@
 import { render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { Status } from './controls';
+import { fs, SOURCE } from '../test/sheets';
 
-type Fs = { readFileSync(path: string, encoding: 'utf8'): string };
-const node = (globalThis as unknown as { process: { cwd(): string; getBuiltinModule(id: string): unknown } }).process;
-const fs = node.getBuiltinModule('node:fs') as Fs;
-const polish = fs.readFileSync(`${node.cwd()}/src/styles/polish.css`, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+const polish = fs.readFileSync(`${SOURCE}styles/polish.css`, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
 
 const KINDS = ['planned', 'queued', 'working', 'paused', 'recovering', 'ready', 'warning', 'blocked', 'failed', 'needs-action', 'unavailable'] as const;
 

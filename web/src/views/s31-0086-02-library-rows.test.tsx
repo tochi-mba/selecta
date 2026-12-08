@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { SetPlayer } from '../player';
 import { fakeBackend, status } from '../test/backend';
 import { Library } from './Library';
+import { fs, SOURCE } from '../test/sheets';
 
 /**
  * ADR-0086 (S31-0086-02): scanning a Library row meets the song first (title, then artist), then its
@@ -34,9 +35,7 @@ function show() {
 
 const before = (first: Element, second: Element) => !!(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING);
 
-type Fs = { readFileSync(path: string, encoding: 'utf8'): string };
-const node = (globalThis as unknown as { process: { cwd(): string; getBuiltinModule(id: string): unknown } }).process;
-const operations = (node.getBuiltinModule('node:fs') as Fs).readFileSync(`${node.cwd()}/src/styles/operations.css`, 'utf8');
+const operations = fs.readFileSync(`${SOURCE}styles/operations.css`, 'utf8');
 
 describe('S31-0086-02 a Library row reads song, facts, readiness, then actions', () => {
   it('each row reads title, artist, facts, readiness, actions, in that order', async () => {

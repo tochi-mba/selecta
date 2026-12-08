@@ -20,14 +20,13 @@ finished one that differs from it only in what the engine did:
 
 from __future__ import annotations
 
-import hashlib
-import json
 from collections.abc import Mapping, Sequence
 from typing import Any
 
 import sqlalchemy as sa
 from sqlalchemy.engine import Connection
 
+from selecta.json_digest import json_digest
 from selecta.work.schema import jobs
 
 SEAM = "seam.render"
@@ -40,9 +39,6 @@ SCAN = 200
 """The most finished jobs read for one question: newest first, far more than any one pair or mix
 makes between version bumps."""
 
-
-def _hash(body: Any) -> str:
-    return hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()
 
 
 def _sha(side: Any) -> str | None:
@@ -70,7 +66,7 @@ def seam_identity(input_ref: Mapping[str, Any]) -> str | None:
         body.update(
             brain=str(input_ref["brain"]), facts=[facts_of(a), facts_of(b)], context=said or None
         )
-    return _hash(body)
+    return json_digest(body)
 
 
 def seam_paid(conn: Connection, workspace_id: str, input_ref: Mapping[str, Any]) -> bool:
@@ -102,7 +98,7 @@ def ask_identity(order: Sequence[Mapping[str, Any]]) -> str:
     for number, item in enumerate(order):
         move = item.get("move") if number and isinstance(item.get("move"), str) else None
         asked.append([str(item.get("asset_id")), move])
-    return _hash(asked)
+    return json_digest(asked)
 
 
 def played_identity(timeline: Any) -> str | None:
@@ -116,7 +112,7 @@ def played_identity(timeline: Any) -> str | None:
         for part in timeline
         if isinstance(part, Mapping) and part.get("kind") == "song" and part.get("join") != "edit"
     ]
-    return _hash(songs) if len(songs) >= 2 else None
+    return json_digest(songs) if len(songs) >= 2 else None
 
 
 def export_paid(

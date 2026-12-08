@@ -27,7 +27,7 @@ const view = (item: MixItem, previous: MixItem) => (
 );
 const compare = () => screen.queryByRole('region', { name: 'Compare with before' });
 
-// SF-0221-06: A/B appears only between two real, finished, different renders of the same pair, and
+// A/B appears only between two real, finished, different renders of the same pair, and
 // only once the earlier clip is confirmed to exist.
 describe('SF-0221-06 A/B gated on real clips', () => {
   it('a single render has nothing to compare with', async () => {

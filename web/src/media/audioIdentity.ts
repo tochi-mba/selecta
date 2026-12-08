@@ -1,3 +1,4 @@
+import { hex } from '../ids';
 import { breathe } from './breathe';
 import { fileSha256, WHOLE_DIGEST_MAX_BYTES } from './identity';
 
@@ -13,7 +14,7 @@ import { fileSha256, WHOLE_DIGEST_MAX_BYTES } from './identity';
 //
 // Headers are read in small slices; the payload is streamed, never held twice.
 
-export const AUDIO_ID_PREFIX = 'a1:';
+const AUDIO_ID_PREFIX = 'a1:';
 export const AUDIO_ID_PATTERN = /^a1:[0-9a-f]{64}$/;
 const CHUNK = 1024 * 1024;
 const UPDATE_SLICE_BYTES = 256 * 1024;
@@ -371,7 +372,6 @@ async function payloadRanges(source: Source): Promise<Range[] | null> {
   return ranges;
 }
 
-const hex = (bytes: Uint8Array) => Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
 
 type Options = { signal?: AbortSignal };
 

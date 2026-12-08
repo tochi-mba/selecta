@@ -4,7 +4,7 @@ import { deviceMusicRequest, libraryPage, statusFrom, type Availability, type Ca
 import { cloudBySong, deviceSongs } from './libraryPlaces';
 import { groupVersions } from './songVersions';
 
-// library.places (plan phase 2): the Library's filters, sorts and counts by where songs are kept.
+// library.places: the Library's filters, sorts and counts by where songs are kept.
 // A song can be on this device, in the cloud library and on another device at once; each place
 // is its own filter, and a song in both shows under both.
 

@@ -1,4 +1,4 @@
-// Canonical track identity (ADR-0458, BF-0458-02).
+// Canonical track identity (ADR-0458).
 //
 // A track's identity is its content hash plus normalised metadata, computed locally. The same
 // file imported on two devices resolves to one catalogue entry; two encodings of the same song
@@ -6,6 +6,7 @@
 // device, leak private structure, and break the moment a file moves. `assertNoPath` is run on
 // every payload before it leaves the device, so a path can never ride along by accident.
 
+import { hex } from '../ids';
 import { breathe } from './breathe';
 
 export type TrackIdentity = {
@@ -28,7 +29,6 @@ export const WHOLE_DIGEST_MAX_BYTES = 64 * 1024 * 1024;
  * between them, so even a very large file never holds the page for long. */
 const UPDATE_SLICE_BYTES = 256 * 1024;
 
-const hex = (bytes: Uint8Array) => Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
 
 /** The SHA-256 of a file's bytes, by WebCrypto where it exists and the file is not huge, else
  * streamed in slices. Both give the same digest; only where the work happens differs.

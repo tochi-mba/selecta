@@ -10,7 +10,12 @@ import json
 from dataclasses import replace
 
 from cloud_party import ALICE, CAROL
-from test_lucy_cloud_ops import cloud, run, step, turn  # noqa: F401  (cloud is a fixture)
+from support.lucy_cloud_ops import (
+    fixture_cloud,  # noqa: F401
+    run,
+    step,
+    turn,
+)
 
 from selecta.billing import live_prices
 from selecta.lucy import cloud_facts, cloud_facts_ops, cloud_jobs, cloud_ops, cloud_weft
@@ -44,7 +49,7 @@ def facts_for(party, token: str, **changes) -> cloud_facts.Facts:
     return replace(found, **changes) if changes else found
 
 
-def test_plans_list_gives_every_plan_with_the_live_prices(cloud):  # noqa: F811
+def test_plans_list_gives_every_plan_with_the_live_prices(cloud):
     one = turn(cloud, CAROL)
     one.data.facts = facts = facts_for(cloud, CAROL)
     result = run(one, [{"id": "p", "op": "plans.list", "input": {}}])
@@ -64,7 +69,7 @@ def test_plans_list_gives_every_plan_with_the_live_prices(cloud):  # noqa: F811
         assert (row.rooms == cloud_facts_ops.ROOMS_INCLUDED) is plan.rooms
 
 
-def test_account_me_is_this_account_and_nobody_elses(cloud):  # noqa: F811
+def test_account_me_is_this_account_and_nobody_elses(cloud):
     one = turn(cloud, CAROL)
     one.data.facts = facts = facts_for(cloud, CAROL)
     mine = step(run(one, [{"id": "me", "op": "account.me", "input": {}}]), "me")["data"]
@@ -80,7 +85,7 @@ def test_account_me_is_this_account_and_nobody_elses(cloud):  # noqa: F811
     assert theirs["rooms"] == cloud_facts_ops.ROOMS_INCLUDED
 
 
-def test_account_me_follows_the_allowance_the_free_room_and_what_is_switched_off(cloud):  # noqa: F811
+def test_account_me_follows_the_allowance_the_free_room_and_what_is_switched_off(cloud):
     facts = facts_for(cloud, CAROL)
     windows = cloud_facts_ops.account(replace(facts, allowance=cloud_facts.WINDOWS))
     assert "five-hour session" in windows["allowance"] and "week" in windows["allowance"]
@@ -97,7 +102,7 @@ def test_account_me_follows_the_allowance_the_free_room_and_what_is_switched_off
     assert off["rooms"] == cloud_facts_ops.ROOMS_OFF and off["on"] == []
 
 
-def test_a_turn_with_no_facts_is_told_so_and_nothing_is_made_up(cloud):  # noqa: F811
+def test_a_turn_with_no_facts_is_told_so_and_nothing_is_made_up(cloud):
     one = turn(cloud, CAROL)
     assert one.data.facts is None
     result = run(one, [{"id": "p", "op": "plans.list", "input": {}},
@@ -107,7 +112,7 @@ def test_a_turn_with_no_facts_is_told_so_and_nothing_is_made_up(cloud):  # noqa:
     assert step(result, "me")["error"] == cloud_facts_ops.NO_FACTS
 
 
-def test_both_are_reads_with_card_words_and_stay_when_proposals_are_off(cloud):  # noqa: F811
+def test_both_are_reads_with_card_words_and_stay_when_proposals_are_off(cloud):
     bundle = cloud_ops.bundle()
     assert bundle.title_of("plans.list") == "Looking at the plans"
     assert bundle.title_of("account.me") == "Looking at your account"

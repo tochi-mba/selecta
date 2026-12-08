@@ -4,7 +4,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { MixItem } from '../api';
 import { SetPlayer } from '../player';
 import { fakeBackend, seam, songs } from '../test/backend';
-import { ComingSongs, Requests, RequestsContext, RequestsState, requestWords } from './Requests';
+import { ComingSongs, Requests, RequestsContext, RequestsState } from './Requests';
+import { requestWords } from './requestWords';
 
 const row = (more: Record<string, unknown> = {}) => ({ id: 7, song_id: 9, title: 'Wanted', artist: 'Artist', status: 'waiting', available: 1, ...more });
 const playing = (mix: MixItem[]) => {

@@ -1,4 +1,4 @@
-"""The business permission registry (ADR-0452, BZ-0452-01).
+"""The business permission registry (ADR-0452).
 
 Business permissions are what a member of a customer organisation may do at a venue. They are
 separate from platform staff permissions (`selecta.authz.permissions`): the two registries never
@@ -14,7 +14,7 @@ raises `UnknownPermission`, so a typo fails loudly instead of quietly denying.
 - `org`: organisation-wide only (billing, SSO, ownership); a venue role never grants it.
 
 `device_only` permissions are held only by device principals (kiosks), never by a person.
-`destructive` marks what staff and shared tablets must never do (BZ-0452-03).
+`destructive` marks what staff and shared tablets must never do.
 """
 
 from __future__ import annotations

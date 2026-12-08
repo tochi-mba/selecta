@@ -3,8 +3,8 @@ import { fileSha256 } from './identity';
 import { acceptRepick, findLapsed } from './reauth';
 import { MediaStore } from './store';
 import type { StoredSong } from './store';
-import { bytesFile, fakeHandle } from './testFixtures';
-import type { FakeHandle } from './testFixtures';
+import { bytesFile, fakeHandle } from '../test/mediaFixtures';
+import type { FakeHandle } from '../test/mediaFixtures';
 
 async function storedWith(songId: number, handle: FakeHandle, content: string): Promise<{ store: MediaStore; song: StoredSong }> {
   const store = await MediaStore.open('ws-test');

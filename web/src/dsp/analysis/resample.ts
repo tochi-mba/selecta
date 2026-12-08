@@ -12,9 +12,9 @@
  * most positive, as the numpy reference sums, and rounded to float32 once.
  */
 
-export const RESAMPLE_ZEROS = 28;
-export const RESAMPLE_ROLLOFF = 0.97;
-export const RESAMPLE_BETA = 9.0;
+const RESAMPLE_ZEROS = 28;
+const RESAMPLE_ROLLOFF = 0.97;
+const RESAMPLE_BETA = 9.0;
 
 function gcd(a: number, b: number): number {
   while (b) [a, b] = [b, a % b];
@@ -22,7 +22,7 @@ function gcd(a: number, b: number): number {
 }
 
 /** Modified Bessel function of the first kind, order 0, by its power series. */
-export function besselI0(x: number): number {
+function besselI0(x: number): number {
   let total = 1;
   let term = 1;
   const half = x / 2;
@@ -33,7 +33,7 @@ export function besselI0(x: number): number {
   }
 }
 
-export interface ResamplePlan {
+interface ResamplePlan {
   up: number;
   down: number;
   reach: number;

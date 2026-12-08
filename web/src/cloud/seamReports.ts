@@ -1,7 +1,10 @@
+import { thisDeviceId } from '../storage';
+import { warnFailed } from '../errors';
+import { hex } from '../ids';
+import type { Request } from '../api';
 import { auditFactsToJson } from '../dsp/render/repair';
 import type { MadeSeam } from '../dsp/render/seamMaker';
 import { flagListed } from '../flags';
-import type { Request } from './accountFacts';
 import type { CandidatesAnswer } from './deviceStudio';
 
 /** Telling the account about each transition this device rendered (cloud.device_render and
@@ -17,10 +20,9 @@ import type { CandidatesAnswer } from './deviceStudio';
 export const reportingOn = (): boolean => flagListed('cloud.device_render') && flagListed('cloud.brain');
 
 /** Keys remembered as sent, per workspace; the oldest are let go past this many. */
-export const SENT_KEPT = 500;
+const SENT_KEPT = 500;
 const SENT_KEY = (workspaceId: string) => `selecta.seams.reported.${workspaceId}`;
 
-const hex = (bytes: ArrayBuffer) => Array.from(new Uint8Array(bytes), (byte) => byte.toString(16).padStart(2, '0')).join('');
 
 /** The seam's key, as the account works it out (`cloud_brain.seams_routes.device_seam_key`). */
 export async function seamKey(a: number, b: number, fingerprint: string, option: number | 'fallback'): Promise<string> {
@@ -59,11 +61,6 @@ function noteSent(workspaceId: string, key: string): void {
   }
 }
 
-/** This browser's playback device id, when it has registered (usePlaybackDevice keeps it). */
-export function thisDevice(workspaceId: string): string | null {
-  try { return localStorage.getItem(`selecta.device.${workspaceId}`); } catch { return null; }
-}
-
 type Pair = { a: number; b: number };
 
 /** The report for one made clip: every field the account keeps, and nothing else. */
@@ -95,7 +92,7 @@ export async function seamReport(made: MadeSeam, pair: Pair, answer: CandidatesA
     // the variation it was made with, which the account learns the member's ratings by
     ...(made.variation ? { variation: made.variation } : {}),
     // the audit's unjudged numbers (kick lag, switch step), read against ratings before either
-    // is made a gate (T-20261201-4fff)
+    // is made a gate
     ...(made.measures && Object.keys(made.measures).length ? { measures: made.measures } : {}),
   };
 }
@@ -105,7 +102,7 @@ export async function seamReport(made: MadeSeam, pair: Pair, answer: CandidatesA
  * or kept. Returns the key when it was sent. */
 export async function reportSeam(request: Request, workspaceId: string, made: MadeSeam, pair: Pair, answer: CandidatesAnswer): Promise<string | null> {
   try {
-    const deviceId = thisDevice(workspaceId);
+    const deviceId = thisDeviceId(workspaceId);
     if (!reportingOn() || !deviceId || !answer.fingerprint) return null;
     const key = await seamKey(pair.a, pair.b, answer.fingerprint, made.option);
     if (sentKeys(workspaceId).includes(key)) return null;
@@ -113,7 +110,8 @@ export async function reportSeam(request: Request, workspaceId: string, made: Ma
     await request(`/seams/${key}`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
     noteSent(workspaceId, key);
     return key;
-  } catch {
+  } catch (error) {
+    warnFailed('sending a transition report', error);
     return null;
   }
 }

@@ -1,6 +1,7 @@
+import { randomId } from '../ids';
 import type { DirectoryHandleLike } from './store';
 
-// The folders this browser keeps (ADR-0463 BF-0463-02; `cloud.music_folders`).
+// The folders this browser keeps (ADR-0463; `cloud.music_folders`).
 //
 // Two stores in their OWN IndexedDB database, so they never touch the `selecta-media` song index
 // or its version:
@@ -131,7 +132,7 @@ const markerKey = (workspaceId: string) => `migrated:${workspaceId}`;
 export const legacyFolderId = (workspaceId: string) => `remembered-${workspaceId}`;
 
 export function newFolderId(): string {
-  return typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  return randomId();
 }
 
 function isFolder(row: unknown): row is WatchedFolder {

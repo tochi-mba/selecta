@@ -1,6 +1,7 @@
+import { errorText } from '../errors';
 import { useCallback, useEffect, useState } from 'react';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
-import { Skeleton } from '../ui/controls';
+import { Skeleton } from '../ui/Skeleton';
 import { Badge, Notice, SettingsCard, SettingsRow } from './AccountLayout';
 import type { Api, Asset } from './api';
 import { useNeedsConnection } from './connection';
@@ -71,7 +72,7 @@ export function MusicStorageSettings({
       setSwitched(next.mode);
       onChanged(next);
     } catch (problem) {
-      setError((problem as Error).message || 'Could not update where your music is kept.');
+      setError(errorText(problem) || 'Could not update where your music is kept.');
     } finally {
       setBusy(false);
     }
@@ -146,7 +147,7 @@ async function songIdsByFingerprint(api: Api, workspaceId: string): Promise<Map<
   return found;
 }
 
-/** Every upload in the cloud library, read to the end (T-20261129-744e: the list once stopped at
+/** Every upload in the cloud library, read to the end (the list once stopped at
  * 10,000, and asked for pages the server refuses). A cursor seen before stops it. */
 async function fetchRestoreAssets(api: Api, workspaceId: string): Promise<CloudRestoreAsset[]> {
   const collected: CloudRestoreAsset[] = [];
@@ -224,7 +225,7 @@ export function MusicStorageSection({
         if (active) setRestoreAssets(items);
       })
       .catch((problem) => {
-        if (active) setRestoreError((problem as Error).message || 'Could not load your cloud library songs to save.');
+        if (active) setRestoreError(errorText(problem) || 'Could not load your cloud library songs to save.');
       });
     return () => { active = false; };
   }, [api, workspaceId, restoring]);

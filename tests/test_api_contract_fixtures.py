@@ -20,11 +20,11 @@ import os
 from pathlib import Path
 
 import pytest
-from test_api_contracts import (  # noqa: F401 - pytest fixtures shared with the contract tests
-    _somewhere_for_files,
-    client,
-    conn,
-    settings,
+from support.api_contracts import (
+    fixture_client,  # noqa: F401
+    fixture_conn,  # noqa: F401
+    fixture_settings,  # noqa: F401
+    fixture_somewhere_for_files,  # noqa: F401
 )
 
 FIXTURE = Path(__file__).parent / "fixtures" / "api_contracts_baseline.json"
@@ -102,7 +102,7 @@ def test_the_shape_check_allows_additions_and_catches_removals():
     ]
 
 
-def test_every_pre_redesign_route_is_still_offered(client):  # noqa: F811
+def test_every_pre_redesign_route_is_still_offered(client):
     offered = {
         (method.lower(), route.path)
         for route in client.app.routes
@@ -114,7 +114,7 @@ def test_every_pre_redesign_route_is_still_offered(client):  # noqa: F811
 
 
 @pytest.mark.parametrize("address", READS)
-def test_each_read_still_answers_with_its_recorded_shape(client, address):  # noqa: F811
+def test_each_read_still_answers_with_its_recorded_shape(client, address):
     response = client.get(address)
     assert response.status_code == 200, response.text
     actual = shape(response.json())

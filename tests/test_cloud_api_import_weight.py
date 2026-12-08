@@ -33,7 +33,8 @@ READING = (
     "selecta.engine_store.songs", "selecta.cloud_brain.planning", "selecta.cloud_brain.idea_songs",
     "selecta.cloud_brain.planning_routes", "selecta.storage.api", "selecta.storage.uploads",
     "selecta.hosted_render", "selecta.routes.hosted_render", "selecta.workers.analysis_file",
-    "selecta.planner.beam", "selecta.hosted_facts", "selecta.hosted_brain", "selecta.hosted_pairs",
+    "selecta.planner_core.beam", "selecta.hosted_facts", "selecta.hosted_brain",
+    "selecta.hosted_pairs",
 )
 """What the API imports on a request rather than at start: reading songs, planning, uploads."""
 

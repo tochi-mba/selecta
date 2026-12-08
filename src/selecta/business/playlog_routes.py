@@ -1,4 +1,4 @@
-"""The play-log export route (ADR-0449 BZ-0449-06), behind `business.licensing`.
+"""The play-log export route (ADR-0449), behind `business.licensing`.
 
 `GET /api/business/play-log/export?venue_id=...&from=YYYY-MM-DD&to=YYYY-MM-DD` answers the
 venue's play log for those days (in the venue's own time zone, both days included) as CSV text
@@ -12,6 +12,7 @@ memory (ADR-0454 ST8).
 
 from __future__ import annotations
 
+import logging
 import re
 from collections.abc import Callable, Iterator
 from datetime import date, datetime, timedelta
@@ -25,28 +26,29 @@ from sqlalchemy.engine import Engine
 from selecta.business import playlog
 from selecta.business.commercial_audit import audit
 from selecta.business.commercial_facts import FactsSource, SqlFacts
+from selecta.identity.route_access import NOT_FOUND, business_principal, role_name
 from selecta.identity.tokens import Claims
 from selecta.persistence import db_now, transaction
 
+log = logging.getLogger(__name__)
+
 FLAG = "business.licensing"
 MAX_DAYS = 366
-NOT_FOUND = {"code": "not_found"}
 _DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
-
-
-def _role(found: Any) -> str:
-    role = found.workspace_role
-    return str(getattr(role, "value", role))
 
 
 def _managed_venues(conn, workspace_id: str, user_id: str) -> list[str]:
     """The venues a venue manager manages (BZ-5 venue roles); none when that is unknown."""
-    try:
-        from selecta.business.access.guard import actor_for
+    from selecta.business.access import BusinessNotFound
+    from selecta.business.access.guard import actor_for
 
+    try:
         actor = actor_for(conn, user_id=user_id, organisation_id=workspace_id,
                           workspace_id=workspace_id)
-    except Exception:  # noqa: BLE001 - no venue roles means no venues, never more
+    except BusinessNotFound:
+        return []  # not a member: no venues
+    except Exception:  # noqa: BLE001 - unknown venue roles mean no venues, never more
+        log.warning("venue roles read failed for the play log", exc_info=True)
         return []
     return [venue for venue, role in actor.venue_roles.items() if role == "venue_manager"]
 
@@ -86,10 +88,8 @@ def install_routes(
         output: str = Query("json", alias="format", pattern="^(json|csv)$"),
         claims: Claims = Depends(current_claims),  # noqa: B008
     ):
-        found = principal_for(engine, claims, request.headers.get("x-workspace-id"))
-        if found.workspace.kind != "business":
-            raise HTTPException(status_code=404, detail=dict(NOT_FOUND))
-        role = _role(found)
+        found = business_principal(principal_for, engine, request, claims)
+        role = role_name(found)
         with transaction(engine, found.workspace.id) as conn:
             org = facts_source.organisation(conn, found.workspace.id)
             venue = org.venue(venue_id) if org else None

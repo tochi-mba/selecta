@@ -302,7 +302,7 @@ def _ours(mixes: StoreMixes, songs: list[int]) -> None:
 def _check_order(mixes: StoreMixes, request: Request, draft: int | None) -> None:
     seen = request.headers.get("x-mix-order")
     if seen is not None and seen != ",".join(str(item[0]) for item in mix._items(mixes, draft)):
-        raise MixChanged()
+        raise MixChanged
 
 
 def _room_for(mixes: StoreMixes, draft: int | None, more: int) -> None:
@@ -421,7 +421,7 @@ def install(
     def get_mix(
         request: Request,
         claims: Claims = Depends(current_claims),  # noqa: B008
-        draft: int | None = Query(default=None, ge=1),  # noqa: B008
+        draft: int | None = Query(default=None, ge=1),
     ) -> dict:
         with reading(request, claims) as mixes:
             return payload(mixes, draft)
@@ -465,7 +465,7 @@ def install(
     def restore_draft(
         request: Request,
         claims: Claims = Depends(current_claims),  # noqa: B008
-        id: int | None = Query(default=None, ge=1),  # noqa: B008
+        id: int | None = Query(default=None, ge=1),
     ) -> dict:
         with writing(request, claims) as mixes:
             draft = mix.restore_draft(mixes, id)
@@ -520,7 +520,7 @@ def install(
         body: AddBody,
         request: Request,
         claims: Claims = Depends(current_claims),  # noqa: B008
-        draft: int | None = Query(default=None, ge=1),  # noqa: B008
+        draft: int | None = Query(default=None, ge=1),
     ) -> dict:
         with writing(request, claims) as mixes:
             _check_order(mixes, request, draft)
@@ -536,7 +536,7 @@ def install(
         position: int,
         request: Request,
         claims: Claims = Depends(current_claims),  # noqa: B008
-        draft: int | None = Query(default=None, ge=1),  # noqa: B008
+        draft: int | None = Query(default=None, ge=1),
     ) -> dict:
         with writing(request, claims) as mixes:
             _check_order(mixes, request, draft)
@@ -549,7 +549,7 @@ def install(
         body: MoveBody,
         request: Request,
         claims: Claims = Depends(current_claims),  # noqa: B008
-        draft: int | None = Query(default=None, ge=1),  # noqa: B008
+        draft: int | None = Query(default=None, ge=1),
     ) -> dict:
         with writing(request, claims) as mixes:
             _check_order(mixes, request, draft)
@@ -571,7 +571,7 @@ def install(
         body: SeamBody,
         request: Request,
         claims: Claims = Depends(current_claims),  # noqa: B008
-        draft: int | None = Query(default=None, ge=1),  # noqa: B008
+        draft: int | None = Query(default=None, ge=1),
     ) -> dict:
         with writing(request, claims) as mixes:
             _placement(body)
@@ -587,7 +587,7 @@ def install(
         position: int,
         request: Request,
         claims: Claims = Depends(current_claims),  # noqa: B008
-        draft: int | None = Query(default=None, ge=1),  # noqa: B008
+        draft: int | None = Query(default=None, ge=1),
     ) -> dict:
         with writing(request, claims) as mixes:
             _check_order(mixes, request, draft)
@@ -598,7 +598,7 @@ def install(
     def undo_mix(
         request: Request,
         claims: Claims = Depends(current_claims),  # noqa: B008
-        draft: int | None = Query(default=None, ge=1),  # noqa: B008
+        draft: int | None = Query(default=None, ge=1),
     ) -> dict:
         with writing(request, claims) as mixes:
             undone = mix.undo(mixes, draft)
@@ -623,7 +623,7 @@ def install(
         body: OrderBody,
         request: Request,
         claims: Claims = Depends(current_claims),  # noqa: B008
-        draft: int | None = Query(default=None, ge=1),  # noqa: B008
+        draft: int | None = Query(default=None, ge=1),
     ) -> dict:
         """The whole order at once: a mix made on this device, or another device's change."""
         with writing(request, claims) as mixes:
@@ -647,7 +647,7 @@ def install(
         body: ReviewAckBody,
         request: Request,
         claims: Claims = Depends(current_claims),  # noqa: B008
-        draft: int | None = Query(default=None, ge=1),  # noqa: B008
+        draft: int | None = Query(default=None, ge=1),
     ) -> dict:
         """Mark rendered transition changes as listened-through for this mix."""
         from selecta.engine_store import mix_render_reviews

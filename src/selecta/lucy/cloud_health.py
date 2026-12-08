@@ -90,7 +90,7 @@ def raise_once(engine: Engine, summary: str, metadata: dict[str, Any]) -> None:
             ).first()
             if recent is None:
                 alerts.raise_alert(conn, ALERT_KIND, summary, metadata=metadata)
-    except Exception:  # noqa: BLE001 - an alert must never break the turn that found the fault
+    except Exception:  # an alert must never break the turn that found the fault
         log.exception("lucy could not record a provider alert")
 
 
@@ -180,7 +180,7 @@ def boot_check(engine: Engine) -> None:
     """At startup: say whether Lucy can answer, and raise the alert if she can't."""
     try:
         results = check(engine)
-    except Exception:  # noqa: BLE001 - a self-check must never stop the API starting
+    except Exception:  # a self-check must never stop the API starting
         log.exception("Lucy: the self-check itself failed")
         return
     line = summary(results)

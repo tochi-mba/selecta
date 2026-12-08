@@ -8,7 +8,7 @@
 
 SelectaDJ runs in three places. A member never meets a "mode": in Cloud they see where each song
 lives, and one account can hold songs in both Cloud places. The words are in
-[glossary.md](../glossary.md); the decision is [ADR-0479](../adr/adr-0479-one-brain-two-studios.md).
+[glossary.md](../engineering/glossary.md); the decision is [ADR-0479](../adr/adr-0479-one-brain-two-studios.md).
 
 | | Desktop | Cloud, music on this device | Cloud, music in your cloud library |
 |---|---|---|---|

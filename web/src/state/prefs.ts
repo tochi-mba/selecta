@@ -1,3 +1,4 @@
+import { changes } from '../store';
 import { useSyncExternalStore } from 'react';
 import { flagOn, onFlagsChange } from '../flags';
 
@@ -47,7 +48,7 @@ export const DEFAULT_PREFS: Prefs = Object.defineProperty(
 const BAR_COLOUR = { dark: '#100f0c', light: '#f5f2e9' };
 
 const KEY = 'selecta.prefs';
-const listeners = new Set<() => void>();
+const listeners = changes();
 /** Whether the motion in use was chosen by the person (stored) or is the default, which can still
  * change when the flags arrive. */
 let motionChosen = false;
@@ -113,7 +114,7 @@ export function setPrefs(change: Partial<Prefs>) {
   if ('motion' in change) motionChosen = true;
   if ('railCollapsed' in change) railChosen = true;
   try {
-    // SF-0241-04: keep choices this build doesn't know (a newer build's), so rolling back and
+    // Keep choices this build doesn't know (a newer build's), so rolling back and
     // forward again loses none of them
     let stored: unknown = null;
     try {
@@ -129,7 +130,7 @@ export function setPrefs(change: Partial<Prefs>) {
     // it holds until the page is closed, and that's all
   }
   apply(next);
-  for (const listener of listeners) listener();
+  listeners.emit();
 }
 
 /** The settings this browser has away from their defaults, for "Reset to defaults" to list. The
@@ -154,21 +155,18 @@ export function resetPrefs() {
   railChosen = false;
   current = { ...DEFAULT_PREFS };
   apply(current);
-  for (const listener of listeners) listener();
+  listeners.emit();
 }
 
 /** For the tests, and for anything that changed storage behind this store's back. */
 export function reloadPrefs() {
   current = read();
   apply(current);
-  for (const listener of listeners) listener();
+  listeners.emit();
 }
 
 function subscribe(listener: () => void) {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
+  return listeners.subscribe(listener);
 }
 
 /** Told whenever a preference changes, for work outside React. Returns a way to stop being told. */
@@ -178,7 +176,7 @@ function storageChanged(event: StorageEvent) {
   if (event.key !== KEY && event.key !== null) return;
   current = read();
   apply(current);
-  for (const listener of listeners) listener();
+  listeners.emit();
 }
 
 if (typeof window !== 'undefined') window.addEventListener('storage', storageChanged);
@@ -191,7 +189,7 @@ onFlagsChange(() => {
   if (current.motion === motion) return;
   current = { ...current, motion };
   apply(current);
-  for (const listener of listeners) listener();
+  listeners.emit();
 });
 
 export function usePrefs(): Prefs {

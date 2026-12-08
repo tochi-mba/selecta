@@ -192,7 +192,7 @@ describe.each(fixtures.map((fixture) => [fixture.song.name, fixture] as const))(
     expect(maxAbs(features.toneLowBars!, ref.toneLowBars)).toBeLessThan(1e-3);
     expect(maxAbs(features.toneHighBars!, ref.toneHighBars)).toBeLessThan(1e-3);
     expect(Array.from(facts.arrays!.tone_low_bars!)).toEqual(Array.from(features.toneLowBars!));
-    // the drum pattern and swing (T-20261126-14ff)
+    // the drum pattern and swing
     expect(maxAbs(features.patternBars!, ref.patternBars)).toBeLessThan(PATTERN_TOLERANCE);
     expect(maxAbs(features.swingBars!, ref.swingBars)).toBeLessThan(SWING_TOLERANCE);
     rows(features.chromaBars, 12).forEach((bar, k) => expect(cosine(bar, ref.chromaBars[k])).toBeGreaterThanOrEqual(0.99999));

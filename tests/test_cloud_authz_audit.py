@@ -15,8 +15,13 @@ from decimal import Decimal
 
 import pytest
 import sqlalchemy as sa
-import test_cloud_authz_kit as kit
-from test_cloud_authz_kit import add_user, audit_rows, session, staff
+from support.cloud_authz import (
+    add_user,
+    audit_rows,
+    fixture_db,  # noqa: F401
+    session,
+    staff,
+)
 
 from selecta.authz import audit, delayed
 from selecta.authz.assignments import assign_role
@@ -32,8 +37,6 @@ from selecta.identity.tokens import Claims
 from selecta.persistence import db_now, new_id, transaction
 from selecta.storage.deletion import DeletionKind, tombstone
 from selecta.storage.schema import deletions
-
-db = kit.db
 
 SIGNED = "https://media.r2.example/a.flac?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Signature=beef"
 

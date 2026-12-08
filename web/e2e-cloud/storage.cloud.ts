@@ -1,14 +1,16 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
-import { accessible, agreeIfAsked, listener, r2Log, signedIn } from './cloud';
+import { accessible, agreeIfAsked, goTo, listener, mainNav, r2Log, signedIn, switchOff } from './cloud';
 
 // SC-0402-03 (over quota), SC-0398-05 (upload resume) and SC-0412-04 (data export).
 
-const nav = (page: import('@playwright/test').Page) => page.getByRole('navigation', { name: 'Cloud workspace' });
 
 test('over quota: the banner names the overage, uploads wait, listening and downloads still work', async ({ page, request }) => {
   const user = listener('over');
   await signedIn(page, request, user, { songs: 2, seconds: 3 });
+  // the earlier upload panel's controls (Uploads.tsx), with cloud.upload_page off for this person
+  await switchOff(request, user, ['cloud.upload_page']);
+  await page.reload();
   await request.post('/test/quota', { data: { user, limit_bytes: 100_000 } });
   const banner = page.getByRole('status').filter({ hasText: 'over Free’s' });
   await expect(banner).toBeVisible();
@@ -16,23 +18,22 @@ test('over quota: the banner names the overage, uploads wait, listening and down
   await expect(banner).toContainText('Nothing has been deleted.');
   await accessible(page, 'over-quota overview');
 
-  await nav(page).getByRole('button', { name: 'Add music' }).click();
+  await goTo(page, 'Upload music');
   await expect(page.getByText(/new uploads and exports are paused/)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Start upload' })).toBeDisabled();
-  await expect(page.locator('input[type=file]')).toBeDisabled();
+  await expect(page.locator('input[type=file]:not([data-pick="folder"])')).toBeDisabled();
 
   await banner.getByRole('button', { name: 'Manage storage' }).click();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your library');
-  await page.getByRole('button', { name: 'Listen to Song 1.wav' }).click();
-  await expect(page.getByTestId('now-playing')).toHaveText('Song 1.wav');
-  await expect.poll(() => page.locator('audio').evaluate((audio: HTMLAudioElement) => audio.currentTime)).toBeGreaterThan(0.2);
+  await expect(mainNav(page).getByRole('link', { name: 'Library', exact: true })).toHaveAttribute('aria-current', 'page');
+  // the songs stay in the library to play (the shared mixer's cloud copies: cloudLibraryMedia.test.ts)
+  await expect(page.locator('li.song-row', { hasText: 'Song 1' }).first()).toBeVisible();
 
-  await nav(page).getByRole('button', { name: 'Settings' }).click();
+  await goTo(page, 'Account');
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Download my data' }).click();
   expect((await download).suggestedFilename()).toBe('selectadj-account-export.zip');
 
-  await nav(page).getByRole('button', { name: 'Plan & billing' }).click();
+  await goTo(page, 'Plan & billing');
   await expect(page.getByRole('region', { name: 'Exports this month' })).toContainText('Paused while you are over your Cloud storage limit');
   await banner.getByRole('button', { name: 'Upgrade' }).click();
   await expect(page.getByRole('radiogroup', { name: 'Plan' }).getByRole('radio', { name: /^Premium/ })).toBeVisible();
@@ -50,7 +51,7 @@ test('Download my data saves a ZIP with originals, settings.json and mixes.json'
   for (const entry of ['settings.json', 'mixes.json', 'manifest.json', 'assets.json', 'originals/']) expect(names).toContain(entry);
   // the card says what the file holds, one line each (defd3675)
   const holds = page.getByRole('list', { name: 'What is in the file' });
-  await expect(holds).toContainText('Your original audio');
+  await expect(holds).toContainText('as the original files you uploaded');
   await expect(holds).toContainText('settings.json');
   await expect(holds).toContainText('mixes.json');
 });
@@ -58,13 +59,16 @@ test('Download my data saves a ZIP with originals, settings.json and mixes.json'
 test('a refreshed browser carries on an upload from the parts already uploaded', async ({ page, request }) => {
   const user = listener('resume');
   await signedIn(page, request, user, { path: '/upload' });
+  // the earlier upload panel's controls (Uploads.tsx), with cloud.upload_page off for this person
+  await switchOff(request, user, ['cloud.upload_page']);
+  await page.reload();
   // 60 seconds of WAV is about 10.6 MB: two 8 MiB parts.
   const audio = Buffer.from(await (await request.get('/test/wav?seconds=60')).body());
   const file = { name: 'Long Take.wav', mimeType: 'audio/wav', buffer: audio };
   await request.delete('/test/r2/log');
   await request.post('/test/r2/fail-parts', { data: { parts: [2] } });
 
-  await page.locator('input[type=file]').setInputFiles(file);
+  await page.locator('input[type=file]:not([data-pick="folder"])').setInputFiles(file);
   await agreeIfAsked(page);
   await page.getByRole('button', { name: 'Start upload' }).click();
   await expect(page.getByText('Needs attention', { exact: true })).toBeVisible({ timeout: 60_000 });
@@ -75,7 +79,7 @@ test('a refreshed browser carries on an upload from the parts already uploaded',
   await page.reload();
   const unfinished = page.getByRole('region', { name: 'Unfinished uploads' });
   await expect(unfinished).toContainText('Long Take.wav');
-  await page.locator('input[type=file]').setInputFiles(file);
+  await page.locator('input[type=file]:not([data-pick="folder"])').setInputFiles(file);
   await agreeIfAsked(page);
   await page.getByRole('button', { name: 'Start upload' }).click();
   await expect(page.getByText('Upload accepted')).toBeVisible({ timeout: 60_000 });
@@ -83,6 +87,9 @@ test('a refreshed browser carries on an upload from the parts already uploaded',
   // Part 1 went once, before the refresh; only part 2 was sent after it.
   expect(sent).toEqual([1, 2]);
   await expect(unfinished).toHaveCount(0);
-  await nav(page).getByRole('button', { name: 'Library' }).click();
-  await expect(page.getByText('Long Take.wav')).toBeVisible();
+  // the upload is kept in the cloud library (an account whose only song arrived this way still
+  // opens on the welcome steps, so the server's own list is read)
+  const kept = await request.get('/api/assets?limit=50', { headers: { Authorization: `Bearer e2e:${user}` } });
+  expect(kept.ok(), await kept.text()).toBeTruthy();
+  expect(((await kept.json()).assets as { name: string }[]).map((asset) => asset.name)).toContain('Long Take.wav');
 });

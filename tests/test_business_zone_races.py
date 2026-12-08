@@ -11,8 +11,8 @@ from __future__ import annotations
 
 import pytest
 import sqlalchemy as sa
-from test_cloud_playback_fakes import USER, WORKSPACE, follow_clock
-from test_cloud_playback_races import _race
+from support.cloud_playback_fakes import USER, WORKSPACE, follow_clock
+from support.cloud_playback_races import _race
 
 from selecta.persistence import transaction
 from selecta.playback import devices, zone_session

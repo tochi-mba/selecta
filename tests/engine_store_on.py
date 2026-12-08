@@ -138,7 +138,7 @@ class EngineStoreOn:
 
         try:
             on = flags.on(FLAG)
-        except Exception:  # a test's own broken flag setting: count it as off
+        except (KeyError, ValueError):  # a test's own broken flag setting: count it as off
             on = False
         with self._lock:
             if on:

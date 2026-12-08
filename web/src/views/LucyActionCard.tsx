@@ -1,7 +1,7 @@
+import { countOf } from '../ui/format';
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { finishOnPage, heldFor, LOST_WORDS, needsPage, release, sendAccept, sendDecline, sendUndo, type Sent } from '../lucy/actions';
 import type { ActionKind, ActionOption, ActionOptionId, ActionPreview, ActionSong, ActionStatus, ChatAction } from '../lucy/types';
-import { plural } from '../lucy/words';
 import type { PlayerLike } from '../playerContract';
 import { Action, Status, type StatusKind } from '../ui/controls';
 import '../styles/lucy-actions.css';
@@ -67,7 +67,7 @@ const MUTED: ReadonlySet<Shown> = new Set(['declined', 'replaced', 'undone', 'ex
 const isCount = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0;
 
 /** A song as the card names it: "Rihanna - Umbrella". */
-export function songWords(song: ActionSong | null | undefined): string {
+function songWords(song: ActionSong | null | undefined): string {
   if (!song) return '';
   const title = (song.title ?? '').trim();
   const artist = (song.artist ?? '').trim();
@@ -77,7 +77,7 @@ export function songWords(song: ActionSong | null | undefined): string {
 /** The result's words without their closing "Next up: A - T." when the card says the next song
  * on its own line, so it is named once (`cloud_actions_run._said_next` ends a message with it,
  * for the model). */
-export function withoutNextUp(message: string | null | undefined, next: string): string {
+function withoutNextUp(message: string | null | undefined, next: string): string {
   const said = (message ?? '').trim();
   if (!next) return said;
   const tail = ` Next up: ${next}.`;
@@ -89,7 +89,7 @@ export function previewWords(preview: ActionPreview | null | undefined): string 
   if (!preview) return '';
   const parts: string[] = [];
   if (isCount(preview.before) && isCount(preview.after)) parts.push(`${preview.before} to ${preview.after} songs`);
-  else if (isCount(preview.after)) parts.push(plural(preview.after, 'song'));
+  else if (isCount(preview.after)) parts.push(countOf(preview.after, 'song'));
   if (isCount(preview.removed) && preview.removed > 0) parts.push(`${preview.removed} removed`);
   if (isCount(preview.added) && preview.added > 0) parts.push(`${preview.added} added`);
   if (isCount(preview.minutes) && preview.minutes > 0) parts.push(`${Math.round(preview.minutes)} min`);

@@ -13,7 +13,10 @@ import time
 
 import pytest
 import sqlalchemy as sa
-from test_hosted_stuck_jobs import hosted, song  # noqa: F401 - the shared hosted fixture
+from support.hosted_stuck_jobs import (
+    fixture_hosted,  # noqa: F401
+    song,
+)
 
 from selecta import hosted_export, hosted_render, ratelimit
 from selecta import jobs as engine_jobs
@@ -131,7 +134,7 @@ def _used(engine, workspace: str) -> float:
             allowance_counters.c.kind == "export")).scalar() or 0.0)
 
 
-def test_a_free_plan_makes_its_three_exports_a_month_and_then_says_so(hosted):  # noqa: F811
+def test_a_free_plan_makes_its_three_exports_a_month_and_then_says_so(hosted):
     engine, _work, workspace = hosted
     for _ in range(3):
         why, taken = hosted_export.allow_export(engine, workspace, None)
@@ -141,7 +144,7 @@ def test_a_free_plan_makes_its_three_exports_a_month_and_then_says_so(hosted):  
     assert _used(engine, workspace) == 3
 
 
-def test_no_export_is_made_while_storage_is_over_the_plans_limit(hosted, monkeypatch):  # noqa: F811
+def test_no_export_is_made_while_storage_is_over_the_plans_limit(hosted, monkeypatch):
     from selecta.usage import quota
 
     engine, _work, workspace = hosted
@@ -165,7 +168,7 @@ def _complete_mix(monkeypatch, workspace: str) -> None:
                         lambda *a, **k: {"parts": parts, "complete": True})
 
 
-def test_two_devices_pressing_export_at_once_make_one_job_and_pay_once(hosted, monkeypatch):  # noqa: F811
+def test_two_devices_pressing_export_at_once_make_one_job_and_pay_once(hosted, monkeypatch):
     engine, work, workspace = hosted
     _complete_mix(monkeypatch, workspace)
     # both presses read "no export yet" before either made one
@@ -182,7 +185,7 @@ def test_two_devices_pressing_export_at_once_make_one_job_and_pay_once(hosted, m
     assert made == 1 and _used(engine, workspace) == 1
 
 
-def test_asking_again_for_a_queued_export_takes_nothing_more(hosted, monkeypatch):  # noqa: F811
+def test_asking_again_for_a_queued_export_takes_nothing_more(hosted, monkeypatch):
     engine, work, workspace = hosted
     _complete_mix(monkeypatch, workspace)
     order = [{"asset_id": "one"}, {"asset_id": "two"}]
@@ -194,7 +197,7 @@ def test_asking_again_for_a_queued_export_takes_nothing_more(hosted, monkeypatch
 # --- (14) a deleted song leaves the card and every mix at once ---------------------------------
 
 
-def test_a_deleted_song_is_never_analysed_listed_or_planned_again(hosted):  # noqa: F811
+def test_a_deleted_song_is_never_analysed_listed_or_planned_again(hosted):
     from selecta.storage.deletion import DeletionKind, tombstone
 
     engine, work, workspace = hosted

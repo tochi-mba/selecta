@@ -1,4 +1,4 @@
-"""Which zone events a person's event stream may carry (ADR-0443 BZ-0443-09).
+"""Which zone events a person's event stream may carry (ADR-0443).
 
 Zone playback events carry `zone_id` (`playback.store.zone_payload`). In an organisation, a
 person scoped to some venues must not hear another venue's zones: `zone_filter` answers, per

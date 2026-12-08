@@ -42,7 +42,7 @@ export type BlobStore = {
 };
 
 export const DEFAULT_CAP_BYTES = 4 * 1024 ** 3;
-export const QUOTA_SHARE = 0.5;
+const QUOTA_SHARE = 0.5;
 
 /** The smaller of 4 GB and half the browser's reported quota. */
 export function capFromEstimate(estimate?: { quota?: number } | null): number {
@@ -120,15 +120,17 @@ async function subtleSha256(blob: Blob): Promise<string | null> {
   try {
     if (typeof crypto === 'undefined' || !crypto.subtle || typeof blob.arrayBuffer !== 'function') return null;
     const digest = await crypto.subtle.digest('SHA-256', await blob.arrayBuffer());
+    // Written here rather than imported from ids.ts: the kiosk bundle fence (kioskBundle.test.ts)
+    // lets this file import nothing.
     return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
   } catch {
     return null;
   }
 }
 
-export type PutResult = { ok: true } | { ok: false; reason: 'checksum' | 'no_room' };
+type PutResult = { ok: true } | { ok: false; reason: 'checksum' | 'no_room' };
 
-export type ZoneCacheOptions = {
+type ZoneCacheOptions = {
   store?: BlobStore;
   capBytes?: number;
   /** Epoch seconds; used for stored and played times. */

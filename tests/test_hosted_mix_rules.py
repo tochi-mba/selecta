@@ -13,7 +13,7 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 import pytest
-from test_cloud_jobs_support import make_store
+from support.cloud_jobs import make_store
 
 from selecta import hosted_estimate, hosted_render
 from selecta.persistence import transaction

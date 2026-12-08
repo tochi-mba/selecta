@@ -21,7 +21,7 @@ import type { SessionView } from './playbackWire';
 //   taking the sound, the notification's own button when no handler is set), the mix pauses too,
 //   so the lock screen never says paused over music; when the system plays it, the mix plays.
 
-export const BACKGROUND_PLAY_FLAG = 'devices.background_play';
+const BACKGROUND_PLAY_FLAG = 'devices.background_play';
 export const backgroundPlayOn = (): boolean => flagOn(BACKGROUND_PLAY_FLAG);
 
 /** The speaker went quiet after saying SelectaDJ was in the background there (a locked phone,
@@ -86,7 +86,7 @@ export type PresenceTrack = {
   dispose(): void;
 };
 
-export type PresenceOptions = {
+type PresenceOptions = {
   /** The element; a new Audio() by default. */
   make?: () => TrackElement;
   /** The track's file; a blob URL of silentWav() by default. */

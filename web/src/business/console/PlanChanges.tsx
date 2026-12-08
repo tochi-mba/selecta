@@ -1,7 +1,8 @@
-// Plan changes on the billing page (ADR-0447 BZ-0447-10, -11): pay for fewer venues (the owner
+// Plan changes on the billing page (ADR-0447): pay for fewer venues (the owner
 // picks which stay; the rest pause at their close, nothing is deleted), bring a paused venue
 // back, and move a venue to another organisation with both owners' consent.
 
+import { errorText } from '../../errors';
 import { FormEvent, useState } from 'react';
 import { BILLING_COPY as COPY } from '../copy/console';
 import { useBusiness } from '../context';
@@ -18,7 +19,7 @@ export function DowngradeCard({ summary, onChanged }: { summary: BillingSummary;
   const [busy, setBusy] = useState(false);
   const run = async (work: () => Promise<string>) => {
     setBusy(true);
-    try { setStatus(await work()); await onChanged(); } catch (problem) { setStatus((problem as Error).message); } finally { setBusy(false); }
+    try { setStatus(await work()); await onChanged(); } catch (problem) { setStatus(errorText(problem)); } finally { setBusy(false); }
   };
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -60,7 +61,7 @@ export function ZoneDowngradeCard({ summary, onChanged }: { summary: BillingSumm
       await client.downgrade([...billedLive], {}, { [venueId]: keep });
       setStatus(COPY.zonesDowngraded(name));
       await onChanged();
-    } catch (problem) { setStatus((problem as Error).message); } finally { setBusy(false); }
+    } catch (problem) { setStatus(errorText(problem)); } finally { setBusy(false); }
   };
   return <section className="biz-card" aria-labelledby="biz-billing-zones">
     <h2 id="biz-billing-zones">{COPY.zonesTitle}</h2>
@@ -90,7 +91,7 @@ export function TransferCard({ summary }: { summary: BillingSummary }) {
   const mine = list.data?.organisation_id ?? summary.organisation_id ?? '';
   const run = async (work: () => Promise<unknown>, done = '') => {
     setBusy(true);
-    try { await work(); setStatus(done); await list.reload(); } catch (problem) { setStatus((problem as Error).message); } finally { setBusy(false); }
+    try { await work(); setStatus(done); await list.reload(); } catch (problem) { setStatus(errorText(problem)); } finally { setBusy(false); }
   };
   const line = (transfer: VenueTransfer) => transfer.source_organisation_id === mine
     ? COPY.transferOut(names.get(transfer.venue_id) ?? transfer.venue_id)

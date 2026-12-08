@@ -1,3 +1,4 @@
+import { randomId } from '../ids';
 // ADR-0475 F, one device, many tabs: the server decides which device plays, and this decides
 // which tab of that device makes the sound. Two tabs of one browser share one device id, so
 // without this both could take the speaker's part and play at once (an echo; reproduced with
@@ -25,12 +26,12 @@ export function tabLog(...words: unknown[]): void {
 
 /** This page, among the tabs of this browser: a take from this same page (the hosted mix taking
  * the sound from the browser mix beside it) is not "another tab". */
-const PAGE = typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+const PAGE = randomId();
 
 /** How recent a 'released' message must be to explain the lock coming free. */
 const RELEASED_WITHIN_MS = 10_000;
 
-export type AudioTab = {
+type AudioTab = {
   /** Make this the audio tab. `takeOver`: the person pressed here, so another tab is asked to
    * stop first; otherwise only a free lock is taken. True when this tab may make sound. */
   claim: (takeOver: boolean) => Promise<boolean>;
@@ -43,7 +44,7 @@ export type AudioTab = {
   /** Called when another player took the sound: stop now, synchronously. `here` is true when the
    * player that took it is on this same page (not another tab). */
   onTaken: (stop: (here: boolean) => void) => void;
-  /** T-20261125-13c6: the tab that held the sound last said it let go on purpose (it stopped
+  /** The tab that held the sound last said it let go on purpose (it stopped
    * playing), rather than closing; false when it closed, crashed or was discarded. */
   stoppedThere: () => boolean;
   close: () => void;
@@ -62,7 +63,7 @@ export function audioTab(workspaceId: string, deps: { locks?: Locks | null; chan
   // requests gets the lock first
   let pressWaiting: ((held: boolean) => void) | null = null;
 
-  // T-20261125-13c6: when another tab last said it let go on purpose (ms), so the one that
+  // When another tab last said it let go on purpose (ms), so the one that
   // carries on can say it stopped rather than closed
   let releasedAt = 0;
   const free = () => { const go = letGo; letGo = null; go?.(); };

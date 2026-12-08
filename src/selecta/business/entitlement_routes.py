@@ -39,12 +39,12 @@ from selecta.business import entitlements as ent
 from selecta.business.commercial_audit import audit
 from selecta.business.commercial_facts import BILLING_ROLES, MANAGER_ROLES, FactsSource, SqlFacts
 from selecta.business.commercial_schema import biz_credit_proposals, biz_org_settings
+from selecta.identity.route_access import NOT_FOUND, business_principal
 from selecta.identity.tokens import Claims
 from selecta.persistence import db_now, transaction
 
 FLAG = entitlement_gates.FLAG
 STAFF_PERMISSION = "business.billing.refund"
-NOT_FOUND = {"code": "not_found"}
 _MONTH = r"^\d{4}-(0[1-9]|1[0-2])$"
 
 
@@ -140,9 +140,7 @@ def install_routes(
     @contextmanager
     def member(request: Request, claims: Claims,
                allowed: frozenset[str]) -> Iterator[tuple[Connection, Any, str, float, str]]:
-        found = principal_for(engine, claims, request.headers.get("x-workspace-id"))
-        if found.workspace.kind != "business":
-            raise HTTPException(status_code=404, detail=dict(NOT_FOUND))
+        found = business_principal(principal_for, engine, request, claims)
         with transaction(engine, found.workspace.id) as conn:
             org = facts_source.organisation(conn, found.workspace.id)
             user = getattr(getattr(found, "user", None), "id", None) or claims.subject

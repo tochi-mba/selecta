@@ -15,6 +15,16 @@ from dataclasses import replace
 import httpx
 import pytest
 import sqlalchemy as sa
+from support.cloud_ai_gateway import (
+    POLICY,
+    D,
+    E,
+    P,
+    Q,
+    finish,
+    fixture_engine,  # noqa: F401
+    plan,
+)
 
 from selecta.ai import allowance, gateway, registry, runs
 from selecta.ai.gateway import (
@@ -34,7 +44,6 @@ from selecta.ai.registry import (
     Deployment,
     Prices,
     Provider,
-    RequestClass,
     Tier,
 )
 from selecta.ai.routing import NoRoute
@@ -46,8 +55,6 @@ from selecta.lucy import settings as lucy_settings
 from selecta.persistence import transaction
 
 DEFAULTS = {deployment.id: deployment for deployment in DEFAULT_DEPLOYMENTS}
-Q, E, P, D = (RequestClass(name) for name in ("quick", "everyday", "planning", "deep_plan"))
-POLICY = PlatformPolicy(daily_cap_usd=25.0, monthly_cap_usd=500.0, alert_percents=())
 
 @pytest.fixture(autouse=True)
 def one_model_premium(monkeypatch):
@@ -60,7 +67,6 @@ def one_model_premium(monkeypatch):
                for tier, classes in _registry.DEFAULT_ROUTING.items()}
     routing["premium"] = {kind: ["opus-high"] for kind in routing["premium"]}
     monkeypatch.setattr(_registry, "DEFAULT_ROUTING", routing)
-
 
 
 class Health:
@@ -81,25 +87,6 @@ class Vault:
     def __call__(self, secret_ref: str) -> str | None:
         self.asked.append(secret_ref)
         return self.keys.get(secret_ref)
-
-
-@pytest.fixture
-def engine(cloud_engine):
-    with transaction(cloud_engine) as conn:
-        registry.seed_defaults(conn)
-    return cloud_engine
-
-
-def plan(engine, workspace="w", tier=Tier.STANDARD, request_class=P, **options):
-    options.setdefault("policy", POLICY)
-    with transaction(engine, workspace) as conn:
-        return plan_turn(conn, workspace_id=workspace, tier=tier, request_class=request_class,
-                         prompt_version="prompt-1", tool_schema_version="tools-1", **options)
-
-
-def finish(engine, turn, outcome=Outcome.COMPLETED, **tokens):
-    with transaction(engine, turn.workspace_id if hasattr(turn, "workspace_id") else None) as conn:
-        return finish_turn(conn, turn, outcome=outcome, policy=POLICY, **tokens)
 
 
 def turns_used(engine, workspace, bucket) -> int:

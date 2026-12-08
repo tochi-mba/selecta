@@ -17,7 +17,7 @@ import './mixRecap.css';
  * tempos of the songs heard, in order, and stay still: decoration, with every figure in the words.
  * The pattern is the first-listen recap's (views/FirstListenRecap.tsx): a title and plain facts. */
 
-export type MixRecapCardProps = {
+type MixRecapCardProps = {
   /** `set` after a mix has played; `room` when a room has ended. */
   kind: 'set' | 'room';
   /** The mix that played, with each song's measured `bpm` and `key`. */

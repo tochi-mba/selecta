@@ -176,8 +176,11 @@
   z-index: 1;
   display: grid;
   place-items: center;
-  inline-size: var(--space-6);
+  --preview-size: var(--space-6);
+  inline-size: var(--preview-size);
   aspect-ratio: 1;
+  /* style.css clips every .song-name span for its ellipsis; this one holds a button's focus ring */
+  overflow: visible;
   opacity: 0;
   transition: opacity var(--motion-fast) var(--motion-ease);
 }
@@ -185,13 +188,18 @@
 .library-browser .library-rows .lw-row > .lw-preview-at { inset-block: 0; margin-block: auto; inset-inline-start: calc(var(--space-2) + var(--lw-check)); }
 .library-rows .song-name > .lw-preview-at { inset-block-start: 0; inset-inline-start: 0; }
 .library-rows .song-name:has(.library-batch-check) > .lw-preview-at { inset-inline-start: calc(44px + var(--space-2)); }
-:root[data-density='compact'] .library-rows:not(.library-cards) .song-name > .lw-preview-at { inline-size: var(--space-5); }
+:root[data-density='compact'] .library-rows:not(.library-cards) .song-name > .lw-preview-at { --preview-size: var(--space-5); }
 .library-rows.library-cards .lw-preview-at { display: none; }
 .library-rows .lw-row:focus-within .lw-preview-at,
 .library-rows .song-row:focus-within .lw-preview-at,
 .library-rows .lw-preview-at[data-previewing] { opacity: 1; }
 @media (hover: hover) and (pointer: fine) { .library-rows .lw-row:hover .lw-preview-at, .library-rows .song-row:hover .lw-preview-at { opacity: 1; } }
 @media (hover: none) { .library-rows .lw-preview-at { opacity: 1; } }
+/* a finger gets a 44px target, centred on the cover: it reaches into the gaps beside the cover */
+@media (pointer: coarse) {
+  .library-rows .lw-preview-at { --preview-grow: calc((var(--preview-size) - 44px) / 2); inline-size: 44px; translate: var(--preview-grow) 0; }
+  .library-rows .song-name > .lw-preview-at { translate: var(--preview-grow) var(--preview-grow); }
+}
 .library-rows .lw-preview {
   display: grid;
   place-items: center;

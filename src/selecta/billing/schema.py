@@ -17,7 +17,6 @@ import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 
 from selecta.persistence import Epoch, Id, metadata
-from selecta.persistence import insert_ignore as insert_ignore  # kept importable here
 
 Json = sa.JSON().with_variant(postgresql.JSONB(), "postgresql")
 
@@ -109,7 +108,7 @@ checkout_consents = sa.Table(
 )
 
 
-# A Party Night Pass (PR #210 Phase 6, flag `billing.party_pass`): one row per paid one-off
+# A Party Night Pass (flag `billing.party_pass`): one row per paid one-off
 # payment, keyed by Stripe's payment intent so a webhook that arrives twice credits once. It
 # opens one room on Pro's terms before `expires_at`; `room_id` is that room once it opens.
 party_passes = sa.Table(

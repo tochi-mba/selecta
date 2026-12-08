@@ -13,9 +13,9 @@ import './speakerSwitch.css';
 // away. One press on a row moves the music there from the same place, or starts it there. The list
 // stays open while the other device answers, and says what it was told on that row.
 
-/** Each device's own mark (T-20261130-d2d9): a phone, a tablet, a computer, or a speaker when the
+/** Each device's own mark: a phone, a tablet, a computer, or a speaker when the
  * holdings do not say (or it is a TV, which plays to a room like one). */
-export function markFor(kind: DeviceKind | undefined): IconName {
+function markFor(kind: DeviceKind | undefined): IconName {
   if (kind === 'phone' || kind === 'tablet') return kind;
   if (kind === 'laptop' || kind === 'desktop') return 'system';
   return 'speaker';
@@ -36,7 +36,7 @@ export function PlayOnSheet({ list, words, underWay, asking, startingHere, hereK
   devicesPath: string | null;
   onPress: (row: PlayOnRow) => void;
   onClose: () => void;
-  /** T-20261130-8953: opened by Play to choose where the music plays (ADR-0475 rule 4), in place of
+  /** Opened by Play to choose where the music plays (ADR-0475 rule 4), in place of
    * the older Where should the music play? dialog: a note, and Make this my default */
   choosing?: { note: string | null; makeDefault: boolean; setMakeDefault: (on: boolean) => void } | null;
   /** more choices for the music under way, under the list (devices.sleep_timer's sleep timer) */

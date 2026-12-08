@@ -218,8 +218,7 @@ def render_intertwined(
     mixed = a_dry + b_dry
     if flags.on("render.limit_span_everywhere"):
         # the lanes move from the first bar to the last, so it limits the whole clip, but it lets
-        # go at each end, where the clip is one song alone, as render() does (`limit_span`;
-        # T-20261204-49de)
+        # go at each end, where the clip is one song alone, as render() does (`limit_span`)
         span = (0, mixed.shape[0])
         edge = limit_span.join_samples()
         mixed = dsp.limit(mixed, release_ms=limit_span.RELEASE_MS, span=span, edge=edge)

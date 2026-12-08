@@ -22,16 +22,16 @@ from pathlib import Path
 
 from selecta import db, flags, jobs, seam_mirror
 from selecta.analysis.song import SongInfo, load_song
-from selecta.arrange import can_arrange
 from selecta.audit.checks import AuditReport
 from selecta.cache_care import write_flac_atomically
 from selecta.config import SAMPLE_RATE, Settings
 from selecta.eta import JobClock, combine
 from selecta.lyrics.align import Aligner
 from selecta.planner.choose import choose_transition, heard_seam
-from selecta.planner.memory import RULES_VERSION, SeamMemory
 from selecta.planner.wordreel import CannotTrust, modes_for, ride_lines
 from selecta.planner_core.chord_answers import leaving_after
+from selecta.planner_core.memory import RULES_VERSION, SeamMemory
+from selecta.planner_core.stem_gates import can_arrange
 from selecta.render.engine import Rendered, SongCache, in_context
 from selecta.scheduling.policy import LATER, LINE, MIX, PREPARING, REQUEST, URGENT, Lane, from_rank
 from selecta.seam_context import pair_facts
@@ -772,9 +772,8 @@ class SeamStore(SeamRecall):
                 c.name in {"true peak", "vocal overlap", "quiet time"}
                 or (c.name == "beat alignment" and c.value > c.limit + 20.0)
                 for c in report.failures
-            ):
-                if best_musical is None or _closer(report, best_musical[1]):
-                    best_musical = (rendered, report, why, move)
+            ) and (best_musical is None or _closer(report, best_musical[1])):
+                best_musical = (rendered, report, why, move)
             tried.append({"move": move, "why": _what_failed(report)})
         chords = leaving_after(self.memory.chords_line_up(a.id, b.id), a, leave_after)
         choice = choose_transition(

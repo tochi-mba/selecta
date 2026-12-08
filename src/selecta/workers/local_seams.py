@@ -101,7 +101,9 @@ class LiveSeams:
         """seam key -> ("queued" or "rendering", the ranks asking for it)."""
         found: dict[str, tuple[str, list[int]]] = {}
         rows = self._rows(
-            "SELECT idempotency_key, state, base_urgency FROM jobs WHERE type=? AND workspace_id=?"
+            # only ? marks are joined in
+            "SELECT idempotency_key, state, base_urgency FROM jobs "  # noqa: S608
+            "WHERE type=? AND workspace_id=?"
             " AND state IN (" + ",".join("?" * len(RENDERING | WAITING)) + ")",
             (SEAM_JOB, local_host.LOCAL_WORKSPACE, *sorted(RENDERING | WAITING)),
         )
@@ -326,7 +328,7 @@ class DurableSeamStore(SeamStore):
     def _cancel(self, job_id: str) -> None:
         try:
             self.work.cancel(local_host.LOCAL_WORKSPACE, job_id)
-        except Exception:  # noqa: BLE001 - it finished meanwhile, which is just as good
+        except Exception:  # it finished meanwhile, which is just as good
             log.debug("Couldn't cancel seam job %s", job_id, exc_info=True)
 
     # --- the worker process ---
@@ -457,7 +459,7 @@ class SeamWorker:
         while not stop.is_set():
             try:
                 worked = self.run_once()
-            except Exception:  # noqa: BLE001 - one bad turn must not end the worker
+            except Exception:  # one bad turn must not end the worker
                 log.exception("The seam worker's turn failed")
                 worked = False
             if not worked:

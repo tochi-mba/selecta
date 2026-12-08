@@ -1,5 +1,5 @@
 """The business invariants the database can show, checked after every Cloud database test
-(ADR-0454 BZ-0454-01, gate P3).
+(ADR-0454, gate P3).
 
 `business_invariants.check_trace` judges B1 to B9 over what a run observed (audio spans, leases,
 payloads, stops). Three of them also leave rows behind, and those rows are checked here, after

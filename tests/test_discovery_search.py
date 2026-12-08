@@ -2,39 +2,11 @@ import json
 
 import numpy as np
 import pytest
+from support.discovery_search import _song
 
 from selecta import db
-from selecta.analysis.song import SongInfo
 from selecta.discovery.search import MOST_PER_SONG, audio_search, lyric_links, spread_out
 from selecta.discovery.sweep import sweep
-
-
-def _song(song_id: int, chroma: np.ndarray | None) -> SongInfo:
-    bars = len(chroma) if chroma is not None else 4
-    return SongInfo(
-        id=song_id,
-        path=f"{song_id}.wav",
-        artist=f"Artist {song_id}",
-        title=f"Song {song_id}",
-        genre=None,
-        family="other",
-        duration=60.0,
-        bpm=120.0,
-        beats=np.arange(bars * 4, dtype=float) * 0.5,
-        bar_starts=np.arange(0, bars * 4, 4),
-        beats_per_bar=4,
-        constant_tempo=True,
-        grid_confidence=1.0,
-        sections=[],
-        camelot="8A",
-        key_confidence=1.0,
-        lufs=-14.0,
-        peak_db=-2.0,
-        energy=0.5,
-        energy_bars=np.ones(4, dtype=np.float32),
-        low_share_bars=np.ones(4, dtype=np.float32) * 0.3,
-        chroma_bars=chroma,
-    )
 
 
 def _insert_songs(conn, *ids: int) -> None:

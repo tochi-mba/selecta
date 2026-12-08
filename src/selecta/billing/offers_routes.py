@@ -1,4 +1,4 @@
-"""Cloud routes for storage add-ons and the Party Night Pass (PR #210 Phase 6).
+"""Cloud routes for storage add-ons and the Party Night Pass.
 
 Storage add-ons (flag `billing.storage_addons`, which needs the hosted grant):
 
@@ -37,12 +37,14 @@ from sqlalchemy.engine import Engine
 from selecta.authz.roles import WorkspaceAction
 from selecta.billing import live_prices, offers, party_pass, plans, stripe_sync
 from selecta.billing.api import _misconfigured, _stripe_idempotency
-from selecta.billing.lucy_packs_routes import PackStripeClient
-from selecta.billing.schema import insert_ignore, stripe_customers, subscriptions
+from selecta.billing.lucy_packs_routes import PackStripeClient, stripe_key
+from selecta.billing.schema import stripe_customers, subscriptions
 from selecta.billing.stripe_sync import StripeRefused, StripeUnavailable, load_price_map
+from selecta.coded_error import refuse
 from selecta.flags import cloud_gate
+from selecta.identity.route_access import allowed_principal, principal_of
 from selecta.identity.tokens import Claims
-from selecta.persistence import db_now, transaction
+from selecta.persistence import db_now, insert_ignore, transaction
 
 SUB_ID = re.compile(r"^sub_[A-Za-z0-9]{1,250}$")
 
@@ -94,17 +96,10 @@ class OfferStripeClient(PackStripeClient):
         )
 
 
-def _refuse(status: int, code: str, message: str) -> HTTPException:
-    return HTTPException(status_code=status, detail={"code": code, "message": message})
-
-
-def _stripe_key() -> str:
-    return os.environ.get("SELECTA_STRIPE_SECRET_KEY", "").strip()
-
 
 def _client() -> OfferStripeClient:
     version = os.environ.get("SELECTA_STRIPE_API_VERSION")
-    return OfferStripeClient(_stripe_key(), api_version=version)
+    return OfferStripeClient(stripe_key(), api_version=version)
 
 
 def _live_subscription(conn: Any, workspace_id: str) -> str | None:
@@ -128,15 +123,6 @@ def install_routes(
 ) -> None:
     """Install the add-on and pass routes on the Cloud app."""
 
-    def member(claims: Claims, request: Request) -> Any:
-        return principal_for(engine, claims, request.headers.get("x-workspace-id"))
-
-    def manager(claims: Claims, request: Request) -> Any:
-        principal = member(claims, request)
-        if not principal.can(WorkspaceAction.BILLING_MANAGE):
-            raise _refuse(403, "billing_not_permitted", "Only the workspace owner can buy this.")
-        return principal
-
     def plan_now(conn: Any, workspace_id: str, now: float) -> plans.Plan:
         entitlement = stripe_sync.effective_entitlement(conn, workspace_id, now)
         return plans.plan_for(entitlement.plan_id, entitlement.plan_version)
@@ -144,7 +130,7 @@ def install_routes(
     # Storage add-ons --------------------------------------------------------------------------
 
     def addon_why_not(conn: Any, workspace_id: str, plan: plans.Plan) -> str | None:
-        if not (offers.offer_prices() and _stripe_key()):
+        if not (offers.offer_prices() and stripe_key()):
             return "addons_not_configured"
         if not plan.storage_from_addon:
             return "storage_comes_with_plan"  # v1 and v2 plans bundle their storage
@@ -154,7 +140,7 @@ def install_routes(
 
     @app.get("/api/billing/storage-addon")
     def storage_addon(request: Request, claims: Claims = Depends(current_claims)):  # noqa: B008
-        principal = member(claims, request)
+        principal = principal_of(principal_for, engine, request, claims)
         workspace_id = principal.workspace.id
         with transaction(engine, workspace_id) as conn:
             cloud_gate.require(conn, principal, offers.ADDON_FLAG, request.app.state.flag_rules)
@@ -188,7 +174,9 @@ def install_routes(
     def change_items(
         request: Request, claims: Claims, idempotency_key: str, choose: Callable[..., Any]
     ) -> dict[str, Any]:
-        principal = manager(claims, request)
+        principal = allowed_principal(
+            principal_for, engine, request, claims, WorkspaceAction.BILLING_MANAGE,
+            refusal="billing_not_permitted", message="Only the workspace owner can buy this.")
         workspace_id = principal.workspace.id
         with transaction(engine, workspace_id) as conn:
             cloud_gate.require(conn, principal, offers.ADDON_FLAG, request.app.state.flag_rules)
@@ -196,7 +184,7 @@ def install_routes(
             plan = plan_now(conn, workspace_id, now)
             reason = addon_why_not(conn, workspace_id, plan)
             if reason is not None:
-                raise _refuse(409, reason, "Storage add-ons aren't available on this plan now.")
+                raise refuse(409, reason, "Storage add-ons aren't available on this plan now.")
             sub_id = _live_subscription(conn, workspace_id)
             prices = offers.offer_prices()
             held = offers.held_addon(conn, workspace_id, prices)
@@ -232,7 +220,7 @@ def install_routes(
         def choose(held: offers.HeldAddon | None, prices: dict) -> dict[str, str] | None:
             price_id = offers.price_id_for(body.addon, body.interval, prices)
             if price_id is None:
-                raise _refuse(404, "addon_not_on_sale", "That storage add-on is not on sale.")
+                raise refuse(404, "addon_not_on_sale", "That storage add-on is not on sale.")
             if held is not None and held.price_id == price_id:
                 return None
             if held is not None and held.item_id:
@@ -261,7 +249,7 @@ def install_routes(
         """The plan the workspace has now, how it is billed, when it renews, and its add-on:
         the receipt summary shown once a payment has settled. Names no card and no amount
         Stripe did not charge."""
-        principal = member(claims, request)
+        principal = principal_of(principal_for, engine, request, claims)
         workspace_id = principal.workspace.id
         flag = "billing.purchase_celebration"
         with transaction(engine, workspace_id) as conn:
@@ -296,7 +284,7 @@ def install_routes(
 
     def pass_why_not(conn: Any, workspace_id: str, plan: plans.Plan, now: float) -> str | None:
         consent = os.environ.get("SELECTA_CHECKOUT_CONSENT_VERSION", "").strip()
-        if not (offers.price_id_for(offers.PARTY_PASS.id) and consent and _stripe_key()):
+        if not (offers.price_id_for(offers.PARTY_PASS.id) and consent and stripe_key()):
             return "pass_not_configured"
         if plan.id not in offers.PARTY_PASS.for_plans:
             return "pass_not_needed"  # Pro rooms have no monthly limit
@@ -307,7 +295,7 @@ def install_routes(
 
     @app.get("/api/billing/party-pass")
     def pass_view(request: Request, claims: Claims = Depends(current_claims)):  # noqa: B008
-        principal = member(claims, request)
+        principal = principal_of(principal_for, engine, request, claims)
         workspace_id = principal.workspace.id
         with transaction(engine, workspace_id) as conn:
             cloud_gate.require(conn, principal, offers.PASS_FLAG, request.app.state.flag_rules)
@@ -336,13 +324,15 @@ def install_routes(
     ):
         if not (body.accepted_terms and body.requested_immediate_access
                 and body.acknowledged_cancellation_right):
-            raise _refuse(400, "consent_required", "Tick each box to agree first.")
+            raise refuse(400, "consent_required", "Tick each box to agree first.")
         origin = next(
             (item for item in allowed_origins if request.headers.get("origin") == item), None
         )
         if origin is None:
-            raise _refuse(400, "untrusted_origin", "This page may not start a payment.")
-        principal = manager(claims, request)
+            raise refuse(400, "untrusted_origin", "This page may not start a payment.")
+        principal = allowed_principal(
+            principal_for, engine, request, claims, WorkspaceAction.BILLING_MANAGE,
+            refusal="billing_not_permitted", message="Only the workspace owner can buy this.")
         workspace_id = principal.workspace.id
         customer_of = sa.select(stripe_customers.c.stripe_customer_id).where(
             stripe_customers.c.workspace_id == workspace_id
@@ -353,14 +343,14 @@ def install_routes(
             reason = pass_why_not(conn, workspace_id, plan_now(conn, workspace_id, now), now)
             wording = os.environ.get("SELECTA_CHECKOUT_CONSENT_VERSION", "").strip()
             if reason == "pass_not_configured":
-                raise _refuse(503, reason, "The Party Night Pass isn't on sale on this site.")
+                raise refuse(503, reason, "The Party Night Pass isn't on sale on this site.")
             if not hmac.compare_digest(body.consent_version, wording):
-                raise _refuse(409, "consent_version_changed",
+                raise refuse(409, "consent_version_changed",
                               "The terms have changed. Read them again.")
             if reason == "pass_not_needed":
-                raise _refuse(409, reason, "Pro rooms have no monthly limit, so no pass is needed.")
+                raise refuse(409, reason, "Pro rooms have no monthly limit, so no pass is needed.")
             if reason == "pass_in_hand":
-                raise _refuse(409, reason, "You already have a Party Night Pass to use.")
+                raise refuse(409, reason, "You already have a Party Night Pass to use.")
             customer_id = conn.execute(customer_of).scalar_one_or_none()
         price_id = str(offers.price_id_for(offers.PARTY_PASS.id))
         client = _client()

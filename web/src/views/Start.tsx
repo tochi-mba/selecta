@@ -1,3 +1,4 @@
+import { errorText } from '../errors';
 import { flagOn } from '../flags';
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { ApiError, FolderCheck, Status } from '../api';
@@ -114,7 +115,7 @@ export function Start({ status, onChange }: { status: Status; onChange: () => vo
       await post('/scan', { folder: clean });
       onChange();
     } catch (error) {
-      setProblem((error as Error).message);
+      setProblem(errorText(error));
     } finally {
       pending.current = false;
       setSubmitting(false);

@@ -2,15 +2,19 @@
 server, the summary the browser reads, What Lucy remembers, workspace isolation, and one taste
 read per planning request."""
 
-# ruff: noqa: F811 -- imported pytest fixtures are intentionally requested by test arguments.
 
 from __future__ import annotations
 
 import time
 
 import sqlalchemy as sa
-from test_cloud_brain_mixes import _workspace
-from test_cloud_brain_routes import ALICE, BOB, _auth, cloud  # noqa: F401
+from support.cloud_brain_mixes import _workspace
+from support.cloud_brain_routes import (
+    ALICE,
+    BOB,
+    _auth,
+    fixture_cloud,  # noqa: F401
+)
 
 from selecta import flags
 from selecta.cloud_brain import planning_routes

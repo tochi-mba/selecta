@@ -1,3 +1,4 @@
+import type { Api } from '../cloud/api';
 import { FormEvent, useState } from 'react';
 import { useFlag } from '../flags';
 import { Action } from '../ui/controls';
@@ -15,7 +16,7 @@ import { PresetPicker, SavePreset, type RoomPreset } from './RoomPresets';
 //
 // `rooms.presets`: "Start from" a ready-made preset or one of the host's own, and "Save as
 // preset" for what is chosen here. `rooms.learn_from_guests`: the box that lets guests' reactions
-// shape the host's DJ engine, unticked to begin with (T-20261129-20f7); with that flag off the box
+// shape the host's DJ engine, unticked to begin with; with that flag off the box
 // is gone and the room learns as rooms always did.
 
 /** The terms of the host's free room, as `GET /rooms/current` gives them. */
@@ -32,7 +33,7 @@ export type RoomTier = {
 
 /** One line on what the next room can be, from the server's numbers only. Null when there is
  * nothing to say (a plan before v3, or a plan without Rooms and no pass). */
-export function tierWords(tier: RoomTier | null): string | null {
+function tierWords(tier: RoomTier | null): string | null {
   if (!tier) return null;
   if (tier.party_pass?.state === 'ready') return 'Your Party Night Pass is ready: this room opens on Pro’s terms, for up to 100 guests and 12 hours.';
   if (tier.max_guests == null || tier.max_hours == null) return null;
@@ -52,7 +53,6 @@ const POINTS: { icon: IconName; title: string; words: string }[] = [
   { icon: 'lock', title: 'You stay in charge', words: 'Approve requests, set limits, remove anyone.' },
 ];
 
-type Api = <T>(path: string, init?: RequestInit, workspaceId?: string) => Promise<T>;
 
 export function RoomStart({ open, offline, free = null, api, workspaceId, tier = null }: {
   open: (name: string, settings?: Record<string, unknown>) => Promise<unknown>; offline: string; free?: FreeRoom | null;

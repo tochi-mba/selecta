@@ -1,4 +1,5 @@
 import type { SeamSchedule } from '../../dsp/seams';
+import { clock } from '../../lib';
 import { camelotCompatible } from '../deviceMusicDiscoveries';
 import { playedWords } from '../playedSeams';
 
@@ -36,12 +37,6 @@ export type BlendWords = {
   /** True when SelectaDJ could not blend the pair and faded between them. */
   fellBack: boolean;
 };
-
-/** Seconds as a clock: 192.4 is "3:12". */
-export function clock(seconds: number): string {
-  const whole = Math.max(0, Math.round(seconds));
-  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
-}
 
 const wheel = (code: string) => {
   const match = /^(\d{1,2})([AB])$/.exec(code);

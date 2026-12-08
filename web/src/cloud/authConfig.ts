@@ -11,11 +11,11 @@ import { supportEmail } from '../support';
 // - After sign-in, only a same-origin path is followed; anything else goes to the home page.
 // - The access token itself is never stored by us: AuthKit keeps it in memory.
 
-export type AuthEnv = { DEV?: boolean; VITE_WORKOS_API_HOSTNAME?: string; VITE_WORKOS_DEV_MODE?: string };
+type AuthEnv = { DEV?: boolean; VITE_WORKOS_API_HOSTNAME?: string; VITE_WORKOS_DEV_MODE?: string };
 
 /** The WorkOS host itself: naming it is not a custom domain, so it never earns cookie mode. */
 const WORKOS_API_HOST = 'api.workos.com';
-export type AuthKitConfig = { devMode: boolean; apiHostname: string | undefined };
+type AuthKitConfig = { devMode: boolean; apiHostname: string | undefined };
 
 export const MISSING_AUTH_DOMAIN =
   'This build has no custom sign-in domain. Set VITE_WORKOS_API_HOSTNAME (auth.selectadj.app in production) and rebuild. Without it, sign-in would keep tokens in browser storage.';

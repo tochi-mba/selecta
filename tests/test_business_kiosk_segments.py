@@ -14,7 +14,7 @@ import uuid
 import pytest
 import sqlalchemy as sa
 from cloud_party import ALICE, auth
-from test_business_kiosk import Player, pair
+from support.business_kiosk import Player, pair
 
 from selecta import flags
 from selecta.billing import stripe_sync

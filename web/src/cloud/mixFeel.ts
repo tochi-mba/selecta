@@ -1,4 +1,4 @@
-/** The transition feel a mix was made with, per pair of songs (T-20261126-6f97).
+/** The transition feel a mix was made with, per pair of songs.
  *
  * On the Desktop the feel (`steering.mix_language`) is kept for every new mix: the build picks
  * each move from that feel's family, and a mix already made keeps its transitions. Here the mix is
@@ -8,7 +8,7 @@
  * `/planning/candidates`). A pair no mix was made with in a feel (an edit, an older mix) asks with
  * none, as the Desktop's edited seams do. Kept in this browser: song ids and a word, nothing more. */
 
-export const FEELS = new Set(['balanced', 'seamless', 'punchy', 'wordplay']);
+const FEELS = new Set(['balanced', 'seamless', 'punchy', 'wordplay']);
 /** Pairs remembered per workspace; the oldest go first. */
 export const FEEL_PAIRS_KEPT = 2_000;
 

@@ -3,7 +3,7 @@ import type { AdminPage } from './route';
 // The console's help, tours and playbooks (doc 07b §7B.8), typed and kept next to the pages so it
 // changes with them. `help.test.ts` fails when a page has no help or no tour.
 
-export type PageHelp = { purpose: string; numbers: [string, string][]; tasks: [string, string][]; runbook: string };
+type PageHelp = { purpose: string; numbers: [string, string][]; tasks: [string, string][]; runbook: string };
 export type TourStep = { target: string; title: string; text: string; needs?: string };
 export type Playbook = { id: string; title: string; steps: { text: string; link?: string }[] };
 

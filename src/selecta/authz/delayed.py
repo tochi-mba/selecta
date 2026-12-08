@@ -212,6 +212,7 @@ def canonical_payload(payload: Mapping[str, Any]) -> str:
     """The one JSON text a payload is stored and hashed as."""
     if not isinstance(payload, Mapping):
         raise TypeError("a dangerous action's payload must be a JSON object")
+    # its bytes are the stored payload and its `payload_hash`: never change the settings
     return json.dumps(payload, sort_keys=True, separators=(",", ":"), allow_nan=False)
 
 
@@ -591,7 +592,7 @@ def execute(
     try:
         with conn.begin_nested():
             result = executor(conn, action)
-    except Exception as exc:  # the executor's own work rolled back with the savepoint
+    except Exception as exc:  # noqa: BLE001 - recorded as failed; the savepoint rolled back
         # Errors often carry request URLs and headers, so the note is scrubbed like an audit row.
         note = audit.scrub_text(f"{type(exc).__name__}: {exc}")
         action = _finish(conn, action, ActionStatus.FAILED, note, executed_by)

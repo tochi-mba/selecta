@@ -5,13 +5,12 @@ import { feelOff } from '../test/feel';
 import { cloudAccount } from '../test/cloudAccount';
 import { Billing } from './Billing';
 import { launchTiles, PurchaseCelebration, receiptDate, type Receipt } from './PurchaseCelebration';
+import { fs, SOURCE } from '../test/sheets';
 
 // What you bought, after Checkout (billing.purchase_celebration): a short syncing state, then
 // what is active with a receipt summary and three tiles. Nothing loops, and with the feel's motion
 // off (Still, reduced motion) nothing is marked to move. Checked at a phone's and a desktop's width.
 
-const node = (globalThis as unknown as { process: { cwd(): string; getBuiltinModule(id: string): unknown } }).process;
-const fs = node.getBuiltinModule('node:fs') as { readFileSync(path: string, encoding: 'utf8'): string };
 
 afterEach(() => setFlags(null));
 
@@ -65,7 +64,7 @@ describe('PurchaseCelebration', () => {
   });
 
   it('never loops an animation', () => {
-    const css = fs.readFileSync(`${node.cwd()}/src/cloud/account.css`, 'utf8');
+    const css = fs.readFileSync(`${SOURCE}cloud/account.css`, 'utf8');
     const section = css.slice(css.indexOf('.cloud-celebrate'));
     expect(section).not.toMatch(/infinite/);
     expect(section).not.toMatch(/@keyframes/);

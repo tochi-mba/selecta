@@ -14,6 +14,7 @@ from types import SimpleNamespace
 import pytest
 import sqlalchemy as sa
 from cloud_party import BOB, CAROL, auth
+from support.lucy_cloud_seeds import conversation, songs
 
 from selecta import flags
 from selecta.lucy import cloud_ops, cloud_port, cloud_seeds
@@ -23,7 +24,6 @@ from selecta.lucy.page_context import PageContext
 from selecta.persistence import new_id, transaction
 
 pytest_plugins = ("cloud_party",)
-LIBRARY = [("Ye", "Burna Boy"), ("Essence", "Wizkid"), ("Rain", "Someone"), ("Calm", "Rema")]
 
 
 @pytest.fixture
@@ -33,27 +33,10 @@ def cloud(party):
     flags.use(None)
 
 
-def songs(party, token: str, rows=LIBRARY) -> list[int]:
-    made = party.client.post(
-        "/api/local-media/songs", headers=auth(token),
-        json={"songs": [
-            {"content_sha256": f"{abs(hash((token, t, a))) % 16**8:08x}" * 8, "title": t,
-             "artist": a, "duration_s": 240.0}
-            for t, a in rows]})
-    assert made.status_code == 200, made.text
-    return [entry["song_id"] for entry in made.json()["songs"]]
-
-
 def a_mix(party, token: str, ids: list[int]) -> None:
     made = party.client.post("/api/local-media/recipes", headers=auth(token),
                              json={"name": "Friday", "song_ids": ids})
     assert made.status_code == 200, made.text
-
-
-def conversation(party, token: str) -> str:
-    made = party.client.post("/api/lucy-cloud/conversations", headers=auth(token), json={})
-    assert made.status_code == 200, made.text
-    return made.json()["id"]
 
 
 def turn(party, token: str, page: dict | None = None, *, selection=None, revision=None,

@@ -93,7 +93,7 @@ class OutputSlotsRequest(BaseModel):
 
 def _flag_answers(store: JobStore, workspace_id: str) -> dict[str, bool] | None:
     """The workspace's decided flags, sent with a claim so a fleet worker's handler reads
-    them rather than its own process's flags (ADR-0479, T-20261125-4742). None while the
+    them rather than its own process's flags (ADR-0479). None while the
     engine store is off, as the runner binds nothing then, or where the store cannot decide."""
     from selecta import flags
 

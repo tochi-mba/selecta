@@ -1,8 +1,11 @@
+import { changes } from '../store';
+import { jsonInit } from '../api';
+import type { Request } from '../api';
 import type { SongFacts } from '../dsp/analysis/song';
 import type { StemSet } from '../dsp/stems';
 import { LEAVE_AFTER_SECONDS } from '../dsp/seams';
 import { SeamRenderer } from '../dsp/workers/renderSpawn';
-import { accountMeasured, askWithin, type Request } from './accountFacts';
+import { accountMeasured, askWithin } from './accountFacts';
 import { createClipStore } from './clipStore';
 import { feelFor } from './mixFeel';
 import { pairVerdicts } from './pairVerdicts';
@@ -18,11 +21,11 @@ import { studioStems } from './studioStems';
  * (deviceToAccount.egress.test.ts). */
 
 /** Options sent with their scripts: the rule renders at most five takes (cloud-planning.md). */
-export const STUDIO_SCRIPTS = 8;
+const STUDIO_SCRIPTS = 8;
 /** One planning request may take this long; the seam is prepared minutes ahead. */
-export const PLANNING_WITHIN_MS = 20_000;
+const PLANNING_WITHIN_MS = 20_000;
 
-export type StudioWiring = {
+type StudioWiring = {
   request: Request;
   workspaceId: string;
   /** The decoded song at a mix position, from the speaker that will play it. */
@@ -46,19 +49,18 @@ const access = new Map<string, Request>();
 export const planningAccess = (workspaceId: string): Request | null => access.get(workspaceId) ?? null;
 
 // the studio of each workspace's player, so the requests adapter can ask it for a request's
-// transitions (T-20261126-a246) and the Activity drawer can show its work (T-20261126-36c7)
+// transitions and the Activity drawer can show its work
 type Kept = { studio: DeviceStudio; songHere: StudioWiring['songHere'] };
 const studios = new Map<string, Kept>();
 export const studioOf = (workspaceId: string): DeviceStudio | null => studios.get(workspaceId)?.studio ?? null;
-/** The player's way to a song on this device by catalogue id, for the export (T-20261126-96d3). */
+/** The player's way to a song on this device by catalogue id, for the export. */
 export const songsHere = (workspaceId: string): StudioWiring['songHere'] | null => studios.get(workspaceId)?.songHere ?? null;
 /** Subscribed to by the Activity drawer, told when a player makes or ends its studio. */
-const studioListeners = new Set<() => void>();
+const studioListeners = changes();
 export function onStudios(listener: () => void): () => void {
-  studioListeners.add(listener);
-  return () => { studioListeners.delete(listener); };
+  return studioListeners.subscribe(listener);
 }
-const studiosChanged = () => { for (const listener of [...studioListeners]) listener(); };
+const studiosChanged = () => { studioListeners.emit(); };
 
 /** Ask this workspace's studio to make the transitions a waiting request's placement needs,
  * pairs of catalogue song ids. Songs whose file is not on this device are skipped: another device
@@ -85,9 +87,7 @@ export async function prepareRequestSeams(workspaceId: string, pairs: readonly {
  * end), an index, the feel the pair's mix was made with (mixFeel.ts) and the moves the member rated
  * for the pair (pairVerdicts.ts), no more. */
 export function planningCalls(request: Request, workspaceId?: string) {
-  const post = <T,>(path: string, body: unknown) => askWithin<T>(request, path, {
-    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
-  }, PLANNING_WITHIN_MS);
+  const post = <T,>(path: string, body: unknown) => askWithin<T>(request, path, jsonInit('POST', body), PLANNING_WITHIN_MS);
   // the same feel for a pair's options and for one more script, so the list stays the same list
   const feel = (a: number, b: number) => {
     const language = workspaceId ? feelFor(workspaceId, a, b) : null;

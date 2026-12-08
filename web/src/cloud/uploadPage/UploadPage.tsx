@@ -1,10 +1,11 @@
+import type { Request as RightsRequest } from '../../api';
 import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { flagListed, useFlag } from '../../flags';
 import { ConfirmDialog } from '../../ui/ConfirmDialog';
 import { Meter } from '../../ui/Meter';
 import type { Account, Api } from '../api';
 import { RightsStatement } from '../RightsStatement';
-import { agreeToRights, readUploadRights, type Request as RightsRequest, type UploadRights } from '../uploadConsent';
+import { agreeToRights, readUploadRights, type UploadRights } from '../uploadConsent';
 import { Icon } from '../../ui/Icon';
 import { storageOf, UploadFacts, UploadLeftovers, UploadNext, UploadStorage, useLeftovers } from './UploadAside';
 import { carryOnShown, phaseOf, UploadBatch } from './UploadBatch';
@@ -15,7 +16,9 @@ import { UploadPicker, usePageDrop, usePickers, type Pickers } from './UploadPic
 import { runBytesOf } from './uploadStages';
 import { UploadPipeline, usePipeline } from './UploadPipeline';
 import { useReadiness } from './uploadReadiness';
-import { addSongs, answerAttestation, bindUploads, carryOn, clearRights, markSeen, scopeOf, takeOver, useUploadRun, type Chosen, type RunSnapshot } from './uploadRun';
+import { addSongs, answerAttestation, bindUploads, carryOn, clearRights, markSeen, takeOver, useUploadRun } from './uploadRun';
+import { scopeOf, type RunSnapshot } from './uploadRunState';
+import { type Chosen } from './uploadHandles';
 import type { Elsewhere } from './uploadRunState';
 import './uploadPage.css';
 
@@ -27,7 +30,7 @@ import './uploadPage.css';
 // workspace agrees to the current wording once, before anything is sent, and the server refuses a
 // plan without it. An organisation confirms its own statement for each batch (ADR-0449).
 
-export type UploadPageProps = {
+type UploadPageProps = {
   api: Api;
   workspaceId: string;
   /** A business venue the songs are for; none for the member's own library. */
@@ -154,7 +157,7 @@ export function UploadPage({ api, workspaceId, venueId, blocked, onAccepted, acc
   const leftovers = useLeftovers(api, workspaceId, scope, run.running, resumes() ? run.kept : undefined);
   const storage = personal ? storageOf(account) : null;
   // songs waiting that match an upload the server holds open only carry on: their Cloud storage
-  // is set aside already, so the will-it-fit sum leaves them out (T-20261129-fd56)
+  // is set aside already, so the will-it-fit sum leaves them out
   const carrying = useMemo(() => {
     if (!leftovers.all.length) return { bytes: 0, count: 0 };
     const open = new Set(leftovers.all.map((session) => `${session.name}\0${session.size}`));

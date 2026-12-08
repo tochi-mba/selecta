@@ -153,11 +153,11 @@ export function vinylBrake(
   return out;
 }
 
-export const BACKSPIN_ATTACK = 0.06;
-export const BACKSPIN_FADE_FROM = 0.75;
-export const BACKSPIN_LEVEL = 0.8;
-export const BACKSPIN_MOST_HZ = 16000;
-export const BACKSPIN_ALIAS = 0.45;
+const BACKSPIN_ATTACK = 0.06;
+const BACKSPIN_FADE_FROM = 0.75;
+const BACKSPIN_LEVEL = 0.8;
+const BACKSPIN_MOST_HZ = 16000;
+const BACKSPIN_ALIAS = 0.45;
 
 /** `_spin_path`: for each of a spin's `span` output samples, how far back it reads (samples) and
  * how fast (samples per sample): (1 - (1 - u)^3)(1 - e^(-u/attack)), ending `backSamples` back. */

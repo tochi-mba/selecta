@@ -224,7 +224,7 @@ def desktop_gates(home: Path | None = None) -> Gates | None:
 
 
 # Every planner in this process applies the calibration where its caller names no gates: the set
-# planner (`beam`), the reels and the seam chooser alike (T-20261126-3138). With
+# planner (`beam`), the reels and the seam chooser alike. With
 # `planner.calibrated_gates` off, or no calibration applied, that is today's gates, so a Cloud
 # process that imports this module plans exactly as before.
 gates_from(desktop_gates)

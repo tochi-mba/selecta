@@ -15,8 +15,20 @@ import lucy_cloud_paths
 import pytest
 import sqlalchemy as sa
 from cloud_party import ALICE, CAROL, auth
-from test_lucy_cloud import converse, events, lucy, script, send, snapshot, songs  # noqa: F401
-from test_lucy_cloud_usage_enforced import limit_of, say, spend, windows  # noqa: F401
+from support.lucy_cloud import (
+    converse,
+    events,
+    fixture_lucy,  # noqa: F401
+    script,
+    send,
+    snapshot,
+)
+from support.lucy_cloud_usage_enforced import (
+    fixture_windows,  # noqa: F401
+    limit_of,
+    say,
+    spend,
+)
 
 from selecta import flags
 from selecta.ai import usage_extra, usage_units
@@ -48,7 +60,7 @@ def rules_for(workspace_ids: list[str], *, extra: bool = True) -> RuleSnapshot:
 
 
 @pytest.fixture
-def extra(windows):  # noqa: F811
+def extra(windows):
     """Alice and Carol on the new allowance and decided on for `lucy.extra_usage`."""
     ids = [windows.workspaces[ALICE], windows.workspaces[CAROL]]
     windows.app.state.flag_rules = rules_for(ids)
@@ -188,7 +200,7 @@ def test_a_yes_for_an_earlier_week_does_not_count_for_this_one(extra):
     assert "for this week" in turn["message"]["content"] and left(extra, ALICE) == PACK
 
 
-def test_with_the_flag_off_a_pack_is_never_offered_and_never_spent(windows):  # noqa: F811
+def test_with_the_flag_off_a_pack_is_never_offered_and_never_spent(windows):
     credit(windows, ALICE)
     spend(windows, ALICE, week=True)
     confirm(windows, ALICE)

@@ -1,3 +1,5 @@
+import { randomId } from '../ids';
+import { errorText } from '../errors';
 import type { Recipe, RecipeSeam, RecipeSong, RecipeStore, RecipeSummary } from './recipeStore';
 import { currentGrouping } from './songVersions';
 import { flagOn } from '../flags';
@@ -181,15 +183,15 @@ const changed = (workspaceId: string) => {
   try { window.dispatchEvent(new CustomEvent(MIX_OUTBOX_EVENT, { detail: workspaceId })); } catch { /* no window: nothing listens */ }
 };
 
-const localId = (prefix: string) => `local-${prefix}-${typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`}`;
-export const isLocalMix = (mixId: string) => mixId.startsWith('local-');
+const localId = (prefix: string) => `local-${prefix}-${randomId()}`;
+const isLocalMix = (mixId: string) => mixId.startsWith('local-');
 
 // ---------- applying a change in this browser ----------
 
 function songFor(id: number, before: readonly RecipeSong[], known: readonly KnownSong[]): RecipeSong {
   const kept = before.find((song) => song.song_id === id);
   if (kept) return kept;
-  // T-20261124-0bde: the editor sends songs (ADR-0469 amendment 2); a recipe made before grouping
+  // The editor sends songs (ADR-0469 amendment 2); a recipe made before grouping
   // may hold another version's id, which keeps its details and is written back as the song
   const songOf = currentGrouping().primaryOf;
   const version = before.find((song) => songOf(song.song_id) === id);
@@ -318,7 +320,7 @@ export function withOutbox(server: RecipeStore, workspaceId: string): RecipeStor
           await box.drop(op.id);
         } catch (problem) {
           if (unreachable(problem)) break;
-          note(workspaceId, `A mix deleted while offline couldn’t be deleted: ${(problem as Error).message || 'the server refused it'}.`);
+          note(workspaceId, `A mix deleted while offline couldn’t be deleted: ${errorText(problem) || 'the server refused it'}.`);
           await box.drop(op.id);
         }
         continue;
@@ -344,7 +346,7 @@ export function withOutbox(server: RecipeStore, workspaceId: string): RecipeStor
           folded.add(op.mixId);
           lastMade.delete(op.mixId);
         } else {
-          note(workspaceId, `A change made while offline couldn’t be saved: ${(problem as Error).message || 'the server refused it'}.`);
+          note(workspaceId, `A change made while offline couldn’t be saved: ${errorText(problem) || 'the server refused it'}.`);
         }
         await box.drop(op.id);
       }

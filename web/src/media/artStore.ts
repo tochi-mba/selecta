@@ -1,4 +1,4 @@
-import { committed, settled } from './idb';
+import { committed, openDatabase, settled } from './idb';
 import { isQuotaError } from './store';
 import type { ArtSize, MadeArt } from './artWorker';
 
@@ -20,7 +20,7 @@ import type { ArtSize, MadeArt } from './artWorker';
  * deletes it with the other media databases. */
 export const ART_DB = 'selecta-media-art';
 /** Bumped when what a stored cover is changes (sizes, encoding), so an old row is a miss. */
-export const ART_VERSION = 'art-v1';
+const ART_VERSION = 'art-v1';
 const DB_VERSION = 1;
 const ART = 'art';
 const SHA256 = /^[0-9a-f]{64}$/;
@@ -32,7 +32,7 @@ const URL_CACHE = 400;
 
 type ArtRow = { sha: string; version: string; small: Blob; large: Blob; hue: number | null; at: number; used: number };
 
-export type ArtImage = { src: string; type: string };
+type ArtImage = { src: string; type: string };
 
 let db: IDBDatabase | null = null;
 let opening: Promise<IDBDatabase | null> | null = null;
@@ -51,28 +51,15 @@ function release(): void {
 
 function openDb(): Promise<IDBDatabase | null> {
   return (opening ??= (async () => {
-    try {
-      if (typeof indexedDB === 'undefined' || !indexedDB) return null;
-      const request = indexedDB.open(ART_DB, DB_VERSION);
-      request.onupgradeneeded = () => {
-        if (!request.result.objectStoreNames.contains(ART)) request.result.createObjectStore(ART);
-      };
-      db = await new Promise<IDBDatabase>((resolve, reject) => {
-        request.onsuccess = () => resolve(request.result);
-        request.onerror = () => reject(request.error ?? new Error('IndexedDB would not open'));
-        request.onblocked = () => reject(new Error('IndexedDB blocked by another tab'));
-      });
-      // "Clear everything" in any tab must not wait on this connection: let go, and forget what
-      // this page was showing, since the rows are about to be gone.
-      db.onversionchange = () => {
-        release();
-        forgetAll();
-      };
-      return db;
-    } catch {
-      db = null;
-      return null;
-    }
+    db = await openDatabase(ART_DB, DB_VERSION, { [ART]: undefined });
+    if (!db) return null;
+    // "Clear everything" in any tab must not wait on this connection: let go, and forget what
+    // this page was showing, since the rows are about to be gone.
+    db.onversionchange = () => {
+      release();
+      forgetAll();
+    };
+    return db;
   })());
 }
 

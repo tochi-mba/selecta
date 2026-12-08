@@ -1,3 +1,4 @@
+import type { Request } from '../../api';
 import { CSSProperties, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { clockTime, playbackStatusText } from '../../copy';
 import { Moment } from '../../feel/moment';
@@ -19,7 +20,6 @@ const isFolder = (source: ImportSource): source is DirectoryHandleLike => (sourc
 
 export { onboardingFinished } from './state';
 
-type Request = <T>(path: string, init?: RequestInit) => Promise<T>;
 
 const MARKS: Record<StepOutcome | 'current' | 'ahead', { icon: IconName; words: string }> = {
   done: { icon: 'check', words: 'done' },
@@ -30,7 +30,7 @@ const MARKS: Record<StepOutcome | 'current' | 'ahead', { icon: IconName; words: 
   ahead: { icon: 'circle', words: 'to do' },
 };
 
-/** The local-first onboarding spine (ADR-0463 BF-0463-02): from an empty account to hearing your
+/** The local-first onboarding spine (ADR-0463): from an empty account to hearing your
  * own music on this device, resumable per account and skippable where that is honest. The sound
  * check passes only when a person presses "I heard it". `deps` is for tests; the defaults use the
  * engine and media modules. */
@@ -168,7 +168,7 @@ export function OnboardingSpine({ request, workspaceId, onDone, deps: given, upl
           <button type="button" className="primary" onClick={onDone}>Open SelectaDJ</button>
           <button type="button" onClick={() => setRestarting(true)}>Go through it again</button>
         </div>
-        {/* T-20261129-50b5: measuring starts once the import is done, so its first finds land here */}
+        {/* Measuring starts once the import is done, so its first finds land here */}
         <MeasuringFindings workspaceId={workspaceId} />
         {restarting && (
           <ConfirmDialog

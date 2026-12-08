@@ -42,7 +42,7 @@ def read_everything(home: Path) -> dict:
         song = client.get("/api/songs/3").json()
         try:
             jobs = client.get("/api/exports/jobs").json()["jobs"]
-        except Exception:  # an older build without export jobs, such as pre-overhaul 911c981
+        except Exception:  # noqa: BLE001 - an older build without export jobs (911c981)
             jobs = None
         requests = client.get("/api/requests").json()["requests"]
         remembered = client.get("/api/memory").json()

@@ -3,7 +3,7 @@ import { LIMITER_IMPLEMENTATION, limiterCoefficients } from '../dsp/limiter';
 import { buildGraph } from './graph';
 import { COMPRESSOR_FALLBACK_IMPLEMENTATION, installLimiter, limiterProcessorOptions } from './limiter';
 import type { ProbeResult } from './probe';
-import { FakeAudioContext, FakeCompressorNode, FakeNode } from './testAudio';
+import { FakeAudioContext, FakeCompressorNode, FakeNode } from '../test/audio';
 import { LIMITER_PROCESSOR, limiterDelaySamples } from './worklet/limiterProcessor';
 
 const passed: ProbeResult = { ok: true, sampleRate: 44100, schedulingMisses: 0, blocks: 32 };

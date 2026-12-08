@@ -5,7 +5,7 @@ import { HELP_PAGES, helpFile, helpPage, markdownToHtml } from '../../helpPages.
 import { KIOSK_GUIDE_URL } from '../business/copy/onboarding';
 import { GUIDE_URL } from './copy';
 
-// T-20261129-0ba7: the kiosk setup guide is published by the build from its Markdown, and every
+// The kiosk setup guide is published by the build from its Markdown, and every
 // link to a help page names an address the build produces.
 
 const repo = resolve(__dirname, '../../..');

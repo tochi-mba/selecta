@@ -1,3 +1,4 @@
+import { isAbort } from '../../errors';
 import { askReadAccess } from '../../media/withTimeout';
 import { AUDIO_ENDINGS, isAudioFile } from './uploadFiles';
 import { MOVED } from './uploadPageWords';
@@ -48,7 +49,6 @@ export function keepsHandles(): boolean {
   return Boolean(here && typeof here.showOpenFilePicker === 'function' && typeof here.showDirectoryPicker === 'function');
 }
 
-const isAbort = (problem: unknown) => (problem as { name?: string } | null)?.name === 'AbortError';
 
 /** One picker id, so the browser opens where the last choice was made. */
 const PICKER_ID = 'selecta-upload';
@@ -76,7 +76,7 @@ async function fromFileHandles(handles: readonly FileHandleLike[]): Promise<Chos
 }
 
 /** Every music file in a folder, all the way down, with its place in it, and how many other files
- * were passed over (T-20261130-1e0a). */
+ * were passed over. */
 async function walk(folder: DirectoryLike): Promise<{ found: { handle: FileHandleLike; path: string }[]; skipped: number }> {
   const found: { handle: FileHandleLike; path: string }[] = [];
   let skipped = 0;
@@ -226,7 +226,7 @@ async function grantedNow(handles: readonly RootHandleLike[]): Promise<Set<RootH
 
 /** A kept song read again: its file, or why not. 'ask' the browser has not allowed it (yet): a
  * press can ask again, and nothing has to be chosen again. 'gone' the file moved or was removed. */
-export type ReadBack = { file: File | null; why: 'read' | 'ask' | 'gone' };
+type ReadBack = { file: File | null; why: 'read' | 'ask' | 'gone' };
 
 const notAllowed = (problem: unknown) => ['NotAllowedError', 'SecurityError'].includes((problem as { name?: string } | null)?.name ?? '');
 

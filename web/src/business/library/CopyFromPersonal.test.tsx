@@ -4,7 +4,7 @@ import { BusinessContext, type BusinessCtx } from '../context';
 import { NOW, org } from '../fixtures';
 import { COPY_PERSONAL, CopyFromPersonal } from './CopyFromPersonal';
 
-// Copy, never move (ADR-0453 BZ-0453-06): the personal list is read from the person's own
+// Copy, never move (ADR-0453): the personal list is read from the person's own
 // workspace, the note about personal-use licences is shown, and only the picked songs are sent.
 
 describe('CopyFromPersonal', () => {

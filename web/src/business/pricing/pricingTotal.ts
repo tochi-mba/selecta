@@ -1,4 +1,4 @@
-// The business price list and its live total (ADR-0441 BZ-0441-05). The figures come from
+// The business price list and its live total (ADR-0441). The figures come from
 // `GET /api/business/pricing` (`plan_catalogue.pricing_view` on the server); this file only does
 // the sums the server's `billing_catalogue.estimate` does, so the page and the server agree.
 
@@ -21,7 +21,7 @@ export type Pricing = {
   vat: 'excluded';
 };
 
-export type Quote = {
+type Quote = {
   enterprise: boolean;
   extraZones: number;
   extraSeats: number;
@@ -53,16 +53,7 @@ export function quote(p: Pricing, venues: number, zones: number, seats: number, 
   return { enterprise, extraZones, extraSeats, lines, subtotal, percentOff, discount, total: subtotal - discount };
 }
 
-const SYMBOL: Record<Currency, string> = { GBP: '£', USD: '$', EUR: '€' };
-
-/** 7900 GBP -> "£79", 7950 -> "£79.50". */
-export function money(minor: number, currency: Currency): string {
-  const units = minor / 100;
-  const text = Number.isInteger(units) ? units.toLocaleString('en-GB') : units.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  return `${SYMBOL[currency]}${text}`;
-}
-
-export const BUSINESS_PRICING_PATH = '/business/pricing';
+const BUSINESS_PRICING_PATH = '/business/pricing';
 
 export function isBusinessPricingPath(pathname: string): boolean {
   const trimmed = pathname.replace(/\/+$/, '');

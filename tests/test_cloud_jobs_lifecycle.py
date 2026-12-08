@@ -9,7 +9,7 @@ import threading
 
 import pytest
 import sqlalchemy as sa
-from test_cloud_jobs_support import (
+from support.cloud_jobs import (
     Outputs,
     drift,
     expire_lease,

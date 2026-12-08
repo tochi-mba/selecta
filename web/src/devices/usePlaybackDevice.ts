@@ -1,3 +1,6 @@
+import { deviceKey, readLocal, writeLocal } from '../storage';
+import { errorText } from '../errors';
+import type { Api } from '../cloud/api';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { browserName, capabilities, currentFacts, deviceKind } from './deviceInfo';
 import { followPlaying, holdWakeLock, WakeLockHold } from './wakeLock';
@@ -24,22 +27,20 @@ import { liveMergeOn } from './liveMergeFlag';
 //   seek and volume act on this device at once. When the connection is back it reconciles with
 //   /playback/reconnect; if another device took over meanwhile it stops here and says so.
 
-export * from './playbackWire';
 /** Said on a speaker whose page reloaded (or was discarded and came back) while it played. */
 /** The browser says this page has had no press since it loaded (where it can say at all). */
 const soundKnownBlocked = () => typeof navigator !== 'undefined' && 'userActivation' in navigator && !soundAllowedHere();
-export const RELOADED_WORDS = 'The music paused when this page reloaded. Press Play to carry on.';
+const RELOADED_WORDS = 'The music paused when this page reloaded. Press Play to carry on.';
 import { couldNotReach, extrapolate, LOCAL_PRESSES, MAX_PROGRAMME, MOVES_TRACK, neverReached, newKey, NO_SPEAKER_WORDS, offlinePlaybackOn, openEnvelope, outputReport, RETRY_CODES, SPEAKER_COMMANDS, commandStillValid, DEVICE_REGISTERED, HEARTBEAT_MS, SPEAKER_POLL_MS, REMOTE_POLL_MS, FADE_MS, VOLUME_RISE_MS, levelOf, START_DELAY_MS, TAKEN_OVER_WHILE_OFFLINE, PLAYBACK_COMMAND_EVENT } from './playbackWire';
 import { changeWords } from './ChangedFromLine';
 import { awaitSpeaker, CONFIRMED_PRESSES, LATE_MS, pressFailedWords, unansweredWords, type Unconfirmed } from './pressConfirm';
-import type { AckResult, Api, CommandEvent, Device, SessionState, SessionView, Speaker, StartAt } from './playbackWire';
+import type { AckResult, CommandEvent, Device, SessionState, SessionView, Speaker, StartAt } from './playbackWire';
 
-const storedKey = (workspaceId: string) => `selecta.device.${workspaceId}`;
 function stored(workspaceId: string): string | null {
-  try { return localStorage.getItem(storedKey(workspaceId)); } catch { return null; }
+  return readLocal(deviceKey(workspaceId));
 }
 function remember(workspaceId: string, id: string) {
-  try { localStorage.setItem(storedKey(workspaceId), id); } catch { /* the cookie still names it */ }
+  writeLocal(deviceKey(workspaceId), id);
 }
 
 /** `remoteControl` false (`devices.remote_control` off): the speaker keeps playing as it is and
@@ -82,7 +83,7 @@ export function usePlaybackDevice({ api, workspaceId, speaker, remoteControl = t
   // ADR-0461: the newest fence this device has seen, sent with heartbeats and checked on commands.
   const fence = useRef<number | null>(null);
   const acked = useRef(new Set<string>());
-  // BF-0461-01: the key this device verifies command envelopes with while it holds the lease.
+  // The key this device verifies command envelopes with while it holds the lease.
   const envelopeKey = useRef<string | null>(null);
   const learnKey = (key: string | null | undefined) => { if (key) envelopeKey.current = key; };
   const adopt = (session: SessionState | null | undefined) => {
@@ -114,7 +115,7 @@ export function usePlaybackDevice({ api, workspaceId, speaker, remoteControl = t
   const [otherTab, setOtherTab] = useState(false);
   // F39: the audio tab went away and this tab may carry on, but only with a press here
   const [carryOn, setCarryOn] = useState(false);
-  // T-20261125-13c6: that tab only stopped playing (it let go on purpose), rather than closing
+  // That tab only stopped playing (it let go on purpose), rather than closing
   const [carryOnStopped, setCarryOnStopped] = useState(false);
   // G70: the last change made from another device, said briefly on the speaker's own screen
   const [changedFrom, setChangedFrom] = useState<{ deviceId: string; command: string; at: number } | null>(null);
@@ -429,7 +430,7 @@ export function usePlaybackDevice({ api, workspaceId, speaker, remoteControl = t
       const status = (problem as { status?: number }).status;
       if (status === 403) becomeRemote('This device was signed out, so playback stopped.');
       // offline is said once by the connection banner, not as a raw error under the player
-      if (!(offlinePlaybackOn() && couldNotReach(problem))) setError((problem as Error).message);
+      if (!(offlinePlaybackOn() && couldNotReach(problem))) setError(errorText(problem));
       return null;
     } finally {
       looking.current -= 1;
@@ -453,7 +454,7 @@ export function usePlaybackDevice({ api, workspaceId, speaker, remoteControl = t
         return;
       }
       tabLog('offering Carry on here');
-      // T-20261125-ecab: no tab makes the sound now (it closed, or a reloaded page's old lock only
+      // No tab makes the sound now (it closed, or a reloaded page's old lock only
       // outlived it a moment): the session is told it is paused here, as the reload path does,
       // rather than saying Playing until the lease lapses
       if (now.session.state === 'playing') {
@@ -696,7 +697,7 @@ export function usePlaybackDevice({ api, workspaceId, speaker, remoteControl = t
       }
       setMessage('');
     } catch (problem) {
-      setError((problem as Error).message);
+      setError(errorText(problem));
       setMessage('');
     } finally {
       claiming.current = false;

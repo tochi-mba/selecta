@@ -4,7 +4,7 @@ limit, renaming, signing out, and the honest speaker warnings."""
 from __future__ import annotations
 
 import pytest
-from test_cloud_playback_fakes import (
+from support.cloud_playback_fakes import (
     OTHER_USER,
     OTHER_WORKSPACE,
     USER,
@@ -139,7 +139,7 @@ def test_a_device_id_this_person_does_not_have_is_ignored(engine):
     mine = _register(engine, "My laptop", device_id=theirs.id).device
     assert mine.id != theirs.id
     assert mine.user_id == USER
-    assert _register(engine, "Made up", device_id="not-a-device").device.id not in {mine.id}
+    assert _register(engine, "Made up", device_id="not-a-device").device.id != mine.id
 
 
 def test_a_device_kind_outside_the_list_is_refused(engine):

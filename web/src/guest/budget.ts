@@ -3,7 +3,7 @@
 
 export const GUEST_JS_LIMIT = 100 * 1024;
 
-export type BundleChunk = { type: 'chunk'; fileName: string; code: string; imports: string[]; dynamicImports: string[]; isEntry: boolean; name: string };
+type BundleChunk = { type: 'chunk'; fileName: string; code: string; imports: string[]; dynamicImports: string[]; isEntry: boolean; name: string };
 export type BundleItem = BundleChunk | { type: 'asset'; fileName: string };
 
 /** Bytes of JavaScript an entry loads: the entry and every chunk it imports, once each,

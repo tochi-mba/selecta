@@ -13,6 +13,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from support.business_content_tags import mp3
 
 from selecta.business.content.tags import explicit_from_tags, merge_tag_reading
 
@@ -21,18 +22,6 @@ def _audio(path: Path, fmt: str, subtype: str | None = None) -> Path:
     soundfile = pytest.importorskip("soundfile")
     soundfile.write(str(path), np.zeros((4410, 1), dtype="float32"), 44100, format=fmt,
                     subtype=subtype)
-    return path
-
-
-def mp3(tmp_path: Path, advisory: list[str] | None) -> Path:
-    from mutagen.id3 import ID3, TXXX
-
-    path = tmp_path / "song.mp3"
-    path.write_bytes(b"\xff\xfb\x90\x00" + b"\x00" * 413)
-    tags = ID3()
-    if advisory:  # one frame per description; a conflict is two values in it
-        tags.add(TXXX(encoding=3, desc="ITUNESADVISORY", text=advisory))
-    tags.save(path)
     return path
 
 

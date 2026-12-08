@@ -10,14 +10,11 @@ from __future__ import annotations
 import threading
 import time
 
-import numpy as np
 import pytest
-import soundfile as sf
-from fastapi.testclient import TestClient
-from mutagen.flac import FLAC
+from support.desktop_api import desktop_client
+from support.songs import tagged_flac
 
 from selecta import db, flags
-from selecta.api import create_app
 from selecta.config import Settings
 from selecta.engine_store import library_writes
 from selecta.library import scan as scan_module
@@ -25,11 +22,7 @@ from selecta.library.scan import scan_folder
 
 
 def _song(path, title):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    sf.write(path, np.zeros((6000, 2)), 100, format="FLAC", subtype="PCM_16")
-    tags = FLAC(path)
-    tags["title"], tags["artist"], tags["genre"] = title, f"Artist {title}", "Pop"
-    tags.save()
+    tagged_flac(path, title, f"Artist {title}", "Pop")
 
 
 def _music(tmp_path, count=5):
@@ -114,7 +107,7 @@ def test_asking_again_while_a_read_is_running_never_starts_a_second_one(tmp_path
         return real(conn, folder, **kwargs)
 
     monkeypatch.setattr(scan_module, "scan_folder", slow)
-    client = TestClient(create_app(Settings(tmp_path / "home"), tmp_path / "no-web"))
+    client = desktop_client(Settings(tmp_path / "home"), tmp_path / "no-web")
     first = client.post("/api/scan", json={"folder": str(root)}).json()
     assert first["status"] == "running"
     deadline = time.monotonic() + 5

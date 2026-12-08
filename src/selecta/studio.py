@@ -20,8 +20,6 @@ from selecta.config import SAMPLE_RATE, Settings
 
 # where two songs can overlap is decided from song facts, in the planner core
 from selecta.planner_core.stem_gates import STUDIO_MAX_TEMPO_GAP as MAX_TEMPO_GAP
-from selecta.planner_core.stem_gates import STUDIO_MIN_GRID as MIN_GRID  # noqa: F401
-from selecta.planner_core.stem_gates import STUDIO_OVERLAP_BARS as OVERLAP_BARS  # noqa: F401
 from selecta.planner_core.stem_gates import Placement, find_placement
 from selecta.render import dsp, limit_span
 from selecta.render.engine import Rendered, SongCache, render
@@ -300,7 +298,7 @@ def render_shape(
         },
     )
     mixed = dry["a"] + dry["b"]
-    # its ends the songs themselves, as render() leaves them (T-20261204-49de)
+    # its ends the songs themselves, as render() leaves them
     if flags.on("render.limit_span_everywhere"):
         return Rendered(script, limit_span.limit(script, mixed), dry["a"], dry["b"])
     return Rendered(script, dsp.limit(mixed), dry["a"], dry["b"])

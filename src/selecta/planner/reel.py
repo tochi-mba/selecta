@@ -29,8 +29,9 @@ from selecta.planner.choose import (
     heard_seam,
     tempo_gap,
 )
-from selecta.planner.fit import MAX_FOLDED_GAP, TimbreSpace, folded_gap
 from selecta.planner.wordreel import WordTake
+from selecta.planner_core.first_listen import lead_artist
+from selecta.planner_core.fit import MAX_FOLDED_GAP, TimbreSpace, folded_gap
 from selecta.render.engine import SongCache, in_context
 
 DEFAULT_MIX = (
@@ -68,10 +69,6 @@ class ReelEntry:
     exit_bar: int
     entry_bar: int
 
-
-
-def lead_artist(song: SongInfo) -> str:
-    return clean_artist(song.artist).casefold()
 
 
 def _artist_of_name(name: str) -> set[str]:
@@ -130,7 +127,7 @@ def load_library(conn: sqlite3.Connection, settings: Settings) -> list[SongInfo]
 
 def _load_together(conn, settings: Settings, song_ids: list[int]) -> dict | None:
     """With core.engine_store, the songs that changed read in one store transaction rather than
-    one per song (T-20261125-ecd7); None for the old path, one song at a time."""
+    one per song; None for the old path, one song at a time."""
     if not song_ids or not flags.on("core.engine_store"):
         return None
     through = getattr(conn, "store", None)

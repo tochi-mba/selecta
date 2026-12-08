@@ -1,4 +1,4 @@
-// The PIN keypad for shared tablets (ADR-0453 D10, BZ-0453-14): 64 px keys, digits never shown,
+// The PIN keypad for shared tablets (ADR-0453 D10): 64 px keys, digits never shown,
 // typing on a keyboard works too. Inside the existing Dialog, so focus is trapped and returned.
 
 import { KeyboardEvent, useState } from 'react';

@@ -1,3 +1,4 @@
+import type { Request } from '../api';
 import { useEffect, useRef, useState } from 'react';
 import { announce } from '../ui/controls';
 import { dateWords, userLocale } from '../ui/format';
@@ -13,7 +14,7 @@ export type LucyWindows = { session: LucyWindow | null; week: LucyWindow; lighte
 /** Prepaid extra usage (ADR-0486 rule 7): the share of the last pack left, and when the soonest pack
  * runs out (epoch seconds), if the server says. Present only while a balance exists. */
 export type LucyExtra = { left: number; expires_at?: number | null };
-export type LucyWindowKind = 'session' | 'week';
+type LucyWindowKind = 'session' | 'week';
 export type LucyUsageLine = { kind: LucyWindowKind; name: string; window: LucyWindow };
 
 /** Said on `window` when the server says Lucy's usage moved (topic `lucy.usage`): read it again. */
@@ -22,7 +23,6 @@ export { LUCY_USAGE_EVENT };
 /** How many segments a ladder has (ADR-0484 rule 11). */
 export const LADDER_SEGMENTS = 5;
 
-type Request = <T>(path: string, init?: RequestInit) => Promise<T>;
 
 const whole = (value: unknown, top: number) => (typeof value === 'number' && Number.isFinite(value) ? Math.min(top, Math.max(0, Math.round(value))) : 0);
 
@@ -88,7 +88,7 @@ function extraOf(value: unknown): LucyExtra | null {
 
 const DAY_SECONDS = 86_400;
 /** Extra usage that runs out within this many days is said to expire soon. */
-export const EXPIRES_SOON_DAYS = 14;
+const EXPIRES_SOON_DAYS = 14;
 
 /** Whether the extra usage runs out soon enough to say so (false when the server gives no date). */
 export function expiresSoon(extra: LucyExtra, now = Date.now()): boolean {
@@ -247,7 +247,7 @@ export function useLucyUsage(request?: Request): LucyWindows | null {
 }
 
 /** What pressing "Use extra usage" came to: it is on for this week, or there was none left to use. */
-export type ExtraAnswer = 'on' | 'none';
+type ExtraAnswer = 'on' | 'none';
 
 /** The member's yes to spending extra usage this week (ADR-0486 rule 3). It says yes, reads the
  * meter again and tells every meter on the page to do the same. It throws when the yes did not

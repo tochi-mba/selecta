@@ -1,6 +1,6 @@
 # ADR-0466 - Release gates, test strategy and independent verification
 
-> Words: this record keeps the names of its time; [glossary.md](../glossary.md) says what each is called now (ADR-0479).
+> Words: this record keeps the names of its time; [glossary.md](../engineering/glossary.md) says what each is called now (ADR-0479).
 
 - **Decision:** Accepted (owner, 2026-11-17).
 - **Implementation:** 4/8 Implemented; 3/8 In progress; 1/8 Not started.
@@ -8,7 +8,7 @@
 - **Programme/date/baseline:** Browser-first Cloud (BF); 2026-11-17; `main` at `7d7f7932`.
 - **Priority / phase:** P1 / Phase BF6 (verification), running alongside every other phase. **Owner:** Unassigned. **Implementing PR:** #96.
 - **Existing ADR owners:** none changed. The verification conventions of earlier programmes (evidence ledgers, owner-delegated human checks recorded as such, never as Verified) apply unchanged. Sibling BF ADRs: all; ADR-0467 consumes these gates.
-- **Source touchpoints:** `.github/workflows/test.yml` (python, cloud, web, browser, flags, cloud-e2e jobs); `tests/test_cloud_*.py` (148 files; the flag, playback, rooms, storage and jobs families); `tests/e2e_cloud_server.py`; `web/e2e-cloud/` (`flags.cloud.ts`, `playback.cloud.ts`, `storage.cloud.ts`, `apa-cloud-audio-owner.cloud.ts`); `web/playwright.flags.config.ts`; `docs/verification/` (evidence records).
+- **Source touchpoints:** `.github/workflows/test.yml` (python, cloud, web, browser, flags, cloud-e2e jobs); `tests/test_cloud_*.py` (148 files; the flag, playback, rooms, storage and jobs families); `tests/e2e_cloud_server.py`; `web/e2e-cloud/` (`flags.cloud.ts`, `playback-alignment.cloud.ts`, `storage.cloud.ts`, `devices.cloud.ts`); `web/playwright.flags.config.ts`; `docs/verification/` (evidence records).
 - **Proposal chapter:** [docs/saas/18-test-plan.md](../saas/18-test-plan.md).
 
 ## Context and evidence boundary

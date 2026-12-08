@@ -1,3 +1,4 @@
+import { thisDeviceId } from '../storage';
 import type { MixData, Request, SeamOptions, SeamState } from '../api';
 import { forgetVerdicts } from './pairVerdicts';
 import type { MadeSeam } from '../dsp/render/seamMaker';
@@ -6,11 +7,11 @@ import { flagOn } from '../flags';
 import { BROWSER_MOVE_WORDS, browserMoveNames } from './browserMoves';
 import { deviceRenderOn, type Booked } from './deviceStudio';
 import { moveName } from './hosted/hostedWords';
-import { reportingOn, seamKey, thisDevice } from './seamReports';
+import { reportingOn, seamKey } from './seamReports';
 import { prepareRequestSeams, studioOf } from './studioWiring';
 
 /** The Seam Inspector for a transition the account planned and this device made
- * (T-20261126-827e; docs/engineering/cloud-device-features.md).
+ * (docs/engineering/cloud-device-features.md).
  *
  * The shared inspector reads a seam's state from the mix (`GET /mix`) and plays its preview. Here
  * the state comes from what this device holds: the clip its studio made or kept in this visit,
@@ -23,7 +24,7 @@ import { prepareRequestSeams, studioOf } from './studioWiring';
 export const inspectorOn = (): boolean => deviceRenderOn() && reportingOn();
 
 /** What each audit check is called, passed and not (src/selecta/seam_kinds.py CHECK_WORDS). */
-export const CHECK_WORDS: Record<string, [string, string]> = {
+const CHECK_WORDS: Record<string, [string, string]> = {
   'beat alignment': ['Beats line up', 'Beats drift apart'],
   'vocal overlap': ['Vocals take turns', 'Two voices clash'],
   'phrase integrity': ['Nothing cut mid-line', 'A line gets cut off'],
@@ -80,7 +81,7 @@ const PREVIEWS_KEPT = 8;
 const previews = new Map<string, string>();
 
 /** The clip as a WAV in memory, for the inspector's player. Never sent anywhere. */
-export function previewUrl(key: string, made: MadeSeam): string | null {
+function previewUrl(key: string, made: MadeSeam): string | null {
   const kept = previews.get(key);
   if (kept) return kept;
   if (typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') return null;
@@ -110,7 +111,7 @@ async function ratingsOf(keys: string[], workspaceId: string, cloud: Request): P
   if (ratingsKept && ratingsKept.keys === asked && Date.now() - ratingsKept.at < RATINGS_FRESH_MS) return ratingsKept.ratings;
   const ratings = new Map<string, string | null>();
   try {
-    const device = thisDevice(workspaceId);
+    const device = thisDeviceId(workspaceId);
     const answer = await cloud<{ seams?: { key: string; rating?: string | null }[] }>(`/seams?keys=${asked}${device ? `&device_id=${encodeURIComponent(device)}` : ''}`);
     for (const seam of answer.seams ?? []) ratings.set(seam.key, seam.rating ?? null);
     ratingsKept = { keys: asked, at: Date.now(), ratings };

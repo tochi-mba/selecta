@@ -9,7 +9,7 @@ import {
   registerDeviceOutputStore,
   resetDeviceOutputForTests,
 } from './state';
-import { FakeAudioContext, FakeDocument, FakeEvents } from './testAudio';
+import { FakeAudioContext, FakeDocument, FakeEvents } from '../test/audio';
 
 // The shared device-output confirmation (ADR-0460): one physical output per tab, so a person's
 // answer and device-wide losses reach every live engine; a context's own interruption does not.

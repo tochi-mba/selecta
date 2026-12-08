@@ -1,8 +1,9 @@
+import type { Request } from '../api';
 import { flagListed } from '../flags';
-import { accountMeasured, type Measured, type Request } from './accountFacts';
+import { accountMeasured, type Measured } from './accountFacts';
 import type { AccountProgress, BrowserDiscovery, ChordAudition, DiscoverySong } from './deviceMusicDiscoveries';
 
-/** Harmonic matches the account finds (T-20261126-9a31; docs/engineering/engine-store-discovery.md).
+/** Harmonic matches the account finds (docs/engineering/engine-store-discovery.md).
  *
  * The account's harmonic discovery is the Desktop's chord-sequence sweep over stored song facts.
  *
@@ -25,7 +26,7 @@ import type { AccountProgress, BrowserDiscovery, ChordAudition, DiscoverySong } 
 /** The server's own bound on songs a sweep call names (`discovery_routes.MOST_SONGS`). */
 export const SWEEP_SONGS = 40;
 /** Pairs one sweep call compares at most (`discovery_routes.MOST_PAIRS`). */
-export const SWEEP_PAIRS = 200;
+const SWEEP_PAIRS = 200;
 /** At most one sweep call this often: under the server's 6 a minute. */
 export const SWEEP_GAP_MS = 15_000;
 /** Account pair ids are moved past the browser's own (32-bit) ones, so the two never meet. */
@@ -44,8 +45,8 @@ export const harmonicBackgroundOn = (): boolean => harmonicMatchesOn() && flagLi
 export const answersShapeMixesOn = (): boolean => harmonicMatchesOn() && flagListed('cloud.harmonic_answers_shape_mixes');
 
 /** A chord match with a song held only on another device is listed to answer, with the device
- * named and Hear off (`cloud.harmonic_elsewhere`, T-20261130-14fb). */
-export const harmonicElsewhereOn = (): boolean => harmonicMatchesOn() && flagListed('cloud.harmonic_elsewhere');
+ * named and Hear off (`cloud.harmonic_elsewhere`). */
+const harmonicElsewhereOn = (): boolean => harmonicMatchesOn() && flagListed('cloud.harmonic_elsewhere');
 
 export const accountDiscoveriesOn = (): boolean =>
   flagListed('cloud.brain') && flagListed('discover.harmonic') && (flagListed('cloud.device_analysis') || harmonicMatchesOn());

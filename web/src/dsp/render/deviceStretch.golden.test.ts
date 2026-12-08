@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { audit, type AuditReport, type Check, type VocalSpans } from './audit';
 import { type Rendered, renderScript } from './engine';
-import { type GoldenSong, goldenProvider, onsetOffsetsMs, type Perceptual, perceptualMeasures } from './goldenSupport';
+import { type GoldenSong, goldenProvider, onsetOffsetsMs, type Perceptual, perceptualMeasures } from '../../test/renderGolden';
 import { RENDER_IMPLEMENTATION, SIGNALSMITH_WARP_ID } from './ids';
 import { loadPitchShifter } from './pitchShift';
 import { STRETCH_MAX_WINDOW_SECONDS } from '../stretchLimits';
@@ -18,7 +18,7 @@ import { wsolaStretcher } from './warpStretch';
 // tools/device_render_golden.py, by the same measures WSOLA is held to (deviceRender.golden.test.ts),
 // and against WSOLA itself on the same scripts. long-blend-126 stretches more than WSOLA's minute
 // of song: Signalsmith, which takes any length, must render it as Rubber Band does, and WSOLA
-// refuses it (T-20261204-c3e4, T-20261126-afe7).
+// refuses it.
 //
 // The fixtures are read from SELECTA_STRETCH_GOLDEN_DIR when it is set, so the check runs against
 // fixtures made fresh outside the repository:

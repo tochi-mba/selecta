@@ -9,7 +9,7 @@ import { SeamDiagram } from '../ui/MusicObjects';
 import { useFeelPart } from './feelBits';
 
 /** CI-0178-05: the first earned reward. It waits for the players' "hand-over heard" signal
- * (audio/handoffHeard.ts, T-20261125-ebda), which is said only once a hand-over has really played to
+ * (audio/handoffHeard.ts), which is said only once a hand-over has really played to
  * its end in this tab while it was on screen, in local mode and in Cloud alike. So a plan, a
  * transition still rendering, a Pause before the hand-off or a hand-over in a hidden tab can never
  * trigger this. The note names the two songs it joined, never blocks anything, never starts or stops
@@ -36,7 +36,7 @@ function remember() {
 type Joined = { from: string; into: string; seam?: MixItem['seam'] };
 
 /** The two songs of this mix a heard hand-over joined, or null when it is not one of this mix's. */
-export function joinedIn(mix: readonly MixItem[], heard: HandoffHeard): Joined | null {
+function joinedIn(mix: readonly MixItem[], heard: HandoffHeard): Joined | null {
   const from = mix[heard.fromIndex];
   const into = mix[heard.intoIndex];
   if (!from || !into || heard.intoIndex !== heard.fromIndex + 1) return null;

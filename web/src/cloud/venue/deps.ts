@@ -4,7 +4,7 @@ import type { CapabilityRecord } from './capabilityRecord';
 import { runProbeSuite, SuiteInput } from './probeSuite';
 
 /** What the venue posture flow needs from the world, injectable so tests drive every branch.
- * The defaults reuse the onboarding spine's engine and wake-lock openers (BF-0460-02). */
+ * The defaults reuse the onboarding spine's engine and wake-lock openers. */
 
 export type Watched = {
   addEventListener(type: string, listen: () => void): void;

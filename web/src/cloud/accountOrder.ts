@@ -1,5 +1,7 @@
+import type { Request } from '../api';
 import { ApiError, type Status } from '../api';
-import { accountMeasured, answerWithin, askWithin, planningOn, type Request } from './accountFacts';
+import { warnFailed } from '../errors';
+import { accountMeasured, answerWithin, askWithin, planningOn } from './accountFacts';
 import { rememberFeel } from './mixFeel';
 import { groupingFor } from './songVersions';
 import { noteSeamScores } from '../views/firstListen';
@@ -36,7 +38,7 @@ export function orderBody(measured: readonly number[], choices: OrderChoices): R
   const body: Record<string, unknown> = { songs: measured, idea: 'pick', count: requested };
   if (choices.start !== null && measured.includes(choices.start)) body.start = choices.start;
   if (choices.end !== null && measured.includes(choices.end)) body.end = choices.end;
-  // T-20261129-0765: a chosen start is never replaced
+  // A chosen start is never replaced
   if (choices.first && body.start === undefined) body.first = true;
   if (LANGUAGES.has(steering.mix_language)) body.language = steering.mix_language;
   if (STEMS.has(steering.stems)) body.stems = steering.stems;
@@ -115,10 +117,11 @@ export function accountOrderPlanner(request: Request, workspaceId: string, withi
     let account: ReadonlyMap<number, unknown>;
     try {
       account = await answerWithin(accountMeasured(request, workspaceId), within);
-    } catch {
+    } catch (error) {
+      warnFailed('reading the measured songs for an order', error);
       return null;
     }
-    // T-20261126-71c5: asked as the versions the account measured, answered under the mix's ids
+    // Asked as the versions the account measured, answered under the mix's ids
     const versions = measuredVersions(ids, account, groupingFor(workspaceId).versionsOf, choices.never);
     const measured = versions.asked;
     if (measured.length < ORDER_NEEDS) return null;

@@ -302,7 +302,7 @@ def remove_at(conn: Conn, position: int, draft: int | None = None) -> None:
 def locked_in_the_way(
     conn: Conn, source: int, target: int, draft: int | None = None
 ) -> int | None:
-    """SF-0220-05: the position of a locked song that moving `source` to `target` would shift.
+    """The position of a locked song that moving `source` to `target` would shift.
 
     Moving a song past a locked one slides the locked song by a place, which would change a
     protected position without anyone choosing to. Moving the locked song itself is a choice."""

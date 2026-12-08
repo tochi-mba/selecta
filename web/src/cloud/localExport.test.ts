@@ -7,7 +7,7 @@ import { browserFlags } from './browserFlags';
 import type { DeviceStudio, StudioSong } from './deviceStudio';
 import { exportFamily, fileName, forgetExports, NOWHERE, type ExportDeps } from './localExport';
 
-// T-20261126-96d3: a mix saved as a file in the browser is written with the transitions playback
+// A mix saved as a file in the browser is written with the transitions playback
 // plays: the clip made ahead (or made now) at each boundary, the crossfade where there is none.
 
 const ON = { 'cloud.brain': true, 'cloud.device_analysis': true, 'cloud.device_render': true, 'cloud.local_export': true };
@@ -83,7 +83,7 @@ describe('saving a mix as a file here', () => {
   });
 
   it('leaves out a song this device cannot read, says which, and saves the rest', async () => {
-    // every account has the one mixer (cloud.one_mixer is no longer read, T-20261126-73f9), so a
+    // every account has the one mixer (cloud.one_mixer is no longer read), so a
     // song neither here nor in the cloud library no longer stops the whole file
     const { ask, jobs, written } = rig({ songOf: async (songId) => (songId === 2 ? null : { song: { songId, sha: sha(songId) }, data: async () => new ArrayBuffer(1) }) });
     await ask('POST', '/exports/jobs');

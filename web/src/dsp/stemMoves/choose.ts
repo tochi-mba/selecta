@@ -1,4 +1,4 @@
-/** Choosing a stem move: src/selecta/planner/vibes.py `_moves_that_fit` and `_choose_move`.
+/** Choosing a stem move: src/selecta/planner_core/vibes.py `_moves_that_fit` and `_choose_move`.
  *
  * Each stem move that fits gets local mode's weight for the steering setting, then the mix's
  * history scales it: a move over its MAX_SHARE of the mix's seams drops to OVER_SHARE, each use
@@ -16,12 +16,12 @@ import { vocalRide } from './ride';
 import { isRefusal, STEM_MOVE_NAMES, type StemMoveName, type StemPair, type StemRecipe, type StemSeamPlan, type StemsSetting } from './types';
 import type { Span } from './voice';
 
-export const RIDE_WEIGHT = { balanced: 3.0, seamless: 3.0, wordplay: 1.5, punchy: 1.5 } as const;
+const RIDE_WEIGHT = { balanced: 3.0, seamless: 3.0, wordplay: 1.5, punchy: 1.5 } as const;
 export type Vibe = keyof typeof RIDE_WEIGHT;
-export const ARRANGE_WEIGHT = 1.5;
-export const INTERTWINE_WEIGHT = { sometimes: 0.35, often: 1.3 } as const;
-export const OFTEN_FACTOR = 1.5;
-export const MAX_SHARE: Readonly<Record<string, number>> = {
+const ARRANGE_WEIGHT = 1.5;
+const INTERTWINE_WEIGHT = { sometimes: 0.35, often: 1.3 } as const;
+const OFTEN_FACTOR = 1.5;
+const MAX_SHARE: Readonly<Record<string, number>> = {
   vocal_ride: 0.35,
   stem_intertwine: 0.3,
   stem_arrange: 0.2,
@@ -32,8 +32,8 @@ export const MAX_SHARE: Readonly<Record<string, number>> = {
   echo_out: 0.25,
   delay_throw: 0.25,
 };
-export const DEFAULT_MAX_SHARE = 0.25;
-export const FAMILIES: Readonly<Record<string, string>> = {
+const DEFAULT_MAX_SHARE = 0.25;
+const FAMILIES: Readonly<Record<string, string>> = {
   bass_swap_blend: 'blend',
   filter_sweep: 'blend',
   tempo_ramp: 'blend',
@@ -47,7 +47,7 @@ export const OVER_SHARE = 0.05;
 export const RECENT_PENALTY = 0.45;
 export const SAME_FAMILY_PENALTY = 0.35;
 
-export interface StemChoiceRequest extends StemPair {
+interface StemChoiceRequest extends StemPair {
   /** `steering.stems`. */
   stems: StemsSetting;
   /** Moves already chosen for this mix's earlier seams, in order. */
@@ -68,7 +68,7 @@ export interface StemChoiceRequest extends StemPair {
   sensed?: { a: Span[]; b: Span[] };
 }
 
-export interface StemChoice {
+interface StemChoice {
   /** The chosen stem move's plan, or null when no stem move fits or another move won. */
   plan: StemSeamPlan | null;
   /** The move that won the draw, stem or not; null when nothing fit. */

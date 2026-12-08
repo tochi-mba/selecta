@@ -1,4 +1,4 @@
-/** Decoded-PCM loading with a hard memory cap (ADR-0457, BF-0457-04).
+/** Decoded-PCM loading with a hard memory cap (ADR-0457).
  *
  * Files decode through the browser codec stack. A file that cannot be decoded reports a clear
  * per-file answer ({ id, error }) and is never thrown into the graph; the engine excludes it from

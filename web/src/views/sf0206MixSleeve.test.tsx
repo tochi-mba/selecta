@@ -7,7 +7,7 @@ import { MixSignature } from '../ui/MusicObjects';
 import { CurrentMix } from './CurrentMix';
 import { Drafts } from './Drafts';
 
-/** SF-0206-04: one Mix Sleeve, drawn from the returned song order, looks the same wherever a mix
+/** One Mix Sleeve, drawn from the returned song order, looks the same wherever a mix
  * appears: the current mix on Make a Mix and each draft in My Mixes. */
 
 const ORDER = [7, 3, 12, 5];

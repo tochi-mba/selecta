@@ -1,5 +1,5 @@
 /** The numbers the audit measures on a seam that no check judges yet: audit/checks.py
- * `kick_lag_ms` and `switch_step_lu` (T-20261201-4fff). Kept on the seam's record, as the Desktop
+ * `kick_lag_ms` and `switch_step_lu`. Kept on the seam's record, as the Desktop
  * keeps them, so ratings can be read against them before either is made a gate. */
 
 import { integratedLoudness } from '../loudness';
@@ -10,10 +10,10 @@ import { pyRound } from './npy';
 import { SAMPLE_RATE } from './script';
 
 export const KICK_BAND_HZ = 150.0;
-export const KICK_HOP_SECONDS = 0.001;
-export const KICK_MAX_LAG_MS = 80;
-export const KICK_MIN_MATCH = 0.3;
-export const SWITCH_WINDOW_SECONDS = 3.0;
+const KICK_HOP_SECONDS = 0.001;
+const KICK_MAX_LAG_MS = 80;
+const KICK_MIN_MATCH = 0.3;
+const SWITCH_WINDOW_SECONDS = 3.0;
 
 const slice = (audio: Channels, from: number, to: number): Channels => audio.map((channel) => channel.subarray(from, to));
 

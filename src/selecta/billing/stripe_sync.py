@@ -32,7 +32,7 @@ import json
 import logging
 import math
 import os
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from enum import StrEnum
 from typing import Any, Protocol
@@ -130,6 +130,19 @@ def parse_price_map(data: Mapping[str, Any]) -> dict[str, PricePlan]:
     return plans
 
 
+def priced_setting(name: str, parse: Callable[[Any], dict[str, Any]],
+                   environ: Mapping[str, str] | None = None) -> dict[str, Any] | None:
+    """`parse` of the JSON in setting `name`: empty when it is unset or empty, None when it does
+    not parse (the caller says so in its own words)."""
+    raw = (os.environ if environ is None else environ).get(name, "").strip()
+    if not raw:
+        return {}
+    try:
+        return parse(json.loads(raw))
+    except (ValueError, TypeError):
+        return None
+
+
 def load_price_map(environ: Mapping[str, str] | None = None) -> dict[str, PricePlan]:
     """The price map from `SELECTA_STRIPE_PRICES`; empty when unset (no paid plans on sale)."""
     env = os.environ if environ is None else environ
@@ -162,14 +175,14 @@ def stripe_id(value: Any) -> str | None:
     return str(value) if value else None
 
 
-def _items(sub: Mapping[str, Any]) -> list[Mapping[str, Any]]:
+def subscription_items(sub: Mapping[str, Any]) -> list[Mapping[str, Any]]:
     return list((sub.get("items") or {}).get("data") or [])
 
 
 def plan_for(sub: Mapping[str, Any], price_map: PriceMap) -> tuple[str | None, PricePlan | None]:
     """The highest plan among the subscription's items, with its price id."""
     best_id, best = None, None
-    for item in _items(sub):
+    for item in subscription_items(sub):
         price_id = stripe_id(item.get("price") or item.get("plan"))
         plan = price_map.get(price_id) if price_id else None
         if best_id is None:
@@ -183,7 +196,7 @@ def period_end(sub: Mapping[str, Any]) -> float | None:
     """`current_period_end`, which newer API versions keep on each item instead."""
     value = sub.get("current_period_end")
     if value is None:
-        ends = [item["current_period_end"] for item in _items(sub)
+        ends = [item["current_period_end"] for item in subscription_items(sub)
                 if item.get("current_period_end")]
         value = max(ends) if ends else None
     return float(value) if value is not None else None

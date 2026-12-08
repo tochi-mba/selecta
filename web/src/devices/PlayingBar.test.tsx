@@ -1,9 +1,10 @@
+import type { Api } from '../cloud/api';
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { IOS_WARNING } from './deviceInfo';
 import { OPTIMISTIC_MS, PlayingBar } from './PlayingBar';
-import type { Api, SessionState, SessionView } from './usePlaybackDevice';
+import type { SessionState, SessionView } from './playbackWire';
 
 // SC-0415-05: the iOS speaker warning and the screen wake lock, where they apply. The warning is
 // shown on an iPhone when it is about to become, or is, the speaker; never on a laptop; and Play

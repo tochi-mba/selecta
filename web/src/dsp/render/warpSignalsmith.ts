@@ -48,7 +48,7 @@ export function stretchedLength(pieces: StretchPieces, length: number): number {
 
 /** A stretcher over one loaded module. The module holds one stretcher, so calls run one at a time,
  * as a worker's do; each call starts it afresh. */
-export function signalsmithStretcher(wasm: SignalsmithStretchWasm): Stretcher {
+function signalsmithStretcher(wasm: SignalsmithStretchWasm): Stretcher {
   return {
     id: SIGNALSMITH_WARP_ID,
     stretch(channels: Channels, sampleRate: number, pieces: StretchPieces): Channels {

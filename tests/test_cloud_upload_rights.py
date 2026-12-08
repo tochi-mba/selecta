@@ -23,7 +23,7 @@ import pytest
 import sqlalchemy as sa
 from cloud_helpers import grant_hosted_media
 from cloud_party import ALICE, BOB, CAROL, auth
-from test_cloud_storage_fakes import FakeS3
+from support.cloud_storage_fakes import FakeS3
 
 from selecta import flags
 from selecta.flags.matching import Rule, RuleKind

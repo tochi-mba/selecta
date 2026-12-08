@@ -1,4 +1,4 @@
-// The Workers page's newer pieces (T-20261126-9d4d): the derived-files collector and alert mail,
+// The Workers page's newer pieces: the derived-files collector and alert mail,
 // each with what it means and what to do.
 import { render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';

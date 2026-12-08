@@ -2,6 +2,7 @@
 // helper (CloudApp's `api`), which adds the signed-in token and the X-Workspace-ID header, so this
 // file never builds headers itself. Bind it to the active workspace once with `businessApi`.
 
+import { jsonInit } from '../api';
 import type { Api } from '../cloud/api';
 import type {
   ActivityLine, Crate, CrateUse, NewVenue, OrgRecord, VenueChange, VenueRecord, Workspace, ZoneArchive, ZoneChange, ZoneRecord,
@@ -17,10 +18,6 @@ export class CrateInUseError extends Error {
 }
 
 const enc = encodeURIComponent;
-
-function json(method: string, body?: unknown): RequestInit {
-  return body === undefined ? { method } : { method, body: JSON.stringify(body) };
-}
 
 /** The server may answer `{venues: [...]}` or a bare list; accept both. */
 function list<T>(payload: unknown, key: string): T[] {
@@ -65,35 +62,35 @@ export function businessApi(api: Api, workspaceId: string) {
 
     listOrgs: async () => list<OrgRecord>(await call('/business/orgs'), 'orgs'),
     createOrg: async (body: { name: string; country?: string; legal_name?: string }) =>
-      one<OrgRecord>(await call('/business/orgs', json('POST', body)), 'org'),
+      one<OrgRecord>(await call('/business/orgs', jsonInit('POST', body)), 'org'),
     getOrg: async (orgId: string) => one<OrgRecord>(await call(`/business/orgs/${enc(orgId)}`), 'org'),
 
     listVenues: async () => list<VenueRecord>(await call('/business/venues'), 'venues'),
-    createVenue: async (body: NewVenue) => one<VenueRecord>(await call('/business/venues', json('POST', body)), 'venue'),
+    createVenue: async (body: NewVenue) => one<VenueRecord>(await call('/business/venues', jsonInit('POST', body)), 'venue'),
     getVenue: async (venueId: string) => one<VenueRecord>(await call(`/business/venues/${enc(venueId)}`), 'venue'),
     updateVenue: async (venueId: string, change: VenueChange) =>
-      one<VenueRecord>(await call(`/business/venues/${enc(venueId)}`, json('PATCH', change)), 'venue'),
+      one<VenueRecord>(await call(`/business/venues/${enc(venueId)}`, jsonInit('PATCH', change)), 'venue'),
     archiveVenue: async (venueId: string, when?: 'now' | 'closing') =>
-      one<VenueRecord>(await call(`/business/venues/${enc(venueId)}/archive`, json('POST', when ? { when } : {})), 'venue'),
+      one<VenueRecord>(await call(`/business/venues/${enc(venueId)}/archive`, jsonInit('POST', when ? { when } : {})), 'venue'),
     /** The venue's 90-day activity log, newest first. */
     venueActivity: async (venueId: string) =>
       list<ActivityLine>(await call(`/business/venues/${enc(venueId)}/activity`), 'activity'),
 
     listZones: async (venueId: string) => list<ZoneRecord>(await call(`/business/zones${venueQuery(venueId)}`), 'zones'),
     createZone: async (venueId: string, name: string) =>
-      one<ZoneRecord>(await call('/business/zones', json('POST', { venue_id: venueId, name })), 'zone'),
+      one<ZoneRecord>(await call('/business/zones', jsonInit('POST', { venue_id: venueId, name })), 'zone'),
     updateZone: async (zoneId: string, change: ZoneChange) =>
-      one<ZoneRecord>(await call(`/business/zones/${enc(zoneId)}`, json('PATCH', change)), 'zone'),
+      one<ZoneRecord>(await call(`/business/zones/${enc(zoneId)}`, jsonInit('PATCH', change)), 'zone'),
     archiveZone: async (zoneId: string, archive: ZoneArchive) =>
-      one<ZoneRecord>(await call(`/business/zones/${enc(zoneId)}/archive`, json('POST', archive)), 'zone'),
+      one<ZoneRecord>(await call(`/business/zones/${enc(zoneId)}/archive`, jsonInit('POST', archive)), 'zone'),
 
     listCrates: async (venueId?: string | null) => list<Crate>(await call(`/business/crates${venueQuery(venueId)}`), 'crates'),
     createCrate: async (name: string, venueId?: string | null) =>
-      one<Crate>(await call('/business/crates', json('POST', venueId ? { name, venue_id: venueId } : { name })), 'crate'),
+      one<Crate>(await call('/business/crates', jsonInit('POST', venueId ? { name, venue_id: venueId } : { name })), 'crate'),
     getCrate: async (crateId: string, venueId?: string | null) =>
       one<Crate>(await call(`/business/crates/${enc(crateId)}${venueQuery(venueId)}`), 'crate'),
     setCrateSongs: async (crateId: string, songIds: string[]) =>
-      one<Crate>(await call(`/business/crates/${enc(crateId)}/songs`, json('PUT', { song_ids: songIds })), 'crate'),
+      one<Crate>(await call(`/business/crates/${enc(crateId)}/songs`, jsonInit('PUT', { song_ids: songIds })), 'crate'),
     /** Deletes a crate, or throws `CrateInUseError` naming every place that still uses it. */
     deleteCrate: async (crateId: string): Promise<void> => {
       try {

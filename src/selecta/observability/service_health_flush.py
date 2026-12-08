@@ -142,7 +142,7 @@ class Flusher:
                                {"process_id": self.process_id, "span": span, "start": start,
                                 "data": data, "updated_at": now},
                                ("process_id", "span", "start"), ("data", "updated_at"))
-            except Exception:  # noqa: BLE001 - a flush must never take the process down
+            except Exception:  # a flush must never take the process down
                 log.debug("Couldn't write the service health counts", exc_info=True)
                 return False
             self.recorder.written(now)

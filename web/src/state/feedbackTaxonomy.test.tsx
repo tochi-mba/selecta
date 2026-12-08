@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { ApiError, problemKind } from '../api';
 import { Status, StatusKind } from '../ui/controls';
 
-// SF-0232-01: success, pending, blocked, failed and conflict are distinct states, each with its own
+// Success, pending, blocked, failed and conflict are distinct states, each with its own
 // words and its own mark (never colour alone), and a server conflict is never read as a failure.
 // The full inventory is in docs/engineering/flow-cross-cutting.md.
 

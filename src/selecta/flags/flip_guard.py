@@ -1,4 +1,4 @@
-"""The release-gate check that refuses turning `cloud.local_first` default on (BF-0467-01).
+"""The release-gate check that refuses turning `cloud.local_first` default on.
 
 ADR-0467 step 5: the default flips only after the grandfather rule exists, is verified against
 the detection query, and the ADR-0466 release-critical gates are green; the refusal names what is
@@ -73,7 +73,7 @@ def _is_grant(rule: Rule) -> bool:
     )
 
 
-def _is_catch_all_off(rule: Rule) -> bool:
+def is_catch_all_off(rule: Rule) -> bool:
     """A zero-percent percentage rule with no segment conditions: matches every context and
     answers off, so every account the grants did not name gets no hosted media."""
     return (
@@ -102,7 +102,7 @@ def check_flip(
     `grandfather_missing` is the audit's missing workspace ids
     (`hosted_coexistence.grandfather.audit_grandfather_rules(...).missing`), so a marker recorded
     before a later miss still refuses. Empty means the flip may proceed - subject, always, to the
-    owner's recorded decision (BF-0467-06)."""
+    owner's recorded decision."""
     refusals: list[str] = []
 
     states = flags.effective() if flags_effective is None else flags_effective
@@ -138,7 +138,7 @@ def check_flip(
         )
     hosted = flags.registry().get(HOSTED_MEDIA)
     closed_by_default = hosted is not None and not hosted.rules_default
-    if not closed_by_default and (not enabled or not _is_catch_all_off(enabled[-1])):
+    if not closed_by_default and (not enabled or not is_catch_all_off(enabled[-1])):
         refusals.append(
             f"the last enabled rule for {HOSTED_MEDIA} is not a catch-all off rule (a percentage"
             " rule at 0 percent with no segment conditions): unmatched accounts would keep"
@@ -207,9 +207,9 @@ def check_flip_now(
     )
 
 
-# --- Dashboards before percentage (BF-0467-04) ---------------------------------------------------
+# --- Dashboards before percentage ---------------------------------------------------
 #
-# ADR-0467 step 4 (percentage) may begin only once the per-mode cost dashboard (BF-0464-05) and an
+# ADR-0467 step 4 (percentage) may begin only once the per-mode cost dashboard and an
 # error-rate view per flag cohort exist and are watched. The check below refuses any rule change
 # that raises `cloud.local_first`'s highest percentage above what is saved now, until:
 #

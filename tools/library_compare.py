@@ -46,7 +46,9 @@ def columns(conn: sqlite3.Connection) -> dict[str, list[str]]:
 def fingerprint(conn: sqlite3.Connection, table: str, names: list[str]) -> tuple[int, str]:
     """The table's row count and a hash of its rows over `names`, in any row order."""
     listed = ", ".join(f'"{name}"' for name in names)
-    rows = sorted(repr(tuple(row)) for row in conn.execute(f'SELECT {listed} FROM "{table}"'))
+    # names come from the database's own schema
+    query = f'SELECT {listed} FROM "{table}"'  # noqa: S608
+    rows = sorted(repr(tuple(row)) for row in conn.execute(query))
     return len(rows), hashlib.sha256("\n".join(rows).encode()).hexdigest()
 
 

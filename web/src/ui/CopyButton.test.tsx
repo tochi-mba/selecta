@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { COPIED_MS, COPY_REFUSED, CopyButton } from './CopyButton';
 import { clearToasts, Toaster } from './toasts';
 
-/** T-20261125-ceb9: one copy action, which says it copied only after the clipboard really took it. */
+/** One copy action, which says it copied only after the clipboard really took it. */
 
 function clipboard(writeText: ((text: string) => Promise<void>) | undefined) {
   Object.defineProperty(navigator, 'clipboard', { configurable: true, value: writeText ? { writeText } : undefined });

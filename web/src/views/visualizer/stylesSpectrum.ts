@@ -1,4 +1,4 @@
-import { WAVE_POINTS } from './features';
+import { WAVE_POINTS } from '../../feel/musicFeatures';
 import { cap, colour, hash, resample, smoothLine, type Painter } from './kit';
 
 function fillCapsule(

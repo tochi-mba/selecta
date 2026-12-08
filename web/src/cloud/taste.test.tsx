@@ -1,9 +1,10 @@
+import type { Request } from '../api';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setAccountFeatures, setFlags } from '../flags';
 import { FavouriteHeart, OftenSkipped } from './FavouriteHeart';
 import { ListeningTracker } from './listeningTracker';
-import { connectTaste, isFavourite, LISTEN_BATCH, noteListening, readTaste, sendListening, setFavourite, tasteForMixes, waitingListening, type Request } from './taste';
+import { connectTaste, isFavourite, LISTEN_BATCH, noteListening, readTaste, sendListening, setFavourite, tasteForMixes, waitingListening } from './taste';
 import { ListeningSwitch, LucyRemembers } from './TasteSettings';
 
 // The member's taste in Cloud (cloud/taste.ts): read once, hearts that are true or absent,

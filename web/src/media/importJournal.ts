@@ -1,3 +1,5 @@
+import { openDatabase } from './idb';
+import { isQuota } from '../errors';
 import type { SongRegistration } from './importer';
 import { deleteDatabase, MEDIA_DB_PREFIX, StorageFullError } from './store';
 
@@ -16,7 +18,7 @@ import { deleteDatabase, MEDIA_DB_PREFIX, StorageFullError } from './store';
 // path inside the folder the member picked, and nothing in it is sent anywhere. Where IndexedDB
 // is missing or failing it keeps working in memory for this visit (`degraded`).
 
-export type JournalState = 'fingerprinted' | 'registered' | 'saved';
+type JournalState = 'fingerprinted' | 'registered' | 'saved';
 
 export type JournalRow = {
   /** `fileKey(...)`: relative path, size and last-modified time. */
@@ -47,25 +49,8 @@ export function fileKey(relativePath: string, size: number, lastModified: number
   return `${relativePath}\u0000${size}\u0000${lastModified}`;
 }
 
-function isQuota(error: unknown): boolean {
-  return typeof error === 'object' && error !== null && (error as { name?: string }).name === 'QuotaExceededError';
-}
-
 function openDb(name: string): Promise<IDBDatabase | null> {
-  try {
-    if (typeof indexedDB === 'undefined' || !indexedDB) return Promise.resolve(null);
-    const opening = indexedDB.open(name, JOURNAL_VERSION);
-    opening.onupgradeneeded = () => {
-      if (!opening.result.objectStoreNames.contains(FILES)) opening.result.createObjectStore(FILES, { keyPath: 'key' });
-    };
-    return new Promise((resolve) => {
-      opening.onsuccess = () => resolve(opening.result);
-      opening.onerror = () => resolve(null);
-      opening.onblocked = () => resolve(null);
-    });
-  } catch {
-    return Promise.resolve(null);
-  }
+  return openDatabase(name, JOURNAL_VERSION, { [FILES]: { keyPath: 'key' } });
 }
 
 function readAll(db: IDBDatabase): Promise<JournalRow[]> {

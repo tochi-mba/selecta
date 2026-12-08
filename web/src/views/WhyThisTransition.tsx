@@ -9,7 +9,7 @@ import { seamFamily } from '../ui/MusicObjects';
  * nothing that wasn't. GP-0249-05: whether it is planned or made, and what was asked for versus what
  * will play, is said once, by TransitionTruth under Up Next; this only adds the reasons.
  *
- * T-20261126-7a23 (flag `listen.why_first_blends`): for the first blends a device hears, Listen
+ * Flag `listen.why_first_blends`: for the first blends a device hears, Listen
  * shows this open under Up Next (`firstBlends`), led by one sentence a person who has never mixed
  * can follow; the measured detail stays one press away. After those blends it is the folded
  * details in DJ controls it always was. */
@@ -39,7 +39,7 @@ function tempoGap(a: number, b: number): number {
 export function whySentence(from: MixItem | undefined, into: MixItem): string {
   const seam = into.seam;
   const state = seam?.state;
-  // as on Listen (SF-0213-05): only a finished word move that did not fall back shares words
+  // as on Listen: only a finished word move that did not fall back shares words
   if (seam && state?.status === 'ready' && !state.fell_back && seamFamily(state.style) === 'words' && seam.settings.phrase) {
     return `Both songs sing “${seam.settings.phrase}”, so one hands over to the other on those words.`;
   }

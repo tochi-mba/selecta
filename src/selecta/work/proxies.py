@@ -22,8 +22,6 @@ makes them again.
 
 from __future__ import annotations
 
-import hashlib
-import json
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -33,6 +31,7 @@ import sqlalchemy as sa
 
 from selecta import persistence
 from selecta.hosted_limits import proxy_run_s
+from selecta.json_digest import json_digest
 from selecta.scheduling.policy import DEFAULT_URGENCY, Lane, inherited
 from selecta.storage.keys import original_key
 from selecta.storage.schema import assets
@@ -48,7 +47,7 @@ NEEDS = ("mix", "preview", "request")
 PROXY_VERSION = 2
 DIRECT_FORMATS = frozenset({"flac", "wav"})
 ANALYSIS_RATE = 44_100
-# Every playback file is made at the engine's rate, whatever the upload's (T-20261125-9144): seams
+# Every playback file is made at the engine's rate, whatever the upload's: seams
 # and cue points are at 44.1 kHz, so the player and the export (workers/export_join.py) read the
 # same samples rather than each resampling a 48 kHz file its own way. The rate is one of the
 # file's hashed inputs (`identity`), so a file already at 44.1 kHz keeps its key and is not made
@@ -78,7 +77,7 @@ def identity(source_sha256: str, sample_rate: int) -> tuple[dict, str]:
     """
     hashed = {"source_sha256": source_sha256, "sample_rate": sample_rate,
               "proxy_version": PROXY_VERSION, "codec": "flac", "bits": 24}
-    digest = hashlib.sha256(json.dumps(hashed, sort_keys=True).encode()).hexdigest()
+    digest = json_digest(hashed)
     made = provenance.build(
         inputs={"source": source_sha256},
         versions={"proxy": PROXY_VERSION},

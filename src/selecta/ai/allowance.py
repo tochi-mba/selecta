@@ -14,7 +14,7 @@ them:
 By default each plan answers every class on its own model (owner, 2026-11-24: Free on Haiku,
 Standard on Sonnet, Premium on Opus; `registry.DEFAULT_ROUTING`), so a class decides which
 allowance a turn counts against, not which model answers it. A build with `lucy.hybrid_routing`
-on routes by class as well (`registry.HYBRID_ROUTING`, ADR-0490 phase 4): quick turns on Haiku,
+on routes by class as well (`registry.HYBRID_ROUTING`, ADR-0490): quick turns on Haiku,
 everyday and planning turns on Sonnet, and Premium's deep plans on Opus, so a Premium account
 whose 25 deep plans are used steps down to planning on Sonnet (`STEP_DOWN`).
 
@@ -35,8 +35,8 @@ import sqlalchemy as sa
 from sqlalchemy.engine import Connection
 
 from selecta.ai.registry import RequestClass, Tier
-from selecta.ai.schema import ai_usage, insert_ignore
-from selecta.persistence import db_now, new_id
+from selecta.ai.schema import ai_usage
+from selecta.persistence import db_now, insert_ignore, new_id
 
 Q, E, P, D = (RequestClass(name) for name in ("quick", "everyday", "planning", "deep_plan"))
 
@@ -166,7 +166,7 @@ def try_start_turn(
         return TurnStart(False, bucket, month, 0, 0)
     _ensure_row(conn, workspace_id, month, bucket)
     # Whether a row changed is read from RETURNING, not `rowcount`, which psycopg can report as
-    # -1 (as `ai.schema.insert_ignore` found).
+    # -1 (as `persistence.insert_ignore` found).
     admitted = (
         conn.execute(
             sa.update(ai_usage)

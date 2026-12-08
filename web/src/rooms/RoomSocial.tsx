@@ -1,3 +1,5 @@
+import { errorText } from '../errors';
+import type { Api } from '../cloud/api';
 import { useEffect, useRef, useState } from 'react';
 import { useFlag } from '../flags';
 import { Action } from '../ui/controls';
@@ -20,9 +22,8 @@ export type SocialSettings = {
   screen_rounds: boolean; screen_reactions: boolean; screen_dedications: boolean; screen_recap: boolean;
 };
 export type SocialGroup = 'together' | 'rounds' | 'screen';
-export type SocialOn = { keeps: boolean; reactions: boolean; rounds: boolean; dedications: boolean; recap: boolean };
+type SocialOn = { keeps: boolean; reactions: boolean; rounds: boolean; dedications: boolean; recap: boolean };
 
-type Api = <T>(path: string, init?: RequestInit, workspaceId?: string) => Promise<T>;
 type Option = { song_id: number; votes: number; song?: { title?: string; artist?: string } | null };
 type Round = { round_id: string; state: string; closes_at: number; total: number; options: Option[]; winner?: { song_id?: number; song?: { title?: string } | null } | number | null };
 type Pulse = { now: number; round?: Round | null };
@@ -58,7 +59,7 @@ export function RoomSocial({ api, workspaceId, base, settings, on, screens, save
   save: (change: Partial<SocialSettings>, group: SocialGroup) => void;
   tell: (words: string, problem?: boolean) => void;
 }) {
-  // rooms.learn_from_guests: the host's choice exists only with its flag on (T-20261129-20f7)
+  // rooms.learn_from_guests: the host's choice exists only with its flag on
   const learnFlag = useFlag('rooms.learn_from_guests');
   const [open, setOpen] = useState<Round | null>(null);
   // seconds left, counted down here between reads so the host sees the same clock as the phones
@@ -111,7 +112,7 @@ export function RoomSocial({ api, workspaceId, base, settings, on, screens, save
   const start = async () => {
     try {
       await api(`${base}/rounds`, { method: 'POST', body: JSON.stringify({}) }, workspaceId);
-    } catch (problem) { tell((problem as Error).message || 'Couldn’t start a vote. Try again.', true); return; }
+    } catch (problem) { tell(errorText(problem) || 'Couldn’t start a vote. Try again.', true); return; }
     // The device that is playing offers the songs. It answers within a few seconds or not at all.
     const until = Date.now() + ANSWER_MS;
     while (live.current && Date.now() < until) {
@@ -126,7 +127,7 @@ export function RoomSocial({ api, workspaceId, base, settings, on, screens, save
       await api(`${base}/rounds/${encodeURIComponent(open.round_id)}/cancel`, { method: 'POST' }, workspaceId);
       setOpen(null);
       tell('Vote called off.');
-    } catch (problem) { tell((problem as Error).message || 'Couldn’t call off the vote.', true); }
+    } catch (problem) { tell(errorText(problem) || 'Couldn’t call off the vote.', true); }
   };
 
   const dedicated = asks.filter((ask) => ask.dedication);
@@ -135,7 +136,7 @@ export function RoomSocial({ api, workspaceId, base, settings, on, screens, save
       await api(`${base}/requests/${encodeURIComponent(requestId)}/dedication`, { method: 'DELETE' }, workspaceId);
       tell('Dedication cleared. The request stays.');
       onChanged();
-    } catch (problem) { tell((problem as Error).message || 'Couldn’t clear it. Try again.', true); }
+    } catch (problem) { tell(errorText(problem) || 'Couldn’t clear it. Try again.', true); }
   };
   const together = on.keeps || on.reactions || on.dedications || on.recap;
   const onScreen = screens > 0 && ((on.rounds && settings.rounds) || (on.reactions && settings.reactions) || (on.dedications && settings.dedications) || (on.recap && settings.recap));

@@ -1,5 +1,5 @@
-// Plan changes and the venue's own play-log export call their server routes (ADR-0447 BZ-0447-10,
-// -11; ADR-0449 BZ-0449-06).
+// Plan changes and the venue's own play-log export call their server routes (ADR-0447,
+// -11; ADR-0449).
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactElement } from 'react';

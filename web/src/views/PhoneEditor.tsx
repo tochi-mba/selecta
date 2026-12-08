@@ -1,3 +1,4 @@
+import { errorText } from '../errors';
 import { ReactNode, RefObject, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { ApiError, type MixItem } from '../api';
 import { flagOn } from '../flags';
@@ -17,7 +18,7 @@ import { feelOn } from '../feel/root';
 import { DrawnTick } from './feelPieces';
 import './phoneEditor.css';
 
-export type PhoneEditorProps = {
+type PhoneEditorProps = {
   layout: Exclude<EditorLayout, 'classic'>;
   mix: MixItem[];
   keys: string[];
@@ -104,7 +105,7 @@ export function PhoneEditor(props: PhoneEditorProps) {
       await work();
     } catch (error) {
       const refused = error instanceof ApiError && error.status > 0 && error.status < 500;
-      setFailed({ words: (error as Error).message, retry: refused ? null : () => send(work) });
+      setFailed({ words: errorText(error), retry: refused ? null : () => send(work) });
     } finally {
       setSending((count) => count - 1);
     }

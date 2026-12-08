@@ -62,6 +62,7 @@ from selecta.flags.rules import RulesCache
 from selecta.identity import accounts as identity_accounts
 from selecta.identity import music_storage, music_storage_routes, request_scope
 from selecta.identity import routes as identity_routes
+from selecta.identity.route_access import principal_of
 from selecta.identity.tokens import (
     Claims,
     JwksUnavailable,
@@ -415,9 +416,12 @@ def create_cloud_app(
             detail = refused.detail if isinstance(refused.detail, dict) else {}
             if refused.status_code == 403 and detail.get("code") in {"flag_off", "plan_required"}:
                 return JSONResponse({"detail": detail}, status_code=403)
-            if refused.status_code == 404 and detail.get("code") == "workspace_not_found":
-                if (request.method, request.url.path) not in _SELF_ONLY_ROUTES:
-                    return JSONResponse({"detail": detail}, status_code=404)
+            if (
+                refused.status_code == 404
+                and detail.get("code") == "workspace_not_found"
+                and (request.method, request.url.path) not in _SELF_ONLY_ROUTES
+            ):
+                return JSONResponse({"detail": detail}, status_code=404)
         with flags.bound(answers), request_scope.kept(**kept):
             return await call_next(request)
 
@@ -526,7 +530,7 @@ def create_cloud_app(
         # threads (as /api/status above); the migrations it compares with are read once.
         try:
             state, applied = await asyncio.to_thread(schema_state, engine)
-        except Exception:
+        except Exception:  # noqa: BLE001 - any database fault reads as not ready
             return JSONResponse({"status": "not_ready", "reason": "database_unavailable"}, 503)
         if state == "behind":
             return JSONResponse(
@@ -544,9 +548,7 @@ def create_cloud_app(
         """Stream this workspace's durable outbox events; reconnect with Last-Event-ID."""
         if after < 0:
             raise HTTPException(status_code=400, detail={"code": "invalid_event_cursor"})
-        principal = await asyncio.to_thread(
-            _principal, engine, claims, request.headers.get("x-workspace-id")
-        )
+        principal = await asyncio.to_thread(principal_of, _principal, engine, request, claims)
         cursor_header = request.headers.get("last-event-id")
         if cursor_header:
             try:
@@ -573,7 +575,7 @@ def create_cloud_app(
                     .limit(100)
                 )
                 batch = [dict(row._mapping) for row in rows]
-                # ADR-0443 BZ-0443-09: a person scoped to some venues never hears another
+                # ADR-0443: a person scoped to some venues never hears another
                 # venue's zone events; hidden rows still move the replay cursor.
                 from selecta.business.event_scope import zone_filter
 
@@ -660,7 +662,7 @@ def create_cloud_app(
         claims: Claims = Depends(current_claims),
     ):
         snapshot = rule_snapshot()
-        principal = _principal(engine, claims, request.headers.get("x-workspace-id"))
+        principal = principal_of(_principal, engine, request, claims)
         with transaction(engine, principal.workspace.id) as conn:
             entitlement = stripe_sync.effective_entitlement(conn, principal.workspace.id)
             plan = plans.plan_for(entitlement.plan_id, entitlement.plan_version)
@@ -715,7 +717,7 @@ def create_cloud_app(
             },
             "lucy": {"tier": meters.lucy_tier(plan)},
             "features": decisions.snapshot(),
-            # BF-0455-03: the decided Cloud experience, so the web shell renders from one answer.
+            # The decided Cloud experience, so the web shell renders from one answer.
             "experience": {
                 "local_first": decisions.snapshot().get("cloud.local_first") is not False,
                 "hosted": hosted,
@@ -733,7 +735,7 @@ def create_cloud_app(
         claims: Claims = Depends(current_claims),
     ):
         snapshot = rule_snapshot()
-        principal = _principal(engine, claims, request.headers.get("x-workspace-id"))
+        principal = principal_of(_principal, engine, request, claims)
         with transaction(engine, principal.workspace.id) as conn:
             entitlement = stripe_sync.effective_entitlement(conn, principal.workspace.id)
             plan = plans.plan_for(entitlement.plan_id, entitlement.plan_version)
@@ -775,7 +777,7 @@ def create_cloud_app(
         claims: Claims = Depends(current_claims),
     ):
         snapshot = rule_snapshot()
-        principal = _principal(engine, claims, request.headers.get("x-workspace-id"))
+        principal = principal_of(_principal, engine, request, claims)
         with transaction(engine, principal.workspace.id) as conn:
             entitlement = stripe_sync.effective_entitlement(conn, principal.workspace.id)
             plan = plans.plan_for(entitlement.plan_id, entitlement.plan_version)
@@ -853,7 +855,7 @@ def create_cloud_app(
     local_media_routes.install_routes(
         app, engine=engine, current_claims=current_claims, principal_for=_principal
     )
-    # Portable recipes over that catalogue (BF-0462-05); refused while cloud.local_media is off.
+    # Portable recipes over that catalogue; refused while cloud.local_media is off.
     local_recipe_routes.install_routes(
         app, engine=engine, current_claims=current_claims, principal_for=_principal
     )
@@ -971,12 +973,12 @@ def create_cloud_app(
     # The staff console, its controls, unit economics and the work queue read (admin.wiring).
     admin_wiring.install(app, engine=engine, current_claims=current_claims,
                          emergency_cache=emergency_cache, rule_cache=rule_cache)
-    # Business pricing behind business.signups, and the release-gate readout (BZ-0441, BZ-0454).
+    # Business pricing behind business.signups, and the release-gate readout.
     business_rollout_routes.install_routes(
         app, engine=engine, current_claims=current_claims, principal_for=_principal,
         rules=rule_cache,
     )
-    # The Labs opening for browser-first Cloud (BF-0467-05).
+    # The Labs opening for browser-first Cloud.
     local_first_labs_routes.install_routes(
         app, engine=engine, current_claims=current_claims, principal_for=_principal,
         rules=rule_cache,

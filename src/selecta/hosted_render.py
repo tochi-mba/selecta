@@ -10,7 +10,7 @@ For an account with the `cloud.hosted_media` grant (ADR-0456), `cloud.hosted_ren
   reason, with totals and a time estimate (from this workspace's own finished jobs) only while
   something is moving.
 - **Server mixes.** `plan_mix` orders the analysed songs with the local planner
-  (`planner.beam.plan_set`), each recording once (`one_per_recording`: copies and versions of
+  (`planner_core.beam.plan_set`), each recording once (`one_per_recording`: copies and versions of
   one song are planned once), and its planned move per hand-off. `mix_state` then asks for what the
   mix needs: each song's lossless playback file (`work.proxies.prepare`, the same `play.proxy`
   the player uses) and a `seam.render` per hand-off once both analyses exist, with the planned
@@ -41,6 +41,7 @@ from sqlalchemy.engine import Connection, Engine
 
 from selecta import hosted_brain, hosted_caps, hosted_limits, hosted_refresh, hosted_status
 from selecta.config import ANALYSIS_KEY_VERSION
+from selecta.json_digest import json_digest
 from selecta.persistence import db_now, transaction
 from selecta.scheduling.policy import Lane
 from selecta.seam_kinds import RENDER_VERSION
@@ -62,15 +63,11 @@ URL_TTL_S = 900
 FIRST_GUESS_S = {ANALYSE: 20.0}
 
 
-def _hash(payload: dict[str, Any]) -> str:
-    # The worker's own rule (engine_handlers._hash), so a lookup finds what it published.
-    return hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
-
 
 def analysis_hash(sha256: str) -> str:
     """A song's hosted analysis, filed under the pinned `ANALYSIS_KEY_VERSION`: a newer analysis
     replaces an older one in place (`prepare_songs`)."""
-    return _hash({"source_sha256": sha256, "analysis": ANALYSIS_KEY_VERSION})
+    return json_digest({"source_sha256": sha256, "analysis": ANALYSIS_KEY_VERSION})
 
 
 def seam_hash(a_sha256: str, b_sha256: str, style: str | None,
@@ -79,7 +76,7 @@ def seam_hash(a_sha256: str, b_sha256: str, style: str | None,
     the hash is exactly the older one, so every seam made before stays found. The analysis is
     named by its pinned key version (`config.ANALYSIS_KEY_VERSION`, the worker's rule too): an
     analysis refreshed in place keeps its beats, so its seams stay right and stay found."""
-    return _hash(
+    return json_digest(
         {"a": a_sha256, "b": b_sha256, "style": style, "analysis": ANALYSIS_KEY_VERSION,
          "render": RENDER_VERSION, **(core or {})}
     )
@@ -437,7 +434,7 @@ def on_upload_accepted(engine: Engine, work: Work, workspace_id: str, asset_id: 
     """An accepted upload's analysis job. Never raises: an upload is accepted either way."""
     try:
         prepare_songs(engine, work, workspace_id, [asset_id], created_by=created_by)
-    except Exception:  # noqa: BLE001 - the upload stands; Library's prepare picks it up again
+    except Exception:  # the upload stands; Library's prepare picks it up again
         import logging
 
         logging.getLogger(__name__).exception("Hosted analysis for %s not queued", asset_id)
@@ -582,7 +579,7 @@ def title_artist(display_name: str | None) -> tuple[str, str]:
 
 
 def one_per_recording(ready: Sequence[tuple[dict, Any]]) -> list[tuple[dict, Any]]:
-    """The first upload of each recording, in upload order (to-do T-20261125-ed08).
+    """The first upload of each recording, in upload order.
 
     The duplicate-songs rule of the local catalogue (ADR-0469 amendment 2,
     `local_media.versions`): identical bytes are always one recording; a different file is the
@@ -644,7 +641,7 @@ def plan_mix(engine: Engine, workspace_id: str, read_object: Callable[[str, Path
     kept (`hosted_facts`, `cloud.brain`), and with `cloud.hosted_brain` the order is the planner
     core's from those facts (`hosted_brain.plan_order`) whenever it can plan one."""
     from selecta import flags, hosted_facts
-    from selecta.planner.beam import plan_set
+    from selecta.planner_core.beam import plan_set
     from selecta.workers.analysis_file import song_from_analysis
 
     with transaction(engine, workspace_id) as conn:
@@ -734,8 +731,7 @@ def gain_db(loudness: tuple[float, float] | None) -> float:
     given positive gain can't clip. A near-silent file (a loudness of -70 LUFS, a peak of -60 dB)
     would ask for over 50 dB of gain; the level is held inside `GAIN_RANGE_DB`, the range an
     export accepts, so such a song plays at most 24 dB up and its mix can still be exported. A
-    silent one, whose loudness measures minus infinity, plays at 0, as on a device
-    (T-20261204-c3e4)."""
+    silent one, whose loudness measures minus infinity, plays at 0, as on a device."""
     from selecta.analysis.song import level_db  # the source's own rule and range (C16)
 
     if loudness is None:
@@ -790,7 +786,7 @@ def _seam_spec(workspace_id: str, a: dict, b: dict, move: str | None, lane, crea
 
     sa_, sb = side(a, a["analysis_key"]), side(b, b["analysis_key"])
     core = None
-    ctx = mix_context if mix_context else None
+    ctx = mix_context or None
     tone = ""
     if facts is not None:
         from selecta.hosted_context import tone_part
@@ -892,7 +888,7 @@ def mix_state(engine: Engine, work: Work, workspace_id: str, order: Sequence[dic
                              facts=facts)
     with transaction(engine) as system:
         # the other accounts' work on the pool, which the workspace's own read cannot see: only
-        # how many jobs each has reaches the estimate (hosted_estimate, T-20261125-7aac)
+        # how many jobs each has reaches the estimate (hosted_estimate)
         others = hosted_estimate.others_on_pool(system, "cpu-heavy", workspace_id)
     with transaction(engine, workspace_id) as conn:
         # after the jobs above are made, so they count; hand-offs still waiting for analysis

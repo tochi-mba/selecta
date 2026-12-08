@@ -12,7 +12,16 @@ from dataclasses import dataclass, field
 
 import pytest
 from cloud_party import CAROL
-from test_lucy_cloud_ops import LIBRARY, Turn, a_mix, cloud, run, songs, step, turn  # noqa: F401
+from support.lucy_cloud_ops import (
+    LIBRARY,
+    Turn,
+    a_mix,
+    fixture_cloud,  # noqa: F401
+    run,
+    songs,
+    step,
+    turn,
+)
 
 from selecta.lucy import cloud_cards, cloud_facts_ops, cloud_ops, cloud_port
 from selecta.lucy.core import cards
@@ -28,8 +37,6 @@ FOR_THE_MODEL = re.compile(
     re.IGNORECASE,
 )
 """What a sentence written for the model can hold, and one for a person never does."""
-EM_DASH = chr(0x2014)
-"""Never in anything a person reads."""
 
 
 @dataclass
@@ -151,14 +158,13 @@ def test_the_two_sentences_written_here_are_plain_too():
                   cloud_facts_ops.NO_FACTS_PERSON, cloud_ops.SHOWN.person,
                   cloud_ops.NO_MIX.person):
         assert not FOR_THE_MODEL.search(words), words
-        assert EM_DASH not in words
 
 
 # Every sentence the operations can put on a card ---------------------------------------------
 
 
 def test_every_notice_and_refusal_of_the_cloud_operations_has_plain_words_for_the_card(
-        cloud):  # noqa: F811
+        cloud):
     ids = songs(cloud, CAROL, [*LIBRARY, ("Black Coffee", "Someone")])
     cloud.client.post("/api/local-media/songs/never", headers={
         "Authorization": f"Bearer {CAROL}", "Origin": "https://app.test"},
@@ -223,7 +229,6 @@ def test_every_notice_and_refusal_of_the_cloud_operations_has_plain_words_for_th
     for name, made, _raw in seen:
         for words in sentences(made):
             assert not FOR_THE_MODEL.search(words), (name, words)
-            assert EM_DASH not in words
     # the model still gets its own guidance, which the card leaves out
     told = {name: raw for name, _made, raw in seen}
     assert "Use proposals.new to make one." in told["none"]["error"]
@@ -232,7 +237,7 @@ def test_every_notice_and_refusal_of_the_cloud_operations_has_plain_words_for_th
     assert "one name per entry of queries" in told["halves"]["notices"][0]
 
 
-def test_a_turn_that_keeps_no_words_is_not_asked_to(cloud):  # noqa: F811
+def test_a_turn_that_keeps_no_words_is_not_asked_to(cloud):
     """The ops tests' own `Turn` has nowhere to keep them, and its steps run as before."""
     songs(cloud, CAROL, LIBRARY)
     one = turn(cloud, CAROL)

@@ -6,7 +6,7 @@ import { SongDetails } from './SongDetails';
 
 // A device-music Cloud library (analysedHere false): a song the account has measured shows its
 // tempo and key and can be corrected; "Is it music?" is the member's own mark, kept by the
-// account (T-20261126-3f92); a song nobody has measured has no tempo and key to correct.
+// account; a song nobody has measured has no tempo and key to correct.
 
 const song = (more: Partial<LibrarySong> = {}): LibrarySong => ({
   id: 9, artist: 'Example Artist', title: 'Example Song', genre: null, duration: 200, bpm: 120, camelot: '8A',

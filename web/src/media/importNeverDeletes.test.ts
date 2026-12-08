@@ -3,7 +3,8 @@ import { runImport } from './importer';
 import type { TagReader } from './importer';
 import type { DirectoryHandleLike, FileHandleLike } from './store';
 import { MediaStore } from './store';
-import { bytesFile, captureRequest, fakeDirectory, fakeHandle } from './testFixtures';
+import { bytesFile, captureRequest, fakeDirectory, fakeHandle } from '../test/mediaFixtures';
+import { fs, SOURCE } from '../test/sheets';
 
 // BF-0458-06 (ADR-0458): source files are proven untouched. The import path is importer.ts,
 // identity.ts (hashing), tags.ts (reading display tags) and MediaStore.put; nothing on it may delete, move, rename, truncate or
@@ -11,10 +12,8 @@ import { bytesFile, captureRequest, fakeDirectory, fakeHandle } from './testFixt
 // run time with handles that record every member reached on them during a whole import.
 
 // Same disk access as importBoundaries.test.ts.
-const node = (globalThis as unknown as { process: { cwd(): string; getBuiltinModule(id: string): unknown } }).process;
-const fs = node.getBuiltinModule('node:fs') as { readFileSync(path: string, encoding: 'utf8'): string };
-const source = (name: string) => fs.readFileSync(`${node.cwd()}/src/media/${name}`, 'utf8');
-const cloudSource = (name: string) => fs.readFileSync(`${node.cwd()}/src/cloud/${name}`, 'utf8');
+const source = (name: string) => fs.readFileSync(`${SOURCE}media/${name}`, 'utf8');
+const cloudSource = (name: string) => fs.readFileSync(`${SOURCE}cloud/${name}`, 'utf8');
 /** Every call that could change or remove a file or directory the member owns. */
 const DESTRUCTIVE = /\b(removeEntry|remove|move|rename|unlink|rm|rmdir|truncate|createWritable|createSyncAccessHandle|write|deleteFile|deleteEntry)\s*\(/g;
 
@@ -35,18 +34,19 @@ describe('the import path never deletes or moves a member file', () => {
     expect(code(source('artStore.ts')).match(DESTRUCTIVE) ?? []).toEqual(['write(', 'write(', 'write(']);
     expect(code(source('artStore.ts'))).toMatch(/async function write\(key: string, row: ArtRow\)[^]*?transaction\.objectStore\(ART\)\.put\(row, key\)/);
     expect([...new Set([...code(source('art.ts')).matchAll(/from '([^']+)'/g)].map((found) => found[1]))].sort()).toEqual(['../flags', './artStore', './artWorker', './breathe', './tags']);
-    // The importer reaches only identity, the tag reader and the store (never a file-system helper).
+    // The importer reaches only identity, the tag reader and the store (never a file-system helper);
+    // ../api, ../errors and ../ids are the JSON request shape, error words and byte text.
     expect([...code(source('tags.ts')).matchAll(/from '([^']+)'/g)]).toEqual([]);
     const imports = [...code(source('importer.ts')).matchAll(/from '([^']+)'/g)].map((found) => found[1]);
-    expect([...new Set(imports)].sort()).toEqual(['../flags', './art', './audioIdentity', './fingerprints', './identity', './importJournal', './journalledImport', './store', './tags']);
+    expect([...new Set(imports)].sort()).toEqual(['../api', '../errors', '../flags', './art', './audioIdentity', './fingerprints', './identity', './importJournal', './journalledImport', './store', './tags']);
     // the audio id (library.audio_identity) reads the file once beside its hash
     const audio = [...code(source('audioIdentity.ts')).matchAll(/from '([^']+)'/g)].map((found) => found[1]);
-    expect([...new Set(audio)].sort()).toEqual(['./breathe', './identity']);
+    expect([...new Set(audio)].sort()).toEqual(['../ids', './breathe', './identity']);
     const journalled = [...code(source('journalledImport.ts')).matchAll(/from '([^']+)'/g)].map((found) => found[1]);
     // the tag reader's version (TAGS_READ) is the only thing it takes from tags.ts, checked above
-    expect([...new Set(journalled)].sort()).toEqual(['./identity', './importJournal', './importer', './store', './tags']);
+    expect([...new Set(journalled)].sort()).toEqual(['../errors', '../ids', './identity', './importJournal', './importer', './store', './tags']);
     const journal = [...code(source('importJournal.ts')).matchAll(/from '([^']+)'/g)].map((found) => found[1]);
-    expect([...new Set(journal)].sort()).toEqual(['./importer', './store']);
+    expect([...new Set(journal)].sort()).toEqual(['../errors', './idb', './importer', './store']);
   });
 
   it('keeps the store\'s only file removal inside its own OPFS cache, never on a member handle', () => {
@@ -140,7 +140,7 @@ describe('uploading and cloud only never touch a member file', () => {
   it('touches nothing but read members on any handle during a whole upload and its undo', async () => {
     const { bindUploadQueue, endUploadQueue, startUpload, uploadSnapshot } = await import('../cloud/cloudUploadQueue');
     const { playFromThisDeviceAgain } = await import('../cloud/cloudOnly');
-    const { fakeUploadServer } = await import('../cloud/testUploadServer');
+    const { fakeUploadServer } = await import('../test/uploadServer');
     const reached: string[] = [];
     const READ = new Set(['kind', 'name', 'getFile', 'queryPermission', 'requestPermission', 'state', 'then', 'constructor', 'toJSON']);
     const watched = <T extends object>(target: T, label: string): T => new Proxy(target, {

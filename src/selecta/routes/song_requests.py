@@ -284,13 +284,13 @@ def add_routes(app, ctx) -> None:
                     needs_approval=not approved,
                     route=_route(plan["songs"], songs),
                 )
-                request_offers[signature] = dict(
-                    request_id=row["id"],
-                    plan=plan,
-                    items=items,
-                    seams=seam_requests,
-                    expires=now_time + 15,
-                )
+                request_offers[signature] = {
+                    "request_id": row["id"],
+                    "plan": plan,
+                    "items": items,
+                    "seams": seam_requests,
+                    "expires": now_time + 15,
+                }
             request_asks.clear()
             request_asks.update(asks)
             only_what_requests_need()

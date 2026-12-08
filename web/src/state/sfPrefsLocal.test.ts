@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { prefs, reloadPrefs, setPrefs } from './prefs';
 
-// SF-0238-04: theme and motion live only in this browser. With no network at all they still save,
+// Theme and motion live only in this browser. With no network at all they still save,
 // survive a reload, and never ask the server for anything.
 describe('SF-0238-04 theme and motion stay on this machine', () => {
   afterEach(() => {

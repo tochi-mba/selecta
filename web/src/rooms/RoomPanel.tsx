@@ -1,5 +1,8 @@
+import { errorText } from '../errors';
+import type { Api } from '../cloud/api';
 import { useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { Action, Menu, Problem, Skeleton, Status } from '../ui/controls';
+import { Action, Menu, Problem, Status } from '../ui/controls';
+import { Skeleton } from '../ui/Skeleton';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { countOf, ELLIPSIS } from '../ui/format';
 import { Icon } from '../ui/Icon';
@@ -7,7 +10,8 @@ import { MenuItem, VisuallyHidden } from '../ui/primitives';
 import { showProblem, showToast } from '../ui/toasts';
 import { useVisiblePoll } from '../ui/useVisiblePoll';
 import { startMixWith } from '../views/BrowserRequests';
-import { playingNow, RequestsContext, stageOf } from '../views/Requests';
+import { RequestsContext } from '../views/Requests';
+import { playingNow, stageOf } from '../views/requestWords';
 import { groupGuests, guestPresence, presenceChanges, screenPresence } from './presence';
 import type { LimitBounds } from './RoomLimits';
 import { RoomRequests, type RoomRequestsMix } from './RoomRequests';
@@ -54,7 +58,6 @@ import '../cloud/connection.css';
 // and says plainly that the free room is used and which plan has Rooms. With the flag off the
 // server says none of this and the page is exactly as it was.
 
-type Api = <T>(path: string, init?: RequestInit, workspaceId?: string) => Promise<T>;
 type Item = RoomAsk & { status: string };
 type Guest = { id: string; nickname: string; status: string; joined_at?: number; last_seen_at?: number; online?: boolean };
 type Screen = { id: string; label: string; paired_at: number | null; last_seen_at: number | null; online: boolean };
@@ -87,7 +90,7 @@ const JUST_JOINED_S = 15;
 
 export function RoomPanel({ api, workspaceId, locked, pastRecaps = false, votesOn = true, displayOn = true, playHereOn = true, freshOnly = false, origin = window.location.origin, onPlans }: {
   api: Api; workspaceId: string; locked?: string; votesOn?: boolean; displayOn?: boolean; playHereOn?: boolean; origin?: string;
-  /** A plan without Rooms keeps the totals of the rooms it hosted (T-20261129-2b49): true when
+  /** A plan without Rooms keeps the totals of the rooms it hosted: true when
    * `rooms.recap` is off only because the plan locks Rooms (the account names its plan). */
   pastRecaps?: boolean;
   /** ADR-0422 (rooms.nickname_confirm): a poll that overlapped one of the host's own changes is dropped. */
@@ -164,7 +167,7 @@ export function RoomPanel({ api, workspaceId, locked, pastRecaps = false, votesO
       setPanel(answer.room); setFirst(answer.first_free ?? null); setLoaded(true); setLoadError('');
       // the Requests drawer and this page list the same requests from this one read
       noteRoom(answer.room);
-    } catch (problem) { setLoadError((problem as Error).message || 'Check your connection.'); setLoaded(true); }
+    } catch (problem) { setLoadError(errorText(problem) || 'Check your connection.'); setLoaded(true); }
   }, [api, workspaceId, freshOnly]);
   // A plan without Rooms still reads the current room: a host who downgraded mid-party keeps the
   // room that is open until it ends (the server lets every route after opening through)
@@ -186,7 +189,7 @@ export function RoomPanel({ api, workspaceId, locked, pastRecaps = false, votesO
       // the shell's room session (useRoomSession) hears at once that the room opened, changed or ended
       window.dispatchEvent(new Event(ROOM_EVENT));
       return true;
-    } catch (problem) { showProblem((problem as Error).message || 'That didn’t work. Try again.'); return false; }
+    } catch (problem) { showProblem(errorText(problem) || 'That didn’t work. Try again.'); return false; }
   };
 
   const link = panel?.join_path ? `${origin}${panel.join_path}` : '';
@@ -250,7 +253,7 @@ export function RoomPanel({ api, workspaceId, locked, pastRecaps = false, votesO
     // the free room is used: its totals stay, and the form that would open another gives way
     // to the plain line about it
     const start = used || <RoomStart api={api} workspaceId={workspaceId} offline={offline ?? ''} free={first?.state === 'available' ? first : null} tier={tier} open={(name, roomSettings) => act('/rooms', { method: 'POST', body: JSON.stringify({ name, settings: roomSettings ?? {} }) }, opened(name)).then((ok) => { if (ok) setJustOpened(true); return ok; })} />;
-    // T-20261130-60e7 (listen.mix_recap): the room that ended in this visit, in the blends heard
+    // listen.mix_recap: the room that ended in this visit, in the blends heard
     // here while it was open, with the measurements of the mix that played them
     const ended = lastRoom.current || lastRoomClosed();
     const played = ended ? <MixRecapCard kind="room" mix={requests?.playback?.mix ?? []} heard={blendsInRoom(ended, blendsThisVisit())} /> : null;

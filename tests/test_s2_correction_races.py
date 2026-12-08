@@ -4,11 +4,10 @@ from __future__ import annotations
 
 import threading
 
-from fastapi.testclient import TestClient
-from test_folder_relink import _library
+from support.desktop_api import desktop_client
+from support.folder_relink import _library
 
 from selecta import db
-from selecta.api import create_app
 from selecta.config import ANALYSIS_VERSION, Settings
 from selecta.library.relink import commit_relink, preview_relink
 
@@ -27,7 +26,7 @@ def test_corrections_and_a_racing_reanalysis_both_land_in_their_own_place(tmp_pa
         )
         db.save_analysis(conn, 1, {"version": ANALYSIS_VERSION, "bpm": 120.0, "camelot": "8A"})
         conn.commit()
-    client = TestClient(create_app(settings, tmp_path / "no-web"))
+    client = desktop_client(settings, tmp_path / "no-web")
     problems: list[BaseException] = []
 
     def worker():
@@ -61,7 +60,7 @@ def test_a_correction_follows_its_recording_when_the_folder_moves(tmp_path):
     db.save_analysis(conn, 7, {"version": ANALYSIS_VERSION, "bpm": 61.0, "camelot": "8A"})
     conn.commit()
     settings = Settings(tmp_path)
-    client = TestClient(create_app(settings, tmp_path / "no-web"))
+    client = desktop_client(settings, tmp_path / "no-web")
     assert client.post("/api/songs/7/correct", json={"bpm": 122.0}).status_code < 300
     assert _song(client, 7)["readiness"]["status"] == "missing"
 

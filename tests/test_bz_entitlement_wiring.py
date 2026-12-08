@@ -8,7 +8,10 @@ from __future__ import annotations
 
 import pytest
 import sqlalchemy as sa
-from test_bz_entitlement_routes import flags_on, world  # noqa: F401 - shared fixtures
+from support.bz_entitlement_routes import (
+    fixture_flags_on,  # noqa: F401
+    fixture_world,  # noqa: F401
+)
 
 from selecta import flags
 from selecta.ai.allowance import month_key
@@ -24,12 +27,12 @@ from selecta.work.enqueue import JobSpec
 from selecta.work.schema import jobs
 
 
-def _org(conn, world):  # noqa: F811
+def _org(conn, world):
     return SqlFacts().organisation(conn, world["crown"])
 
 
 def test_business_lucy_turns_come_from_the_venue_pool_and_go_back_on_failure(
-    sqlite_engine, world, clock  # noqa: F811
+    sqlite_engine, world, clock
 ):
     with transaction(sqlite_engine, world["crown"]) as conn:
         month = month_key(clock.time(), "Europe/London")
@@ -43,7 +46,7 @@ def test_business_lucy_turns_come_from_the_venue_pool_and_go_back_on_failure(
         assert entitlement_gates.lucy_start(conn, "a-personal-workspace", "quick", month) is None
 
 
-def test_a_used_up_pool_refuses_the_turn(sqlite_engine, world, clock):  # noqa: F811
+def test_a_used_up_pool_refuses_the_turn(sqlite_engine, world, clock):
     with transaction(sqlite_engine, world["crown"]) as conn:
         org = _org(conn, world)
         ent.add_counter(conn, org, ent.lucy_meter("deep_plan"),
@@ -52,14 +55,14 @@ def test_a_used_up_pool_refuses_the_turn(sqlite_engine, world, clock):  # noqa: 
     assert start is not None and not start.admitted
 
 
-def test_the_gateway_falls_back_to_the_plan_when_the_flag_is_off(sqlite_engine, world, clock):  # noqa: F811
+def test_the_gateway_falls_back_to_the_plan_when_the_flag_is_off(sqlite_engine, world, clock):
     flags.use("+business.orgs")
     with transaction(sqlite_engine, world["crown"]) as conn:
         assert entitlement_gates.lucy_start(conn, world["crown"], "quick", "2027-01") is None
         assert entitlement_gates.lucy_refund(conn, world["crown"], "quick") is False
 
 
-def test_analysis_past_the_daily_allowance_waits_for_local_midnight(sqlite_engine, world, clock):  # noqa: F811
+def test_analysis_past_the_daily_allowance_waits_for_local_midnight(sqlite_engine, world, clock):
     now = clock.time()
     with transaction(sqlite_engine, world["crown"]) as conn:
         org = _org(conn, world)
@@ -73,7 +76,7 @@ def test_analysis_past_the_daily_allowance_waits_for_local_midnight(sqlite_engin
     assert waits == ent.next_local_midnight("Europe/London", now)
 
 
-def test_analysis_inside_the_allowance_starts_now_and_is_counted(sqlite_engine, world, clock):  # noqa: F811
+def test_analysis_inside_the_allowance_starts_now_and_is_counted(sqlite_engine, world, clock):
     now = clock.time()
     with transaction(sqlite_engine, world["crown"]) as conn:
         made = enqueue.enqueue(conn, JobSpec(
@@ -86,7 +89,7 @@ def test_analysis_inside_the_allowance_starts_now_and_is_counted(sqlite_engine, 
 
 
 def test_render_ahead_never_refuses_the_next_transition_and_stops_at_four_hours(
-    sqlite_engine, world, clock  # noqa: F811
+    sqlite_engine, world, clock
 ):
     now = clock.time()
     with transaction(sqlite_engine, world["crown"]) as conn:
@@ -99,7 +102,7 @@ def test_render_ahead_never_refuses_the_next_transition_and_stops_at_four_hours(
     assert far == (False, "ahead_full")
 
 
-def _seam(conn, world, needed_by, now, *, state="succeeded", finished_at=None):  # noqa: F811
+def _seam(conn, world, needed_by, now, *, state="succeeded", finished_at=None):
     job = enqueue.enqueue(conn, JobSpec(
         workspace_id=world["crown"], type="seam.render", idempotency_key=new_id(),
         needed_by=needed_by, zone_id=world["bar"], input_ref={"zone_id": world["bar"]}), now)
@@ -109,7 +112,7 @@ def _seam(conn, world, needed_by, now, *, state="succeeded", finished_at=None): 
 
 
 @pytest.mark.invariants_off("job rows are set straight to their end states, with no worker")
-def test_readiness_is_measured_from_the_kiosk_render_work(sqlite_engine, world, clock):  # noqa: F811
+def test_readiness_is_measured_from_the_kiosk_render_work(sqlite_engine, world, clock):
     clock.advance(4 * 3600)
     now = clock.time()
     with transaction(sqlite_engine, world["crown"]) as conn:
@@ -123,7 +126,7 @@ def test_readiness_is_measured_from_the_kiosk_render_work(sqlite_engine, world, 
 
 @pytest.mark.invariants_off("job rows are set straight to their end states, with no worker")
 def test_render_cpu_and_skipped_renders_are_charged_from_the_job_records(
-    sqlite_engine, world, clock  # noqa: F811
+    sqlite_engine, world, clock
 ):
     from selecta.work.schema import job_attempts
 
@@ -145,7 +148,7 @@ def test_render_cpu_and_skipped_renders_are_charged_from_the_job_records(
 
 
 def test_the_cost_guard_reads_the_real_metered_month_and_never_silences(
-    sqlite_engine, world, clock  # noqa: F811
+    sqlite_engine, world, clock
 ):
     now = clock.time()
     with transaction(sqlite_engine, world["crown"]) as conn:
@@ -159,7 +162,7 @@ def test_the_cost_guard_reads_the_real_metered_month_and_never_silences(
     assert guard.silence is False
 
 
-def test_per_venue_storage_comes_from_the_upload_venue(sqlite_engine, world, clock):  # noqa: F811
+def test_per_venue_storage_comes_from_the_upload_venue(sqlite_engine, world, clock):
     from selecta.storage.keys import original_key
     from selecta.storage.schema import assets
 

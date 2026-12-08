@@ -33,7 +33,7 @@ export function draftShown(
 }
 
 /** What became of one queued draft move. `last` says no other move is still waiting behind it. */
-export type QueuedMove =
+type QueuedMove =
   | { kind: 'saved'; answer: MixData; last: boolean }
   | { kind: 'refused'; error: unknown; restore: MixData; last: boolean }
   | { kind: 'dropped'; last: boolean };

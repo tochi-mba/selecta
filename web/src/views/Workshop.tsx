@@ -1,3 +1,4 @@
+import { countOf } from '../ui/format';
 import { flagOn, useFlags } from '../flags';
 import { memo, useEffect, useState } from 'react';
 import { Folders, Request } from '../api';
@@ -8,7 +9,8 @@ import { useRoute, type WorkshopTab } from '../router';
 import { workspaceTabs } from '../shell/manifest';
 import { PageLink } from '../shell/PageLink';
 import { ControlGallery } from '../ui/ControlGallery';
-import { Action, Skeleton, Status } from '../ui/controls';
+import { Action, Status } from '../ui/controls';
+import { Skeleton } from '../ui/Skeleton';
 import { LinkTabs } from '../ui/primitives';
 import { ExportJobs } from './ExportJobs';
 import { Listening } from './Listening';
@@ -102,7 +104,7 @@ function WorkshopView({ status, refreshStatus, notify, request, tab = 'overview'
                 ? `Waiting while ${status.mixes_in_line ? 'your mixes render' : 'your mix renders'}, then it carries on. ${left} to go${estimates ? `, done in ${etaRangeWords(status.eta?.analysis)}` : ''}.`
                 : `Working through your songs at low priority, so you can keep using your PC. ${left} to go${estimates ? `, done in ${etaRangeWords(status.eta?.analysis)}` : ''}.`
               : left
-                ? `${left} song${left === 1 ? '' : 's'} left. ${analysisWords(status.eta?.analysis)}`
+                ? `${countOf(left, 'song')} left. ${analysisWords(status.eta?.analysis)}`
                 : `Audio analysis is complete. ${counts.ready ?? 0} songs currently have the cues SelectaDJ needs to mix them.`}
           </p>
           {estimates && estimateWords(status.eta?.accuracy) && <p className="hint">{estimateWords(status.eta?.accuracy)}</p>}
@@ -113,7 +115,7 @@ function WorkshopView({ status, refreshStatus, notify, request, tab = 'overview'
               {status.transitions_ready ? ` ${status.transitions_ready} have come out clean so far.` : ''}
             </p>
           )}
-          {!!status.analysing?.length && <p><Status kind="queued">{status.analysing.length} song{status.analysing.length === 1 ? '' : 's'} you asked for will go first</Status></p>}
+          {!!status.analysing?.length && <p><Status kind="queued">{countOf(status.analysing.length, 'song')} you asked for will go first</Status></p>}
           {left > 0 && (
             <div className="row wrap">
               <Action className={status.analysis_running ? '' : 'primary'} run={toggle}>

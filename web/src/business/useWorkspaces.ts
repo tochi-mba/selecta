@@ -10,11 +10,11 @@ import type { Workspace } from './apiTypes';
 import { createWorkspaceStore, currentWorkspace } from './workspace';
 
 // Cast through string: the id joins FlagId once the business flag file is in flags.ts's AREAS.
-export const WORKSPACES_FLAG = 'business.workspaces' as string as FlagId;
+const WORKSPACES_FLAG = 'business.workspaces' as string as FlagId;
 
 export type PersonalWorkspace = { id: string; name?: string; role?: string };
 
-export function personalEntry(personal: PersonalWorkspace): Workspace {
+function personalEntry(personal: PersonalWorkspace): Workspace {
   return { id: personal.id, name: personal.name ?? 'Personal', kind: 'personal', role: personal.role ?? 'owner', pilot_until: null };
 }
 

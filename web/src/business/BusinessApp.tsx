@@ -1,4 +1,4 @@
-// The SelectaDJ for Business app (ADR-0453 D2, BZ-0453-01). CloudApp renders it, as its own lazy
+// The SelectaDJ for Business app (ADR-0453 D2). CloudApp renders it, as its own lazy
 // chunk, for `/b/{org}/...` when `business.workspaces` is on for the account (cloudRoutes.ts).
 //
 // It loads the organisation named in the route (its `workspace_id` then goes as X-Workspace-ID on
@@ -30,14 +30,14 @@ import type { Overview } from './types';
 import { rememberedWorkspace, rememberWorkspace } from './workspace';
 import './business.css';
 
-export const BUSINESS_TOPICS = ['zone.', 'venue.', 'entitlement.', 'business.'];
+const BUSINESS_TOPICS = ['zone.', 'venue.', 'entitlement.', 'business.'];
 const TICK_MS = 10_000;
 const REVEAL_MS = 120;
 const noToken = async () => '';
 
 type Load = 'loading' | 'ready' | 'missing' | 'failed';
 
-export type BusinessAppProps = {
+type BusinessAppProps = {
   api: Api;
   route: BusinessRoute;
   account: Account;

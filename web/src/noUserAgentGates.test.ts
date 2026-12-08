@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { fs, SOURCE, SOURCE_FILES } from './test/sheets';
 
 /**
- * BF-0460-01: capability by measured probe, never identity (ADR-0460). No feature gate may read
+ * Capability by measured probe, never identity (ADR-0460). No feature gate may read
  * the user agent: not `navigator.userAgent`, not Client Hints (`userAgentData`), not
  * `navigator.vendor` or `navigator.platform`. Every source file in web/src is scanned; the only
  * files allowed to read them are listed below, each with the reason it is a label and not a gate.
@@ -11,14 +12,9 @@ import { describe, expect, it } from 'vitest';
  * engine, media, DSP, the onboarding spine, the local-first player and the venue flow) never
  * import the identity readers, so a label cannot leak into a decision through an import.
  */
-type Fs = { readFileSync(path: string, encoding: 'utf8'): string; readdirSync(path: string, options: { recursive: true }): string[] };
-const node = (globalThis as unknown as { process: { cwd(): string; getBuiltinModule(id: string): unknown } }).process;
-const fs = node.getBuiltinModule('node:fs') as Fs;
-const SOURCE = `${node.cwd()}/src/`;
 
-const FILES = fs.readdirSync(SOURCE, { recursive: true })
-  .map((file) => file.replace(/\\/g, '/'))
-  .filter((file) => /\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file) && !file.includes('/test/'));
+const FILES = SOURCE_FILES
+  .filter((file) => /\.tsx?$/.test(file) && !/\.(test|spec)\.tsx?$/.test(file) && !file.includes('/test/') && !file.includes('__tests__/'));
 
 const READS_IDENTITY = /\buserAgent\b|\buserAgentData\b|\bnavigator\s*\.\s*vendor\b|\bnavigator\s*\.\s*platform\b|\bnav\s*\.\s*platform\b/;
 
@@ -33,7 +29,7 @@ const LABEL_ONLY: Record<string, string> = {
 
 /** Where decisions are made: none of these may import an identity reader. */
 const DECIDERS = /^(flags|engine\/|media\/|dsp\/|cloud\/onboarding\/|cloud\/localFirst|cloud\/venue\/(?!deviceIdentity|probeSuite|capabilityRecord))/;
-const IDENTITY_MODULES = /(?:^|\/)(deviceInfo|deviceIdentity)['"]?$/;
+const IDENTITY_MODULES = /(?:^|\/)(deviceInfo|deviceIdentity)(?:\.[cm]?[jt]sx?)?$/;
 
 function withoutComments(text: string): string {
   return text.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/(^|[^:'"`\\])\/\/[^\n]*/g, '$1');
@@ -62,5 +58,7 @@ describe('no feature gate reads the user agent (BF-0460-01)', () => {
     expect(READS_IDENTITY.test('const ua = navigator.userAgent;')).toBe(true);
     expect(READS_IDENTITY.test('navigator.userAgentData?.brands')).toBe(true);
     expect(READS_IDENTITY.test("if ('wakeLock' in navigator) {}")).toBe(false);
+    expect(IDENTITY_MODULES.test('../devices/deviceInfo.ts')).toBe(true);
+    expect(IDENTITY_MODULES.test('./deviceIdentity')).toBe(true);
   });
 });

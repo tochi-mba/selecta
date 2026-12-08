@@ -8,13 +8,17 @@ none of it; with the flag off the routes answer flag_off. Synthetic catalogue ro
 PostgreSQL's policy is in tests/test_engine_store_requests_postgres.py.
 """
 
-# ruff: noqa: F811  (each test takes the `cloud` fixture imported below)
 from __future__ import annotations
 
 import pytest
 from cloud_helpers import grant_hosted_media
-from test_cloud_brain_routes import ALICE, BOB, _auth, cloud  # noqa: F401  (the fixture)
-from test_cloud_brain_seams import _device, _put, _report
+from support.cloud_brain_routes import (
+    ALICE,
+    BOB,
+    _auth,
+    fixture_cloud,  # noqa: F401
+)
+from support.cloud_brain_seams import _device, _put, _report
 
 from selecta import flags
 

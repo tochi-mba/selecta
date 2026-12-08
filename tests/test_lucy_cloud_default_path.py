@@ -10,7 +10,7 @@ from __future__ import annotations
 import lucy_cloud_paths
 import pytest
 from cloud_party import CAROL
-from test_lucy_cloud_plans import (
+from support.lucy_cloud_plans import (
     LIBRARY,
     THREE_STEPS,
     _party,

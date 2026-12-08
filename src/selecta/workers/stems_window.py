@@ -1,4 +1,4 @@
-"""`stems.window`: one window of a stored song split into four stems (T-20261126-fdde).
+"""`stems.window`: one window of a stored song split into four stems.
 
 A hosted seam needs stems only where two songs meet, so this job splits one window of at most
 46 s (the windows `seam_making.windows_for` names: one per side per hand-off, never a whole

@@ -11,7 +11,10 @@ import pytest
 import sqlalchemy as sa
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from test_hosted_stuck_jobs import hosted, song  # noqa: F401 - the shared hosted fixture
+from support.hosted_stuck_jobs import (
+    fixture_hosted,  # noqa: F401
+    song,
+)
 
 from selecta import flags, hosted_caps, hosted_estimate, hosted_limits, hosted_render
 from selecta.admin import read_models
@@ -81,7 +84,7 @@ def _analysed(engine, workspace: str, found: dict, versions: dict) -> None:
             created_at=db_now(conn), last_used_at=db_now(conn)))
 
 
-def test_each_song_pays_for_its_first_analysis_once_and_the_rest_wait(hosted, small_caps):  # noqa: F811
+def test_each_song_pays_for_its_first_analysis_once_and_the_rest_wait(hosted, small_caps):
     engine, work, workspace = hosted
     first, second, third = (song(engine, workspace, bytes([n]) * 64) for n in (1, 2, 3))
     # uploaded in this order: SQLite's clock here is Windows' (a 15.6 ms tick), so songs made
@@ -142,7 +145,7 @@ def _seam_spec(workspace: str, a: dict, b: dict, move: str = "blend"):
     return hosted_render._seam_spec(workspace, side(a), side(b), move, Lane.STANDARD, None)
 
 
-def test_transitions_take_measured_seconds_once_and_stop_at_the_days_budget(hosted,  # noqa: F811
+def test_transitions_take_measured_seconds_once_and_stop_at_the_days_budget(hosted,
                                                                            small_caps):
     engine, work, workspace = hosted
     a, b, c = (song(engine, workspace, bytes([n]) * 64) for n in (4, 5, 6))
@@ -164,7 +167,7 @@ def test_transitions_take_measured_seconds_once_and_stop_at_the_days_budget(host
     assert seams == 1 and used(engine, workspace, hosted_caps.TRANSITIONS) == 60.0
 
 
-def test_with_the_caps_flag_off_nothing_is_counted_or_refused(hosted, small_caps):  # noqa: F811
+def test_with_the_caps_flag_off_nothing_is_counted_or_refused(hosted, small_caps):
     engine, work, workspace = hosted
     for n in (7, 8, 9):
         song(engine, workspace, bytes([n]) * 64)
@@ -199,7 +202,7 @@ def stuck_job(engine, workspace: str, waited: float) -> str:
     return job_id
 
 
-def test_each_condition_mails_once_an_hour_and_once_when_it_clears(hosted):  # noqa: F811
+def test_each_condition_mails_once_an_hour_and_once_when_it_clears(hosted):
     engine, _work, workspace = hosted
     sender = RecordingSender()
     job_id = stuck_job(engine, workspace, 1_800)
@@ -238,7 +241,7 @@ def test_each_condition_mails_once_an_hour_and_once_when_it_clears(hosted):  # n
         "active": [], "sent": 0, "resolved": 0, "configured": True}
 
 
-def test_with_no_address_nothing_is_sent_and_the_console_is_told(hosted):  # noqa: F811
+def test_with_no_address_nothing_is_sent_and_the_console_is_told(hosted):
     engine, _work, workspace = hosted
     sender = RecordingSender()
     stuck_job(engine, workspace, 1_800)
@@ -261,7 +264,7 @@ def test_a_customers_exports_and_originals_belong_to_stored_media_not_the_grant(
     assert "cloud.hosted_media" not in stored.requires
 
 
-def test_finished_exports_stay_listed_with_a_download_link(hosted):  # noqa: F811
+def test_finished_exports_stay_listed_with_a_download_link(hosted):
     from selecta import hosted_export
     from selecta.storage.artifacts import DEFAULT_BUCKETS
     from selecta.storage.keys import derived_key
@@ -309,7 +312,7 @@ def register(client: TestClient, build: str | None):
                        headers={"Authorization": f"Bearer {BOOTSTRAP}"})
 
 
-def test_a_worker_on_another_engine_build_is_turned_away_and_jobs_wait(hosted, monkeypatch):  # noqa: F811
+def test_a_worker_on_another_engine_build_is_turned_away_and_jobs_wait(hosted, monkeypatch):
     from selecta.work.store import JobStore
 
     engine, _work, _workspace = hosted
@@ -356,7 +359,7 @@ def test_the_worker_exits_when_its_build_is_turned_away():
 # --- long tracks (T-20261125-4c09) ---------------------------------------------------------------
 
 
-def test_a_song_over_the_limit_gets_no_job_and_says_why_at_once(hosted):  # noqa: F811
+def test_a_song_over_the_limit_gets_no_job_and_says_why_at_once(hosted):
     engine, work, workspace = hosted
     long_song = song(engine, workspace, b"long" * 16)
     with transaction(engine, workspace) as conn:
@@ -370,7 +373,7 @@ def test_a_song_over_the_limit_gets_no_job_and_says_why_at_once(hosted):  # noqa
     assert "up to 30 minutes" in entry["status"]["reason"]
 
 
-def test_a_long_songs_jobs_get_limits_that_follow_its_length(hosted):  # noqa: F811
+def test_a_long_songs_jobs_get_limits_that_follow_its_length(hosted):
     engine, work, workspace = hosted
     found = song(engine, workspace, hashlib.sha256(b"x").digest() * 2)
     with transaction(engine, workspace) as conn:

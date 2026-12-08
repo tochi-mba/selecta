@@ -1,4 +1,4 @@
-/** Who this device says it is, for the capability record's key only (ADR-0460, BF-0460-01).
+/** Who this device says it is, for the capability record's key only (ADR-0460).
  *
  * The record is stored per `device_model + os_version + browser_engine/version + ...` so a result
  * measured on one tuple is never borrowed by another. Filling those labels needs the browser's
@@ -36,7 +36,7 @@ type Hints = {
   }>;
 };
 
-export type IdentitySource = { description?: string; hints?: Hints | null };
+type IdentitySource = { description?: string; hints?: Hints | null };
 
 function browserSource(): IdentitySource {
   if (typeof navigator === 'undefined') return {};

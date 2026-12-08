@@ -23,10 +23,10 @@ export const NOT_IN_THE_BROWSER = {
   export: false,
   // Lucy: on below with lucy.cloud_conversation (ADR-0476).
   lucy: false,
-  // Lyrics need a licence for showing them (ADR-0406); none covers a browser (T-20261126-2cbe).
+  // Lyrics need a licence for showing them (ADR-0406); none covers a browser.
   'lyrics.lookup': false,
   // Tempo and key corrections: on below when the account keeps measurements (cloud.brain with
-  // cloud.device_analysis). "Is it music?" stays the app's: Song details hides it in a browser (T-20261126-3f92).
+  // cloud.device_analysis). "Is it music?" stays the app's: Song details hides it in a browser.
   'library.corrections': false,
   // Transition feel: on below when the account plans (cloud.brain with cloud.device_analysis): the
   // order is planned in the feel, and the device makes each of its transitions in it (mixFeel.ts).
@@ -34,12 +34,12 @@ export const NOT_IN_THE_BROWSER = {
   // The energy shape: on below when the account plans the order (cloud.brain with
   // cloud.device_analysis), which sends the shape to the planner.
   'mixes.shaping.energy_arc': false,
-  // Stem moves need the stem splitter, whose model is not published (T-20261125-03a3).
+  // Stem moves need the stem splitter, whose model is not published.
   'mixes.shaping.stem_moves': false,
 } as const;
 
 /** What the account can do in this browser, from flags its server named (flagListed). */
-export type BrowserReach = {
+type BrowserReach = {
   /** cloud.brain and cloud.device_analysis: corrections and the energy shape work here. */
   measured?: boolean;
   /** cloud.brain and cloud.account_mixes: the account keeps the mix, so locks work here. */

@@ -159,7 +159,7 @@ def run_once(
             store = store or artifacts()
             finished = sweep_account(engine, store, workspace_id, marked_at,
                                      budget_s=min(slice_s, left), clock=clock)
-        except Exception:  # noqa: BLE001 - one account's trouble is that account's
+        except Exception:  # one account's trouble is that account's
             log.exception("The harmonic sweep of one account failed")
             try:
                 _visited(engine, workspace_id)
@@ -191,7 +191,7 @@ class Sweeper:
         def run() -> None:
             try:
                 self.last = run_once(self.engine, self.artifacts, self.allowed)
-            except Exception:  # noqa: BLE001 - the next tick starts another run
+            except Exception:  # the next tick starts another run
                 log.exception("The background harmonic sweep failed")
 
         self._thread = threading.Thread(target=run, name="harmonic-sweep", daemon=True)

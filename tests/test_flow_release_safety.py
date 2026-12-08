@@ -13,9 +13,9 @@ import hashlib
 import pytest
 from fastapi.testclient import TestClient
 from mix_helpers import ANALYSIS_VERSION
+from support.desktop_api import desktop_client
 
 from selecta import db, flags, mix
-from selecta.api import create_app
 from selecta.config import Settings
 
 
@@ -71,7 +71,7 @@ def _snapshot(client: TestClient, settings: Settings) -> dict:
 
 
 def test_switching_every_optional_feature_off_and_back_changes_no_stored_music_or_mix(home):
-    client = TestClient(create_app(home, home.home / "no-web"), headers={"host": "127.0.0.1"})
+    client = desktop_client(home, headers={"host": "127.0.0.1"})
     made = client.post("/api/drafts", json={"name": "Saturday"}).json()
     draft = made.get("id") or client.get("/api/drafts").json()["drafts"][0]["id"]
     # Persist the mix directly: the synthetic fixture audio is intentionally
@@ -97,7 +97,7 @@ def test_switching_every_optional_feature_off_and_back_changes_no_stored_music_o
 
 
 def test_a_feature_switched_off_mid_session_keeps_what_it_saved(home):
-    client = TestClient(create_app(home, home.home / "no-web"), headers={"host": "127.0.0.1"})
+    client = desktop_client(home, headers={"host": "127.0.0.1"})
     client.post("/api/requests", json={"song_id": 2}).raise_for_status()
     before = _snapshot(client, home)
     flags.use("-requests")

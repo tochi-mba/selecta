@@ -8,7 +8,7 @@ import { visibleRows } from './feelPieces';
 /** The Library's own feel pieces (ADR-0477, plan 3.6). Each one does nothing, and draws nothing
  * different, while its part of `<html data-feel>` is off, so the Library reads the same then. */
 
-export type MatchPart = { text: string; hit: boolean };
+type MatchPart = { text: string; hit: boolean };
 
 /** The words of a search worth marking: two letters or more, each once, longest first so a longer
  * word wins where two overlap. */

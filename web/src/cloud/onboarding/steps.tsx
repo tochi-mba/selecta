@@ -95,7 +95,7 @@ export function ConnectStep({ state, onChange, deps, onPick, workspaceId, onUplo
 
 /* ---------- verify ---------- */
 
-export type VerifyProps = StepProps & {
+type VerifyProps = StepProps & {
   /** The import session's live snapshot (cloud/importSession.ts). */
   live: ImportSnapshot;
   /** `cloud.progressive_import`: the member may carry on while checking continues. */
@@ -468,7 +468,7 @@ export function KeepAwakeStep({ state, onChange, deps, session }: StepProps) {
 
 export function RemoteStep({ state, onChange }: StepProps) {
   const failed = state.capability?.ok === false;
-  // T-20261125-6b8d (devices.remote_qr): every signed-in device of the account is a remote, so the
+  // devices.remote_qr: every signed-in device of the account is a remote, so the
   // QR is this SelectaDJ's own Listen page; the phone signs in and steers what plays here
   const qr = useFlag('devices.remote_qr');
   const link = `${typeof location === 'undefined' ? '' : location.origin}/listen`;

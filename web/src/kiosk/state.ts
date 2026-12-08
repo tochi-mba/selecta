@@ -14,7 +14,7 @@
 
 import type { KioskView, ZoneState } from './view';
 
-export type KioskFacts = {
+type KioskFacts = {
   paired: boolean;
   audioUnlocked: boolean;
   online: boolean;
@@ -38,10 +38,10 @@ export type KioskScreen =
   | { kind: 'problem'; code: string }
   | { kind: 'updating' };
 
-export const UPDATE_LIMIT_MS = 60_000;
+const UPDATE_LIMIT_MS = 60_000;
 
 /** Local diagnostic codes, for staff calls. Server codes win when the server sends one. */
-export const LOCAL_CODES = {
+const LOCAL_CODES = {
   savedRanOut: 'K-110', // no connection and no saved music left
   silent: 'K-204', // the server hears no sound from this player
   problem: 'K-300', // the server says the player needs looking at, with no code
@@ -50,7 +50,7 @@ export const LOCAL_CODES = {
 const CLOSED_LIKE: ZoneState[] = ['closed', 'empty', 'stopped', 'zone_paused'];
 const IN_SERVICE: (ZoneState | undefined)[] = ['open', 'starting', undefined];
 
-export function isClosedLike(state: ZoneState | undefined): boolean {
+function isClosedLike(state: ZoneState | undefined): boolean {
   return state !== undefined && CLOSED_LIKE.includes(state);
 }
 

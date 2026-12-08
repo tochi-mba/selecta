@@ -18,7 +18,7 @@ export function needsYou(venue: Venue, now: number): boolean {
   return daysUntil(venue.licence.expires_on, now) < 0;
 }
 
-export function hasSilentZone(venue: Venue, now: number): boolean {
+function hasSilentZone(venue: Venue, now: number): boolean {
   return venue.zones.some((zone) => isSilent(zone, venue, now) || zoneShownState(zone, venue, now) === 'silent');
 }
 

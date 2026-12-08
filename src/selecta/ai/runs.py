@@ -164,7 +164,7 @@ def finish_run(
     if outcome is Outcome.RUNNING:
         raise ValueError("A run can't finish as running.")
     # Whether a row changed is read from RETURNING, not `rowcount`, which psycopg can report as
-    # -1 (as `ai.schema.insert_ignore` found).
+    # -1 (as `persistence.insert_ignore` found).
     finished = conn.execute(
         sa.update(ai_runs)
         .where(ai_runs.c.id == run_id, ai_runs.c.outcome == Outcome.RUNNING.value)

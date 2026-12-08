@@ -4,7 +4,7 @@ import type { PlayableSong } from '../cloud/deviceMusicMixes';
 import { requestsFamily, type RoomRequest } from '../cloud/deviceMusicRequests';
 import { mixFamily } from '../cloud/deviceMusicMixes';
 import type { RecipeStore } from '../cloud/recipeStore';
-import type { RequestRow } from '../views/Requests';
+import type { RequestRow } from '../views/requestWords';
 import { addedOnReturn, bestHolder, comingUp, musicHolder, notOnSpeaker, playsOn, programmeTurn, programmeWithNext, speakerHolds, type ControllerLink, type DeviceHolding } from './controller';
 
 // ADR-0475, every device a controller: a device that is not the speaker adds requests to the

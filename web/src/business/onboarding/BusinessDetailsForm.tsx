@@ -8,7 +8,7 @@ import { Select, TextField } from '../../ui/formControls';
 import { BUSINESS_COPY } from '../copy/onboarding';
 import '../forms/forms.css';
 
-export type BusinessDetails = { name: string; country: string; billing_email: string; vat_number?: string; po_number?: string };
+type BusinessDetails = { name: string; country: string; billing_email: string; vat_number?: string; po_number?: string };
 
 export const COUNTRIES: { value: string; label: string }[] = [
   { value: 'GB', label: 'United Kingdom' }, { value: 'IE', label: 'Ireland' }, { value: 'FR', label: 'France' },
@@ -18,7 +18,7 @@ export const COUNTRIES: { value: string; label: string }[] = [
 const EU = ['IE', 'FR', 'DE', 'ES', 'IT', 'NL'];
 
 /** A loose VAT number check by country (the server checks it properly). Empty is fine. */
-export function vatLooksRight(country: string, vat: string): boolean {
+function vatLooksRight(country: string, vat: string): boolean {
   const clean = vat.replace(/[\s.-]/g, '').toUpperCase();
   if (!clean) return true;
   if (country === 'GB') return /^(GB)?(\d{9}|\d{12}|GD\d{3}|HA\d{3})$/.test(clean);

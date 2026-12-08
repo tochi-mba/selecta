@@ -8,11 +8,11 @@ from __future__ import annotations
 
 import pytest
 from helpers import song_from_track
-from mix_helpers import _vibe_library, client  # noqa: F401
+from mix_helpers import _vibe_library
 from synth import make_track
 
-from selecta.planner import vibes
-from selecta.planner.vibes import (
+from selecta.planner_core import vibes
+from selecta.planner_core.vibes import (
     BY_KEY,
     MIN_SONGS,
     MOVE_WORDS,
@@ -63,7 +63,7 @@ def test_gp0259_01_moves_line_follows_the_listeners_saved_transition_feel(tmp_pa
     assert describe(peak, songs, traits, "made-up")["moves"] == MOVE_WORDS["seamless"]
 
 
-def test_gp0259_01_the_vibes_route_describes_the_saved_transition_feel(client, monkeypatch):  # noqa: F811
+def test_gp0259_01_the_vibes_route_describes_the_saved_transition_feel(client, monkeypatch):
     monkeypatch.setattr(vibes, "candidate_vibes", lambda _songs, _traits: (BY_KEY["peak"],))
     assert client.get("/api/vibes").json()[0]["moves"] == MOVE_WORDS["seamless"]
     client.post("/api/steer", json={"action": "mix_language", "value": "punchy"}).raise_for_status()
@@ -79,7 +79,7 @@ def test_gp0259_02_cards_share_the_same_comparable_fields(tmp_path):
 
 
 def _one_genre_library(tmp_path, count=6):
-    from selecta.planner.vibes import traits_of
+    from selecta.planner_core.vibes import traits_of
 
     track = make_track(bpm=118, bars=64, seed=3)
     songs = []
@@ -107,7 +107,7 @@ def test_gp0259_03_a_six_song_one_genre_library_says_what_is_eligible_and_what_i
     assert "slow_burn__afro" in offered and "slow_burn__hiphop" not in offered
 
 
-def test_gp0259_03_an_unavailable_idea_is_refused_by_the_build_route(client):  # noqa: F811
+def test_gp0259_03_an_unavailable_idea_is_refused_by_the_build_route(client):
     answer = client.post("/api/vibes/rap_run/build?count=12")
     assert answer.status_code == 400
     assert "needs more analysed songs" in answer.json()["detail"]

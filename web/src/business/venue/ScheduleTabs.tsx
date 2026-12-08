@@ -3,7 +3,8 @@
 // someone else made is never overwritten silently.
 
 import { useEffect, useState } from 'react';
-import { Action, Skeleton, Status } from '../../ui/controls';
+import { Action, Status } from '../../ui/controls';
+import { Skeleton } from '../../ui/Skeleton';
 import { showToast } from '../../ui/toasts';
 import { useBusiness } from '../context';
 import { VENUE_COPY } from '../copy/venue';
@@ -37,7 +38,7 @@ export function TodayTab({ venue }: { venue: Venue }) {
 
 type Conflict = { who: string; at: number | null };
 
-export function ScheduleZone({ zone, disabled }: { zone: Zone; disabled: string | null }) {
+function ScheduleZone({ zone, disabled }: { zone: Zone; disabled: string | null }) {
   const { client, now } = useBusiness();
   const { data, loading, reload, set } = useSchedule(zone);
   const [draft, setDraft] = useState<Daypart[] | null>(null);

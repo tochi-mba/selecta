@@ -13,7 +13,7 @@ import { BEAT_MELS, BeatSpectrogram } from './spectrogram';
 /** Logits for one chunk: `spect` is `frames` x 128, row-major. */
 export type RunChunk = (spect: Float32Array, frames: number) => Promise<{ beat: Float32Array; downbeat: Float32Array }>;
 
-export interface BeatLogits {
+interface BeatLogits {
   beat: Float32Array;
   downbeat: Float32Array;
 }

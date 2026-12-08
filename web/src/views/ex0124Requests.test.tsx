@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { RequestRow, requestWords } from './Requests';
+import { RequestRow, requestWords } from './requestWords';
 
 /** EX-0124-01 (Experience programme, Requests): each actual request stage reads differently, and every
  * stage that is stuck says why and what would let it move, without promising a play time. */

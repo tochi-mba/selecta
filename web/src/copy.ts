@@ -107,7 +107,7 @@ const BOTH_WORK: Record<DeviceWork, string> = {
 };
 
 /** The readiness sentence for music on this device, for what this device does ahead. */
-export function readyMeaning(where: 'device' | 'both', work: DeviceWork): string {
+function readyMeaning(where: 'device' | 'both', work: DeviceWork): string {
   return where === 'device' ? `${PLAYS_HERE} ${DEVICE_WORK[work]}` : `${PLAYS_IN_A_MIX} ${BOTH_WORK[work]}`;
 }
 
@@ -218,7 +218,7 @@ export function words(): Record<CopyKey, string> {
 }
 
 /* ------------------------------------------------------------------------------------------------
- * Playback status, one vocabulary (ADR-0463 BF-0463-03; states from ADR-0457, ADR-0460, ADR-0461).
+ * Playback status, one vocabulary (ADR-0463; states from ADR-0457, ADR-0460, ADR-0461).
  *
  * Every surface that says whether music is playing, local or remote, takes its words from here, so
  * the same state reads the same everywhere. 'playing' always carries the time a person last
@@ -226,7 +226,7 @@ export function words(): Record<CopyKey, string> {
  * here can say a sound is audible without that confirmation.
  * ---------------------------------------------------------------------------------------------- */
 
-export type PlaybackState = 'playing' | 'output_unverified' | 'interrupted' | 'uncertain' | 'unsupported_here';
+type PlaybackState = 'playing' | 'output_unverified' | 'interrupted' | 'uncertain' | 'unsupported_here';
 
 export type PlaybackStatus =
   | { state: 'playing'; verifiedAt: number }
@@ -276,7 +276,7 @@ export function playbackStatusText(status: PlaybackStatus, options: { timeZone?:
   return `${words.label}. ${words.detail}`;
 }
 
-/** Promises SelectaDJ cannot keep in a browser (ADR-0460 explicit non-promises, BF-0460-08). No
+/** Promises SelectaDJ cannot keep in a browser (ADR-0460 explicit non-promises). No
  * user-facing string may contain one; copyAudit.test.ts scans for them, together with the DSP
  * honesty list in dsp/honesty.ts. Matched case-insensitively. */
 export const BANNED_CLAIMS: readonly string[] = [

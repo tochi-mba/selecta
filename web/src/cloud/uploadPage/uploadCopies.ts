@@ -1,3 +1,4 @@
+import { isQuota } from '../../errors';
 import { flagListed } from '../../flags';
 import { browserPacing } from '../cloudUploadPacing';
 import type { CopyAnswer, CopyRequest } from './uploadCopyWorker';
@@ -19,7 +20,7 @@ import { everyRun, existingRun, patch, publish, subscribeRuns, type Entry, type 
 //   reads its copies (uploadKeep.ts), and anything in its folder that no song names is removed then.
 // - Which browsers: those that can write that storage from the page (`createWritable`: Chrome and
 //   Edge 86, Firefox 111, Safari 26), and Safari from 15.2, where a small module worker writes each
-//   copy with a sync access handle (uploadCopyWorker.ts, T-20261130-d667). Elsewhere, or where that
+//   copy with a sync access handle (uploadCopyWorker.ts). Elsewhere, or where that
 //   worker cannot write, nothing is copied and a reload asks for the songs again, as before.
 // - `persist()` is not asked for: a copy lives minutes to hours, Chrome and Safari give the same
 //   room either way, and Firefox would put a prompt in front of the member for it.
@@ -29,7 +30,7 @@ export const resumes = (): boolean => flagListed('cloud.upload_keeps_going') && 
 
 /** Where copies are kept. The real one is the origin private file system; tests and the harness
  * give one in memory. */
-export type CopyStore = {
+type CopyStore = {
   /** Room left for this site in bytes, as the browser reports it, or null when it does not say. */
   room: () => Promise<number | null>;
   /** The copies in one list's folder, by name; null for one that cannot be read. */
@@ -246,7 +247,7 @@ function hashOf(text: string): string {
   return (4294967296 * (2097151 & two) + (one >>> 0)).toString(36);
 }
 
-export const copyFolder = (scope: string) => `list-${hashOf(scope)}`;
+const copyFolder = (scope: string) => `list-${hashOf(scope)}`;
 export const copyName = (key: string) => `song-${hashOf(key)}`;
 
 // --- which songs keep a copy -------------------------------------------------------------------------
@@ -346,7 +347,6 @@ async function nextSong(): Promise<Song | null> {
   return next;
 }
 
-const isQuota = (problem: unknown) => (problem as { name?: string } | null)?.name === 'QuotaExceededError';
 
 async function copyOne(song: Song): Promise<void> {
   const { run, id, entry } = song;
@@ -446,7 +446,7 @@ export function watchCopies(mine: (scope: string) => boolean): void {
 
 // --- after a reload, and letting go --------------------------------------------------------------------
 
-export type CopyRow = { key: string; name: string; size: number; lastModified: number; type?: string };
+type CopyRow = { key: string; name: string; size: number; lastModified: number; type?: string };
 
 /** The copies kept for a list that came back, as files named as the songs were, by song key.
  * Anything else in the list's folder (a song no longer listed, a copy a reload cut short) goes. */

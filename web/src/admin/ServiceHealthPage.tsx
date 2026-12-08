@@ -1,3 +1,4 @@
+import { errorText } from '../errors';
 import { ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { useVisiblePoll } from '../ui/useVisiblePoll';
 import { AdminError, bytes } from './adminApi';
@@ -29,7 +30,7 @@ export function ServiceHealthPage() {
       if (mine !== latest.current) return;
       setData(next); setReadAt(Date.now() / 1000); setError('');
     } catch (problem) {
-      if (mine === latest.current) setError(problem instanceof AdminError ? problem.message : (problem as Error).message);
+      if (mine === latest.current) setError(problem instanceof AdminError ? problem.message : errorText(problem));
     }
   }, [api, window_]);
   useEffect(() => { void load(); }, [load]);

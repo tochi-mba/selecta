@@ -4,8 +4,8 @@
 A plan of a big library is tens of seconds of CPU on the Cloud API's half CPU, and every other
 request slows while it runs. The browser gives up on a plan after `PLAN_MOST_S`
 (`web/src/cloud/accountOrder.ts`, ORDER_WITHIN_MS) and "try again" asks for another, but the server
-kept planning the first, so each retry added a plan beside the others (staging, 2026-12-01,
-T-20261201-beac). With the flag on, `one_at_a_time`:
+kept planning the first, so each retry added a plan beside the others (staging,
+2026-12-01). With the flag on, `one_at_a_time`:
 
 - asks the plan the account already has running to stop when a new one starts. The newest ask
   wins, as a second press means the first plan is no longer wanted; the stopped plan answers 409
@@ -15,7 +15,7 @@ T-20261201-beac). With the flag on, `one_at_a_time`:
 - runs `PLANS_AT_ONCE` plans at a time in the process, whoever asks: a plan from another account
   waits its turn (still stopped if it is replaced or its browser gives up while it waits). Two
   big plans side by side on half a CPU each take twice as long, so both missed the browser's
-  wait, and every other request slowed for both (T-20261201-beac).
+  wait, and every other request slowed for both.
 
 The planner stops between songs (`planner_core.stop`), within one song's work. A plan is not
 stopped the moment its browser closes: Starlette's `request.is_disconnected()` never sees a client

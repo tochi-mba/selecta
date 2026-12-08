@@ -280,7 +280,8 @@ def model_file() -> Path:
     target.parent.mkdir(parents=True, exist_ok=True)
     partial = target.with_suffix(".partial")
     digest, size = hashlib.sha256(), 0
-    with urllib.request.urlopen(RELEASE_URL, timeout=120) as source, partial.open("wb") as out:  # noqa: S310 - a fixed https URL
+    # a fixed https URL
+    with urllib.request.urlopen(RELEASE_URL, timeout=120) as source, partial.open("wb") as out:
         while chunk := source.read(1 << 20):
             size += len(chunk)
             if size > RELEASE_BYTES:

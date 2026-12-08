@@ -32,13 +32,13 @@ const MEMO = 'memo';
  * whole-song facts measured on this device (cloud/songFacts.ts, cloud.device_analysis). `clip` is
  * a transition rendered from two songs' bytes (cloud/clipStore.ts, cloud.device_render): the
  * largest rows and the cheapest to make again, so they are evicted first and never held in memory. */
-export type DerivedKind = 'tonal' | 'waveform' | 'facts' | 'audio' | 'analysis' | 'clip';
+type DerivedKind = 'tonal' | 'waveform' | 'facts' | 'audio' | 'analysis' | 'clip';
 const SPILLED: ReadonlySet<DerivedKind> = new Set(['clip']);
 
 /** The fingerprint memo's own version: bumped if what the identity key covers ever changes. */
 export const MEMO_VERSION = 'fp-v1';
 
-export type MemoEntry = {
+type MemoEntry = {
   sha: string;
   /** When this device last computed `sha` from the file's bytes. */
   hashedAt: number;

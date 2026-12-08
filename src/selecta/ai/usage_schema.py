@@ -20,8 +20,7 @@ from __future__ import annotations
 
 import sqlalchemy as sa
 
-from selecta.ai.schema import insert_ignore
-from selecta.persistence import Epoch, Id, metadata
+from selecta.persistence import Epoch, Id, insert_ignore, metadata
 
 Units = sa.BigInteger
 

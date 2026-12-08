@@ -1,6 +1,9 @@
+import { randomId } from '../ids';
+import { countOf } from '../ui/format';
+import { errorText } from '../errors';
 import { useEffect, useRef, useState } from 'react';
 import { answerWithin, ApiError, problemKind } from '../api';
-import { lucy, lucyTransport, newId } from '../lucy/client';
+import { lucy, lucyTransport } from '../lucy/client';
 import type { CommitNote } from '../lucy/reducer';
 import type { Approval, ApproveAction, Commit, Revision } from '../lucy/types';
 import { success } from '../feel/haptics';
@@ -159,7 +162,7 @@ export function Approve({ revision, isCurrent, blocked, seen, onStale, startPlay
     } catch (error) {
       if (!alive.current || asked.revision !== revisionNow.current) return;
       if (error instanceof ApiError && error.status === 404) setOutcome({ state: 'not-received' });
-      else setOutcome({ state: 'unknown', message: problemKind(error) === 'offline' ? 'SelectaDJ can’t be reached right now.' : (error as Error).message });
+      else setOutcome({ state: 'unknown', message: problemKind(error) === 'offline' ? 'SelectaDJ can’t be reached right now.' : errorText(error) });
     }
   }
 
@@ -223,7 +226,7 @@ export function Approve({ revision, isCurrent, blocked, seen, onStale, startPlay
     }
     const asked = pending.current?.token === chosen.token
       ? pending.current
-      : { key: newId(), token: chosen.token, action: chosen.action, revision: revision.id };
+      : { key: randomId(), token: chosen.token, action: chosen.action, revision: revision.id };
     pending.current = asked;
     writePending(asked);
     confirmedHere.current.add(asked.key);
@@ -337,7 +340,7 @@ export function Approve({ revision, isCurrent, blocked, seen, onStale, startPlay
               <div><dt>Only transitions that are already ready</dt><dd>{preflight.ready_only ? 'Yes, this rule is on' : 'No'}</dd></div>
             </dl>
           )}
-          {missingStrictEdges && <p className="warn" role="alert">This ready-only mix is missing {preflight.needed - preflight.ready} verified transition{preflight.needed - preflight.ready === 1 ? '' : 's'}. Nothing will be saved; change the plan and check again.</p>}
+          {missingStrictEdges && <p className="warn" role="alert">This ready-only mix is missing {countOf(preflight.needed - preflight.ready, 'verified transition')}. Nothing will be saved; change the plan and check again.</p>}
           {problems.length > 0 && (
             <div className="problem" role="alert">
               <p><b>This can’t be saved yet:</b></p>

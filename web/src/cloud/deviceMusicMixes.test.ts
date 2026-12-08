@@ -5,7 +5,7 @@ import { deviceMusicRequest } from './deviceMusicRequest';
 import { setFlags } from '../flags';
 import { asMixData, DEFAULT_STEERING, PICKED_LIVE, recipeStore, WORKED_OUT_LIVE, type Recipe } from './recipeStore';
 
-// BF-0462-05: Make a Mix, MixSetup and My Mixes in local-first Cloud, against the recipe store.
+// Make a Mix, MixSetup and My Mixes in local-first Cloud, against the recipe store.
 // Recipes live on the server (portable across devices); this browser keeps only which recipe is
 // its current mix and the shaping choices, per workspace, in localStorage.
 

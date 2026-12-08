@@ -29,7 +29,7 @@ export type SendResult = {
 
 export type KeyValueStore = { get(key: string): string | null; set(key: string, value: string): void };
 
-export type CommandQueueOptions = {
+type CommandQueueOptions = {
   deviceId: string;
   send: (commands: QueuedCommand[]) => Promise<SendResult>;
   store?: KeyValueStore;

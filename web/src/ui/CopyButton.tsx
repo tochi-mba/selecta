@@ -9,7 +9,7 @@ export const COPIED_MS = 2000;
 export const COPY_REFUSED = 'This browser didn’t let SelectaDJ copy that. Select it and copy it yourself.';
 
 /**
- * The one copy action (T-20261125-ceb9). It says it copied only once the clipboard has really taken
+ * The one copy action. It says it copied only once the clipboard has really taken
  * the words: its copy mark turns into a drawn tick and its words become "Copied" for a moment, in
  * the room the words already had, so nothing beside it moves. A screen reader hears it once. A
  * browser that refuses, or has no clipboard here, gets the problem toast and the danger edge every

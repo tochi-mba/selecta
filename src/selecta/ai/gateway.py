@@ -301,7 +301,7 @@ def metered_class(requested: RequestClass) -> RequestClass:
     """The class a metered turn (`lucy.usage_windows`) is routed as: everyday, as always,
     unless the build routes by kind of message (`registry.hybrid_routing_on`). Then the turn's
     own class picks the model exactly as it does off the meter, so a Premium deep plan reaches
-    the deep model on either meter (to-do T-20261130-88ce)."""
+    the deep model on either meter."""
     from selecta.ai import registry
 
     return requested if registry.hybrid_routing_on() else RequestClass.EVERYDAY
@@ -432,7 +432,7 @@ def plan_turn(
                     conn, workspace_id=workspace_id, run_id=run_id,
                     plan_id=entitlement.plan_id, tier=tier.value, now=now,
                 )
-        except Exception:
+        except Exception:  # noqa: BLE001 - a shadow ledger fault never fails the turn; counted
             _usage_error("record")
     elif enforced and not chosen.deployment.is_builtin:
         emit_usage_for_enforced_run(conn, workspace_id, run_id, now=now)
@@ -553,7 +553,7 @@ def _close(
                 answered_deployment_id=answered_id, now=now,
             ):
                 emit_usage_for_enforced_run(conn, run.workspace_id, run.id, now=now)
-    except Exception:
+    except Exception:  # noqa: BLE001 - a ledger fault never fails the turn; it is counted
         _usage_error("settle")
     return TurnSummary(run.id, outcome, platform_cost, alerts, False, account_cost, answered_id)
 

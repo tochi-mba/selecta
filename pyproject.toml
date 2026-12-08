@@ -88,8 +88,14 @@ select = [
     "E", "F", "I", "UP", "B",
     "S102", "S103", "S108", "S113", "S201",
     "S301", "S302", "S306", "S307",
-    "S501", "S502", "S506", "S602", "S605",
+    "S501", "S502", "S506", "S602", "S605", "S608",
+    "BLE001", "T20",
+    "RSE", "PIE", "C4", "FURB", "RET5", "SIM",
 ]
+# Left off: try/except/pass, one-line if/else, nested with blocks, "a b c".split(), re.I,
+# and if/elif arms that do the same thing for different reasons. SIM118 is off because
+# `in row` on a sqlite3.Row, and iterating a SQLAlchemy table.c, are not the keys.
+ignore = ["SIM105", "SIM108", "SIM117", "SIM905", "FURB167", "SIM114", "SIM118"]
 
 [tool.ruff.lint.per-file-ignores]
 "src/selecta/cli.py" = ["B008"]
@@ -101,6 +107,17 @@ select = [
 "src/selecta/planner/gridcheck.py" = ["E501"]
 "tests/test_gp_0260_handoff.py" = ["F811"]
 "tests/test_s2_mix_presets.py" = ["F811"]
+# command-line tools and the dev stack talk to a console, so they may print
+"src/selecta/audit/**" = ["T20"]
+"src/selecta/ops/**" = ["T20"]
+"src/selecta/devstack/**" = ["T20"]
+"src/selecta/dev_server.py" = ["T20"]
+"tools/**" = ["T20"]
+"scripts/**" = ["T20"]
+"infra/**" = ["T20"]
+"setup_cloud.py" = ["T20"]
+# tests may write expected-value-first asserts and dict(...) fixtures
+"tests/**" = ["T20", "S608", "SIM300", "C408"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -608,7 +608,7 @@ async def after_plan(turn: Any, result: Mapping[str, Any], steps: list[Any],
 def _kept(turn: Any, step: Mapping[str, Any], written: Mapping[str, Any] | None) -> str:
     try:
         return keep_step(turn, step, written)
-    except Exception:  # noqa: BLE001 - an action that cannot be kept never ends the turn
+    except Exception:  # an action that cannot be kept never ends the turn
         log.exception("Cloud Lucy: an action could not be kept")
         return (f"{step['id']}: the action could not be shown to the person. Say so; nothing "
                 "was changed.")

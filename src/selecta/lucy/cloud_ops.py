@@ -76,6 +76,7 @@ _MIX_MEASURED = ("bpm", "key", "energy")
 
 def _mix_song_fields(ctx: Any) -> list[FieldSpec]:
     """The fields of the current mix's songs: tempo, key and energy as the catalogue has them."""
+    # a context with no data port (a venue's, or a contract test's) offers the base fields
     asked = getattr(getattr(ctx, "data", None), "track_fields", None)
     names = asked() if callable(asked) else cloud_port.BASE_FIELDS
     fields = [
@@ -93,6 +94,7 @@ def _mix_song_fields(ctx: Any) -> list[FieldSpec]:
 
 def _track_fields(ctx: Any) -> list[FieldSpec]:
     """The fields of this account's songs: the data port says whether tempo and key exist."""
+    # a context with no data port (a venue's, or a contract test's) offers the base fields
     asked = getattr(getattr(ctx, "data", None), "track_fields", None)
     names = asked() if callable(asked) else cloud_port.BASE_FIELDS
     return [_TRACK_FIELDS[name] for name in names if name in _TRACK_FIELDS]
@@ -166,7 +168,7 @@ def _for_card(call: Any, kept: str, words: str | None) -> None:
             held.setdefault(call.step.id, []).append(words)
         else:
             held[call.step.id] = words
-    except Exception:  # noqa: BLE001 - the step's own result must stand
+    except Exception:  # the step's own result must stand
         log.exception("Cloud Lucy: a step's words for its card could not be kept")
 
 
@@ -660,7 +662,7 @@ def _visual(operation: str, step_input: Any, result: dict) -> dict[str, Any]:
         if isinstance(step_input, dict) and isinstance(step_input.get("name"), str):
             out["name"] = step_input["name"]
         return out
-    from selecta.lucy import cloud_jobs  # the page jobs draw their own (phase 5)
+    from selecta.lucy import cloud_jobs  # the page jobs draw their own
 
     if operation in cloud_jobs.JOB_OPS:
         return cloud_jobs.visual(operation, step_input, result)
@@ -817,7 +819,7 @@ def _build() -> Bundle:
                                subject="room requests")
     from selecta.lucy import cloud_jobs  # it reads this module's collections
 
-    cloud_jobs.register(b, _guarded)  # each page's own jobs and the memory (phase 5)
+    cloud_jobs.register(b, _guarded)  # each page's own jobs and the memory
     for operation in standard:
         if operation.name == "tracks.filter":
             _example(operation, {"from": "$found", "filters": [

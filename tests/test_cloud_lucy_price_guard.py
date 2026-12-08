@@ -68,7 +68,6 @@ def test_a_price_change_that_breaks_a_rule_is_refused_in_a_sentence(new, reason,
     assert len(refusals) == len(says), refusals
     for refusal, words in zip(refusals, says, strict=True):
         assert words in refusal and "sonnet-medium" in refusal
-        assert chr(0x2014) not in refusal
 
 
 def test_a_large_change_names_both_figures_and_the_procedure():

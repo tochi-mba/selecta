@@ -1,4 +1,4 @@
-/** Worker scheduling budget (ADR-0459, BF-0459-06).
+/** Worker scheduling budget (ADR-0459).
  *
  * Analysis and seam preparation run in workers under a benchmark-calibrated budget that never
  * steals audio-callback time. The budget says how many milliseconds one work block may take
@@ -8,7 +8,7 @@
  * first symptom. Deadline misses are counted so the state can be surfaced truthfully.
  */
 
-export interface ScheduleBudget {
+interface ScheduleBudget {
   /** The longest one worker block may take, in milliseconds. */
   msPerBlock: number;
   /** How many seconds of material to keep prepared ahead of playback. */
@@ -18,7 +18,7 @@ export interface ScheduleBudget {
 export const DEFAULT_HORIZON_S = 30;
 export const MIN_HORIZON_S = 5;
 /** Each shrink step halves the horizon until the floor. */
-export const SHRINK_FACTOR = 0.5;
+const SHRINK_FACTOR = 0.5;
 /** Headroom applied over the benchmarked block time. */
 export const CALIBRATION_MARGIN = 1.5;
 /** A worker calibration is device evidence, not a process-wide default. */
@@ -44,7 +44,7 @@ export interface WorkerBudgetEvidence {
   deadlineMisses: number;
 }
 
-export type WorkerCalibrationState =
+type WorkerCalibrationState =
   | { supported: true; reason?: undefined }
   | { supported: false; reason: string };
 

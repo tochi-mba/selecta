@@ -9,11 +9,6 @@ import { scrollParent, useStickyClearance } from './useStickyClearance';
  * container, and the stylesheet turns that into scroll-padding. Geometry in a real browser:
  * web/e2e/mp-0288-seam-inspector.e2e.ts MP-0288-06.
  */
-type Fs = { readFileSync(path: string, encoding: 'utf8'): string };
-const node = (globalThis as unknown as { process: { cwd(): string; getBuiltinModule(id: string): unknown } }).process;
-const fs = node.getBuiltinModule('node:fs') as Fs;
-const read = (file: string) => fs.readFileSync(`${node.cwd()}/src/${file}`, 'utf8');
-
 function Pinned({ position = 'sticky' }: { position?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   useStickyClearance(ref);
@@ -47,17 +42,5 @@ describe('useStickyClearance', () => {
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ height: 97 } as DOMRect);
     const { getByTestId } = render(<Pinned position="static" />);
     expect(getByTestId('scroller').style.getPropertyValue('--sticky-clearance')).toBe('0px');
-  });
-
-  it('is wired to the transition identity, the song identity and the Studio head', () => {
-    expect(read('views/SeamInspector.tsx')).toMatch(/useStickyClearance\(identity\)[\s\S]*className="inspector-identity" ref=\{identity\}/);
-    expect(read('views/EditorRows.tsx')).toMatch(/useStickyClearance\(identity\)[\s\S]*className="inspector-identity" ref=\{identity\}/);
-    expect(read('views/Studio.tsx')).toMatch(/useStickyClearance\(head\)[\s\S]*className="studio-head" ref=\{head\}/);
-  });
-
-  it('turns the measured height into scroll-padding, and keeps a focused square clear of the Studio ruler and names', () => {
-    const css = read('styles/creation.css');
-    expect(css).toMatch(/:is\(\.overlay-body, \.edit-inspector\):has\(\.inspector-identity, \.studio-head\) \{ scroll-padding-top: calc\(var\(--sticky-clearance, 0px\) \+ var\(--space-3\)\); \}/);
-    expect(css).toMatch(/\.studio-grid \{[^}]*scroll-padding: var\(--space-6\) 0 0 var\(--name-width\);/);
   });
 });

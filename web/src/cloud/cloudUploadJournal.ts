@@ -7,6 +7,8 @@
 // byte of audio, and nothing in it is sent anywhere. Where IndexedDB is missing or failing it
 // keeps working in memory for this visit (`degraded`).
 
+import { openDatabase } from '../media/idb';
+
 /** What happened to one song. */
 export type UploadOutcome =
   | 'uploaded'
@@ -17,7 +19,7 @@ export type UploadOutcome =
   | 'permission_again'
   | 'removed';
 
-export type UploadRowState = 'waiting' | 'planned' | 'done';
+type UploadRowState = 'waiting' | 'planned' | 'done';
 
 export type UploadRow = {
   songId: number;
@@ -54,7 +56,7 @@ export type UploadRow = {
 
 export type UploadStopWhy = 'quota' | 'grant' | 'consent';
 
-export type UploadMeta = {
+type UploadMeta = {
   key: 'run';
   paused: boolean;
   /** "Upload now on mobile data" was pressed for this run. */
@@ -66,34 +68,19 @@ export type UploadMeta = {
   cancelled: boolean;
 };
 
-export const EMPTY_META: UploadMeta = Object.freeze({ key: 'run', paused: false, meteredOk: false, wifiWait: false, stopped: null, startedAt: null, cancelled: false });
+const EMPTY_META: UploadMeta = Object.freeze({ key: 'run', paused: false, meteredOk: false, wifiWait: false, stopped: null, startedAt: null, cancelled: false });
 
 const VERSION = 1;
 const SONGS = 'songs';
 const META = 'meta';
 
-export function uploadJournalName(workspaceId: string): string {
+function uploadJournalName(workspaceId: string): string {
   if (!workspaceId) throw new Error('An upload journal needs the workspace it belongs to.');
   return `selecta-cloud-uploads-${encodeURIComponent(workspaceId)}`;
 }
 
 function openDb(name: string): Promise<IDBDatabase | null> {
-  try {
-    if (typeof indexedDB === 'undefined' || !indexedDB) return Promise.resolve(null);
-    const opening = indexedDB.open(name, VERSION);
-    opening.onupgradeneeded = () => {
-      const made = opening.result;
-      if (!made.objectStoreNames.contains(SONGS)) made.createObjectStore(SONGS, { keyPath: 'songId' });
-      if (!made.objectStoreNames.contains(META)) made.createObjectStore(META, { keyPath: 'key' });
-    };
-    return new Promise((resolve) => {
-      opening.onsuccess = () => resolve(opening.result);
-      opening.onerror = () => resolve(null);
-      opening.onblocked = () => resolve(null);
-    });
-  } catch {
-    return Promise.resolve(null);
-  }
+  return openDatabase(name, VERSION, { [SONGS]: { keyPath: 'songId' }, [META]: { keyPath: 'key' } });
 }
 
 function readAll<T>(db: IDBDatabase, name: string): Promise<T[]> {

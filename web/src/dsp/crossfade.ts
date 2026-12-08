@@ -1,4 +1,4 @@
-/** Equal-power crossfade curves and their two timings (ADR-0459 Tier 1, BF-0459-02).
+/** Equal-power crossfade curves and their two timings (ADR-0459 Tier 1).
  *
  * The curves match the Python engine (`src/selecta/render/script.py`): a rising gain of
  * sin(x * pi / 2) and a falling gain of cos(x * pi / 2), each sampled at 48 steps and

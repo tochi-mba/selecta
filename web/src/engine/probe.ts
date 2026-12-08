@@ -1,8 +1,9 @@
+import { errorText } from '../errors';
 import type { UnsupportedHere } from './state';
 import { PROBE_PROCESSOR, PROBE_PROCESSOR_SOURCE } from './worklet/probeProcessor';
 import { loadWorkletModule, MODULE_WAIT_MS } from './worklet/scope';
 
-/** The capability probe (ADR-0457, BF-0457-02; ADR-0460 "capability by measured probe").
+/** The capability probe (ADR-0457; ADR-0460 "capability by measured probe").
  *
  * Before this device may present itself as a player, the probe loads a test worklet and proves
  * that process() actually executes: a counter comes back over the port, with the sample rate and
@@ -100,7 +101,7 @@ export async function probeCapability(context: AudioContext, options: ProbeOptio
       await loadWorkletModule(worklet, PROBE_PROCESSOR_SOURCE, options.moduleWaitMs ?? MODULE_WAIT_MS);
     }
   } catch (error) {
-    return refuse(`The audio worklet would not load: ${(error as Error).message ?? 'unknown reason'}.`);
+    return refuse(`The audio worklet would not load: ${errorText(error) || 'unknown reason'}.`);
   }
 
   let node: ProbeNode;
@@ -113,7 +114,7 @@ export async function probeCapability(context: AudioContext, options: ProbeOptio
       node = new AudioWorkletNode(context, PROBE_PROCESSOR);
     }
   } catch (error) {
-    return refuse(`The probe worklet could not start: ${(error as Error).message ?? 'unknown reason'}.`);
+    return refuse(`The probe worklet could not start: ${errorText(error) || 'unknown reason'}.`);
   }
 
   // Connected through a muted gain so the graph pulls the processor without making any sound.
@@ -131,7 +132,7 @@ export async function probeCapability(context: AudioContext, options: ProbeOptio
     } catch {
       // partially connected nodes are already gone
     }
-    return refuse(`The probe could not connect to the audio device: ${(error as Error).message ?? 'unknown reason'}.`);
+    return refuse(`The probe could not connect to the audio device: ${errorText(error) || 'unknown reason'}.`);
   }
 
   let invalidReport = false;

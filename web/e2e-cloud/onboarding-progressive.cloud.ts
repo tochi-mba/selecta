@@ -43,7 +43,7 @@ async function holdBatches(page: Page, free: number) {
 }
 
 /** The Library's own song count, from the shell status the import refreshes. */
-const songCount = (page: Page, count: number) => page.locator('span').filter({ hasText: new RegExp(`^\\s*${count} songs\\s*$`) });
+const songCount = (page: Page, count: number) => page.locator('span').filter({ hasText: new RegExp(`^\\s*${count} songs\\s*$`) }).first(); // the count shows in the header and the source rows
 
 test('a new member carries on while the import finishes, and verify still settles', async ({ page, request }) => {
   const user = listener('onb-progressive');

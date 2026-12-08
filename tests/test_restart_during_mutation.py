@@ -8,11 +8,10 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
-from fastapi.testclient import TestClient
+from support.desktop_api import desktop_client
 
 import selecta.planner.reel  # noqa: F401  imported before load_song is faked below, so it keeps the real one
 from selecta import db
-from selecta.api import create_app
 from selecta.config import ANALYSIS_VERSION, Settings
 from selecta.operation_log import FinishedOperations
 from selecta.seams import SeamStore
@@ -69,7 +68,7 @@ def home(tmp_path, monkeypatch):
 def _server(home):
     """A fresh server process on the same data folder, as after a restart."""
     settings, tmp_path = home
-    return TestClient(create_app(settings, tmp_path / "no-web"))
+    return desktop_client(settings, tmp_path / "no-web")
 
 
 def test_a_retry_after_a_restart_gets_the_first_answer(home):

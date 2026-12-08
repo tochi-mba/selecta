@@ -89,7 +89,7 @@ def queue(work, base, artifact: Mapping[str, Any], job: Mapping[str, Any] | None
     try:
         made = spec(base, artifact, job)
         job_id, _why = work.submit(made) if job is None else work.renew(made, job["id"])
-    except Exception:  # noqa: BLE001 - a refresh is extra; the next prepare asks again
+    except Exception:  # a refresh is extra; the next prepare asks again
         log.exception("The analysis refresh for %s was not queued", base.idempotency_key)
         return False
     return job_id is not None

@@ -1,3 +1,4 @@
+import { changes } from './store';
 import { createElement, Fragment, ReactNode, useSyncExternalStore } from 'react';
 import app from '../../src/selecta/flags/app.json' with { type: 'json' };
 import autopilot from '../../src/selecta/flags/autopilot.json' with { type: 'json' };
@@ -41,7 +42,7 @@ export type FlagId =
   | keyof typeof cloudAdmin.flags | keyof typeof cloudShell.flags | keyof typeof billing.flags | keyof typeof autopilot.flags
   | keyof typeof business.flags | keyof typeof cloudDevices.flags;
 
-export type FlagSpec = {
+type FlagSpec = {
   area: string;
   label: string;
   about: string;
@@ -65,10 +66,10 @@ export const FLAG_IDS = Object.keys(REGISTRY) as FlagId[];
 let current: Readonly<Record<string, boolean>> | null = null;
 /** Whether the server has said yet. Until it has, anything that would ask it about a feature waits. */
 let heard = false;
-/** Cloud only (ADR-0462, BF-0462-03): this account's decided features from /api/account, or null.
+/** Cloud only (ADR-0462): this account's decided features from /api/account, or null.
  * Local mode never sets it, so local flags read exactly as before. */
 let account: Readonly<Record<string, boolean>> | null = null;
-const listeners = new Set<() => void>();
+const listeners = changes();
 
 /** From `/api/status`. Only a real change tells anyone, so the 4-second poll doesn't re-render.
  * `null` forgets what was heard, for tests; `undefined` is an older server that doesn't say. */
@@ -79,7 +80,7 @@ export function setFlags(next: Record<string, boolean> | undefined | null) {
   if (JSON.stringify(value) === JSON.stringify(current) && nowHeard === heard) return;
   current = value ? { ...value } : null;
   heard = nowHeard;
-  for (const listener of listeners) listener();
+  listeners.emit();
 }
 
 /** One flag read in both modes (ADR-0462): Cloud feeds the account's features snapshot here on
@@ -90,7 +91,7 @@ export function setAccountFeatures(features: Record<string, boolean> | null) {
   if (JSON.stringify(features) === JSON.stringify(account)) return;
   account = features ? { ...features } : null;
   heard = current !== null || account !== null;
-  for (const listener of listeners) listener();
+  listeners.emit();
 }
 
 /** On, and known to be: for work that asks the server something, which mustn't start on a guess. */
@@ -114,7 +115,7 @@ export function flagListed(id: FlagId): boolean {
   return flagOn(id) && (current?.[id] === true || account?.[id] === true);
 }
 
-/** The account source of the one read (BF-0462-03): what this account's plan and rules decide,
+/** The account source of the one read: what this account's plan and rules decide,
  * without what the open shell can run here. For a Cloud page that describes the account (plan
  * cards, allowance meters) or is handed an account snapshot: pass that snapshot's `features`, or
  * nothing to read the one the store holds. It replaced Cloud's private `featureOn`, so Cloud and
@@ -124,10 +125,7 @@ export function accountFlagOn(id: FlagId, features?: Readonly<Record<string, boo
 }
 
 function subscribe(listener: () => void) {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
+  return listeners.subscribe(listener);
 }
 
 /** Told whenever the flags change, for work outside React. Returns a way to stop being told. */

@@ -16,7 +16,7 @@ import type { ExportState } from './hosted/hostedWords';
  * - `GET /exports/cloud/{job}`: how far the file has got. */
 
 /** With the cloud studio named on. Every account has the one mixer, so `cloud.one_mixer` is no
- * longer read (T-20261126-73f9). */
+ * longer read. */
 export const cloudFileOn = (): boolean => flagListed('cloud.hosted_render');
 
 /** The server's answer: an export's state, or `preparing` with the mix's counts. */

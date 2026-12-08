@@ -95,4 +95,4 @@ def sweep(
         )
         conn.commit()
         checked += 1
-    return dict(checked=checked, cached=cached, remaining=remaining, added=added)
+    return {'checked': checked, 'cached': cached, 'remaining': remaining, 'added': added}

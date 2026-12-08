@@ -67,11 +67,13 @@ test('the runtime plays a mixed-source set through a scheduled seam', async ({ p
   // the honesty rules: a test tone has no beat, so the asked-for bass swap is degraded to the
   // labelled fade, never claimed; and nothing leaves a song before 30 s (leave_after)
   expect(seam.kind).toBe('fade');
-  expect(seam.reason).toMatch(/tempo/);
+  // a runner that was never measured has lightweight analysis off (dsp/budget.ts), which says so first
+  expect(seam.reason).toMatch(/tempo|not been measured/);
   expect(seam.degraded.map((step) => step.instead)).toContain('fade');
   expect(seam.startSeconds).toBeGreaterThanOrEqual(30);
   expect(seam.events).toEqual(expect.arrayContaining(['b:start', 'a:gain', 'b:gain', 'a:stop']));
-  expect(seam.implementation).toContain('browser-seam-script-v1');
+  // the labelled fade is the seam windows' own equal-power crossfade (dsp/seams.ts), not a scripted move
+  expect(seam.implementation).toBe('scripted-seam-windows-v1+equal-power-crossfade-v1');
   expect(planned.nextReady).toBe(true);
   expect(planned.seamAt).toBe(seam.startSeconds);
 

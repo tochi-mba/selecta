@@ -19,7 +19,8 @@ import { AccountProblemNote, NotFound, SuspendedPanel } from '../cloud/CloudStat
 import { CannotPlayHere, EmptyState, NotOnThisAccount } from '../cloud/DeviceMusicEmpty';
 import { BrandMark } from '../ui/BrandMark';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
-import { Action, LiveRegion, Problem, Skeleton, Status } from '../ui/controls';
+import { Action, LiveRegion, Problem, Status } from '../ui/controls';
+import { Skeleton } from '../ui/Skeleton';
 import { GALLERY_KINDS } from '../ui/gallery/specimens';
 import { Icon } from '../ui/Icon';
 import { Meter } from '../ui/Meter';

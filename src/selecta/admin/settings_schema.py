@@ -1,4 +1,4 @@
-"""Tables for what staff configure from the console (doc 07b, T-20261124-22ca, -a859, -c58a).
+"""Tables for what staff configure from the console (doc 07b).
 
 - `account_limits`: one account's own limit for an allowance or its storage, set by staff with a
   reason. A row is ended, never deleted, so the history stays; the newest live row of a kind wins

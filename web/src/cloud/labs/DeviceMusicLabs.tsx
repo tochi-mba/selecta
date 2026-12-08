@@ -1,3 +1,4 @@
+import type { Request } from '../../api';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ConfirmDialog } from '../../ui/ConfirmDialog';
 import { showToast } from '../../ui/toasts';
@@ -5,7 +6,7 @@ import { Badge, Notice, SettingsCard } from '../AccountLayout';
 import { messageOf } from '../api';
 
 /**
- * BF-0467-05: the Labs card for music on the member's devices. It asks the server where the member stands
+ * The Labs card for music on the member's devices. It asks the server where the member stands
  * (`GET /api/account/labs/local-first`) and offers exactly what is true: join while Labs is open,
  * leave whenever they are in (even after Labs closes), and a feedback box while they are in.
  * When Labs is closed and the member is not in, it renders nothing, so the settings page reflows.
@@ -15,7 +16,6 @@ import { messageOf } from '../api';
  * draft survives a failed send, a reload and a leave-and-rejoin.
  */
 export type LabsStatus = { enrolled: boolean; on: boolean; reason: string; labs_open: boolean };
-type Request = <T>(path: string, init?: RequestInit) => Promise<T>;
 
 // Cloud's request function prefixes `/api` itself (CloudApp `api`), so the path starts after it.
 const BASE = '/account/labs/local-first';

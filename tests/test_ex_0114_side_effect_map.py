@@ -16,6 +16,8 @@ STORAGE_CALL = re.compile(
     r"(?:localStorage|sessionStorage)\.(?:getItem|setItem|removeItem)\(\s*([^,)]+)"
 )
 STORE_CALL = re.compile(r"\bstore\(\s*([^,)]+)")
+# web/src/storage.ts: every other module reads and writes localStorage through these three
+HELPER_CALL = re.compile(r"\b(?:readLocal|writeLocal|removeLocal)\(\s*([^,)]+)")
 LITERAL = re.compile(r"""^['"`]([^'"`$]*)""")
 DOTTED = re.compile(r"""['"`](selecta\.[A-Za-z0-9_.-]*)""")
 
@@ -49,7 +51,7 @@ def code_keys() -> set[str]:
     keys: set[str] = set()
     for path in source_files():
         text = path.read_text(encoding="utf-8")
-        calls = STORAGE_CALL.findall(text)
+        calls = STORAGE_CALL.findall(text) + HELPER_CALL.findall(text)
         if "rooms/dom" in text:
             calls += STORE_CALL.findall(text)
         for argument in calls:
@@ -116,6 +118,7 @@ def test_the_scan_sees_a_new_key_and_a_new_route(tmp_path):
     """A guard against the guard: the parsers really do pick up what a change would add."""
     text = "const FRESH_KEY = 'selecta.fresh';\nlocalStorage.setItem(FRESH_KEY, '1');\n"
     assert key_of("FRESH_KEY", text) == "selecta.fresh"
+    assert HELPER_CALL.findall("writeLocal(FRESH_KEY, '1');") == ["FRESH_KEY"]
     assert key_of("`selecta.thing.${id}`", "") == "selecta.thing."
     assert key_of("key", "") is None
     module = tmp_path / "fresh.py"

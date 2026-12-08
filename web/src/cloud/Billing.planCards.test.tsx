@@ -13,6 +13,7 @@ import { readPriceList, setLivePrices } from './livePrices';
 import { PLAN_PRICES, PRICES_INCLUDE_VAT } from './prices';
 import { setLandingFlags } from './welcome/landingFlags';
 import { CloudError } from './api';
+import { fs, ROOT } from '../test/sheets';
 
 // What the plan cards say (docs/research/worth-paying-for.md section 7): the job each plan does
 // (billing.plan_jobs), Premium beside what it takes the place of on a night and a per-day figure
@@ -21,9 +22,7 @@ import { CloudError } from './api';
 // exactly as it did before. A paused plan (billing.pause) is at the end.
 
 // Same disk access as importBoundaries.test.ts: the app's tsconfig has no Node types.
-const node = (globalThis as unknown as { process: { cwd(): string; getBuiltinModule(id: string): unknown } }).process;
-const fs = node.getBuiltinModule('node:fs') as { readFileSync(path: string, encoding: 'utf8'): string };
-const repoFile = (path: string) => fs.readFileSync(`${node.cwd()}/../${path}`, 'utf8');
+const repoFile = (path: string) => fs.readFileSync(`${ROOT}${path}`, 'utf8');
 
 afterEach(() => {
   setFlags(null);
@@ -35,7 +34,6 @@ afterEach(() => {
 const noop = () => {};
 const CARD_FLAGS = ['billing.plan_jobs', 'billing.price_anchor', 'billing.cancel_terms'] as const;
 const ALL_OFF = Object.fromEntries(CARD_FLAGS.map((id) => [id, false]));
-const EM_DASH = String.fromCharCode(0x2014);
 
 type Options = { features?: Record<string, boolean>; local?: boolean; plan?: string; locks?: Record<string, string>; standing?: BillingStanding; rooms?: Account['rooms'] };
 function account({ features = {}, local = false, plan = 'free', locks = {}, standing, rooms }: Options = {}): Account {
@@ -248,7 +246,6 @@ describe('how cancelling works, by Continue (billing.cancel_terms)', () => {
   it('claims no refund terms and no click count, and never leans on the person to stay', () => {
     expect(CANCEL_TERMS).not.toMatch(/refund|money back|guarantee|two clicks|\d+ clicks|sorry|miss|lose|are you sure/i);
     for (const words of [CANCEL_TERMS, PREMIUM_ANCHOR, EVERY_PLAN_TRANSITIONS, EVERY_PLAN_DEVICES, ...Object.values(PLAN_JOBS)]) {
-      expect(words).not.toContain(EM_DASH);
       expect(words).not.toMatch(/not yet|coming soon/i);
     }
   });

@@ -1,15 +1,17 @@
+import type { Request } from '../../api';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Skeleton, Status } from '../../ui/controls';
+import { Status } from '../../ui/controls';
+import { Skeleton } from '../../ui/Skeleton';
 import { Truncate } from '../../ui/format';
 import { navigate } from '../../router';
 import { EmptyState } from '../DeviceMusicEmpty';
 
-/** The migration reconciliation (ADR-0465 BF-0465-02): the member's hosted uploads side by side
+/** The migration reconciliation (ADR-0465): the member's hosted uploads side by side
  * with the songs added on their devices, matched by content hash and nothing else (ADR-0458:
  * identity is the hash or nothing; title and artist never merge two songs).
  *
  * An upload made from a device song (ADR-0489) names that song, so it is the same song in both
- * places, or played from the cloud library only once no device lists it (T-20261126-761a). The
+ * places, or played from the cloud library only once no device lists it. The
  * catalogue lists every upload as a song (storage.catalogue_link), so a song counts as on a device
  * only while a device lists it (`available_on`).
  *
@@ -18,7 +20,6 @@ import { EmptyState } from '../DeviceMusicEmpty';
 
 /** The workspace-authenticated Cloud client: it adds `/api`, the token and the workspace, so the
  * paths below start at the route (`/assets`, `/local-media/songs`). */
-type Request = <T>(path: string, init?: RequestInit) => Promise<T>;
 
 /** `from_device_song`: the device song the upload was made from (ADR-0489); null for a file added
  * with Add music. */
@@ -26,7 +27,7 @@ export type CloudLibraryAsset = { id: string; name: string; sha256: string | nul
 /** `available_on`: how many of the account's devices list the song now. */
 export type LocalSong = { id: number; content_sha256: string; title: string; artist: string; duplicate_of?: number | null; available_on?: number };
 
-export type ReconciledRow =
+type ReconciledRow =
   /** A file added to the cloud library whose audio is a song on a device. */
   | { kind: 'matched'; asset: CloudLibraryAsset; song: LocalSong; reason: string }
   /** Uploaded from a device that still lists it: one song in both places. */

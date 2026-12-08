@@ -1,6 +1,8 @@
+import { Problem } from './ui';
+import { errorText } from '../errors';
 import { useMemo, useState } from 'react';
 import { AdminError, AdminFetch, pressKey, when } from './adminApi';
-import { Failure, useLoad } from './parts';
+import { useLoad } from './parts';
 
 export type AccountFlag = {
   flag_id: string; label: string; area: string; about?: string;
@@ -64,14 +66,14 @@ export function AccountFlags({ api, userId, canChange, ensureChanges }: { api: A
       setReason('');
       await state.reload();
       setReadAt(Date.now() / 1000);
-    } catch (problem) { setError((problem as Error).message); }
+    } catch (problem) { setError(errorText(problem)); }
     finally { setBusy(null); }
   };
 
   return (
     <section className="admin-config" aria-label="Features for this account" data-tour="account-flags">
       <h3>Features for this account</h3>
-      <Failure error={state.error || error} />
+      <Problem error={state.error || error} />
       {!state.data && !state.error && <p className="admin-skeleton" aria-busy="true">Loading this account’s features…</p>}
       {state.data && <>
         <div className="admin-inline-form">

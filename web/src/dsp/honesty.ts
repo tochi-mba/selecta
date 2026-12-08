@@ -1,4 +1,4 @@
-/** The banned-claims list and truthful labels (ADR-0459, BF-0459-08).
+/** The banned-claims list and truthful labels (ADR-0459).
  *
  * A lighter method is a different verified implementation or an explicit reduced capability,
  * never silently "the same feature". Copy anywhere in SelectaDJ must not contain any phrase on

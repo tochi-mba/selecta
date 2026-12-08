@@ -10,9 +10,10 @@
  * 16, which Python reads as an int of the same value.
  */
 
+import { errorText } from '../../errors';
 import { Curve, EFFECTS, type Echo, type KeyMove, type LowDuck, type MetaValue, type Part, type SourceRef, STEM_NAMES, type StemName, type TransitionScript, type Wash, Warp } from './script';
 
-export const SCHEMA_VERSION = 1;
+const SCHEMA_VERSION = 1;
 const TAG = '$type';
 const CURVES = ['gain', 'low', 'mid', 'high'] as const;
 const OPTIONAL_CURVES = [
@@ -22,7 +23,7 @@ const OPTIONAL_CURVES = [
   ['wash_send', 'washSend'],
 ] as const;
 /** Every field a part may have (`script_json.PART_KEYS`); anything else is refused. */
-export const PART_KEYS: ReadonlySet<string> = new Set([
+const PART_KEYS: ReadonlySet<string> = new Set([
   'source', 'window_origin', 'facts', 'warp', ...CURVES, ...OPTIONAL_CURVES.map(([key]) => key),
   'echo', 'wash', 'render_from', 'render_until', 'follows_b', 'key_move', 'low_duck',
 ]);
@@ -95,7 +96,7 @@ function readWarp(data: unknown, where: string): Warp {
     return new Warp(Float64Array.from(output, (t) => readNumber(t, where)), Float64Array.from(source, (t) => readNumber(t, where)));
   } catch (problem) {
     if (problem instanceof ScriptJsonError) throw problem;
-    throw new ScriptJsonError(`${where}: ${problem instanceof Error ? problem.message : String(problem)}`);
+    throw new ScriptJsonError(`${where}: ${errorText(problem)}`);
   }
 }
 

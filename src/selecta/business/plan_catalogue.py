@@ -1,4 +1,4 @@
-"""The versioned SelectaDJ for Business plan entry, `business_venue_v1` (ADR-0441 BZ-0441-03).
+"""The versioned SelectaDJ for Business plan entry, `business_venue_v1` (ADR-0441).
 
 The individual catalogue (`selecta.billing.plans`: Free, Standard, Premium) is per account; the
 business plan is per venue and lives beside it, never inside it, so adding it cannot change a
@@ -8,7 +8,7 @@ modules already enforce, so nothing can drift silently:
 - prices per currency and interval: `billing_catalogue` (ADR-0447);
 - included zones and seats, pooled storage, analysis and the Lucy pool: `entitlements`
   (ADR-0448);
-- processing weight inside and outside opening hours: `weight` (ADR-0448 BZ-0448-04);
+- processing weight inside and outside opening hours: `weight` (ADR-0448);
 - the feature flags a business organisation uses: `src/selecta/flags/business.json`.
 
 `problems()` checks the entry against those modules and the flag registry;

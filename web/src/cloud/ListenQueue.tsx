@@ -20,7 +20,7 @@ const SHORT = 4;
  *
  * Each time is the whole song. With song edits (planner.song_edits) a song's edit is asked only as
  * its own transition out is planned, so a later song's edit is not known here: the queue says its
- * times are the songs as recorded instead of showing a length it can't promise (T-20261204-6ddf). */
+ * times are the songs as recorded instead of showing a length it can't promise. */
 export function ListenQueue({ mix, now, player }: { mix: readonly MixItem[]; now: Pick<NowState, 'position'>; player: Pick<PlayerLike, 'playFrom'> }) {
   const id = useId();
   const [all, setAll] = useState(false);

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { fs, SOURCE } from '../test/sheets';
 
 /**
  * Flow SF-0201-02 and SF-0201-03, the parts a stylesheet can be checked for: Dark keeps readable
@@ -7,10 +8,7 @@ import { describe, expect, it } from 'vitest';
  * bright rooms are the person's part.
  */
 // Same loader as spacing-tokens.test.ts: Vitest hands CSS ?raw imports back empty.
-type Fs = { readFileSync(path: string, encoding: 'utf8'): string };
-const node = (globalThis as unknown as { process: { cwd(): string; getBuiltinModule(id: string): unknown } }).process;
-const fs = node.getBuiltinModule('node:fs') as Fs;
-const tokens = fs.readFileSync(`${node.cwd()}/src/styles/tokens.css`, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+const tokens = fs.readFileSync(`${SOURCE}styles/tokens.css`, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
 
 type Rgb = [number, number, number];
 const PALETTE = ['bg', 'panel', 'panel-2', 'line', 'ink', 'soft', 'accent', 'warn', 'ok', 'request'] as const;

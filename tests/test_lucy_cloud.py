@@ -13,20 +13,26 @@ from __future__ import annotations
 import json
 
 import lucy_cloud_paths
-import pytest
 import sqlalchemy as sa
 from cloud_party import ALICE, BOB, CAROL, auth
+from support.lucy_cloud import (
+    BASE,
+    converse,
+    events,
+    fixture_lucy,  # noqa: F401
+    script,
+    send,
+    snapshot,
+    songs,
+)
 
-from selecta import flags
 from selecta.ai import allowance
 from selecta.ai.registry import RequestClass, Tier
 from selecta.ai.schema import ai_runs
 from selecta.lucy import cloud_agent
-from selecta.lucy.providers import ScriptedProvider
 from selecta.persistence import transaction
 
 pytest_plugins = ("cloud_party",)
-BASE = "/api/lucy-cloud"
 _TOOLS = "scripts the plain tools by name"
 _DIRECT = "calls the plain tools' own functions"
 PLAIN_ONLY = {
@@ -47,67 +53,6 @@ PLAIN_ONLY = {
     "test_the_last_round_is_told_to_answer": _TOOLS,
 }
 pytest_generate_tests = lucy_cloud_paths.both_paths_except(PLAIN_ONLY)
-
-
-@pytest.fixture
-def lucy(party, monkeypatch, cloud_path):
-    """Cloud Lucy on, a fake key in the environment, and a scripted model to drive turns. On
-    the plain tools unless the test is run on both paths (`lucy_cloud_paths.cloud_path`)."""
-    lucy_cloud_paths.use()
-    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key-not-real")
-    scripted = {"provider": ScriptedProvider([])}
-    party.app.state.lucy_cloud_provider = lambda settings, plan: scripted["provider"]
-    party.extra["script"] = scripted
-    yield party
-    cloud_agent.RUNNER.wait()
-    flags.use(None)
-
-
-def script(party, steps: list[dict]) -> ScriptedProvider:
-    provider = ScriptedProvider(steps)
-    party.extra["script"]["provider"] = provider
-    return provider
-
-
-def songs(party, token: str, rows: list[tuple[str, str]]) -> list[int]:
-    made = party.client.post(
-        "/api/local-media/songs", headers=auth(token),
-        json={"songs": [
-            {"content_sha256": f"{abs(hash((token, t, a))) % 16**8:08x}" * 8, "title": t,
-             "artist": a, "duration_s": 240.0}
-            for t, a in rows
-        ]},
-    )
-    assert made.status_code == 200, made.text
-    return [entry["song_id"] for entry in made.json()["songs"]]
-
-
-def converse(party, token: str) -> str:
-    made = party.client.post(f"{BASE}/conversations", headers=auth(token), json={})
-    assert made.status_code == 200, made.text
-    return made.json()["id"]
-
-
-def send(party, token: str, conversation: str, text: str, client_id: str = "c1"):
-    answer = party.client.post(
-        f"{BASE}/conversations/{conversation}/turns", headers=auth(token),
-        json={"client_id": client_id, "text": text, "expected_revision": None},
-    )
-    cloud_agent.RUNNER.wait()
-    return answer
-
-
-def events(party, token: str, conversation: str) -> list[dict]:
-    answer = party.client.get(f"{BASE}/conversations/{conversation}/events.json?after=0",
-                              headers=auth(token))
-    assert answer.status_code == 200, answer.text
-    return answer.json()["events"]
-
-
-def snapshot(party, token: str, conversation: str) -> dict:
-    answer = party.client.get(f"{BASE}/conversations/{conversation}", headers=auth(token))
-    assert answer.status_code == 200, answer.text
-    return answer.json()
 
 
 # Conversations belong to one person ---------------------------------------------------------

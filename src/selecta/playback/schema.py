@@ -17,7 +17,7 @@ DEVICE_KINDS = ("laptop", "desktop", "phone", "tablet", "tv")
 DEVICE_PRINCIPALS = ("person", "kiosk")
 PLAY_STATES = ("playing", "paused", "stopped")
 # "superseded" and "expired" are ADR-0461 refusals: the fence moved, or the TTL ran out.
-# "deferred" is a press held while the speaker was offline (BF-0461-04): it is delivered when the
+# "deferred" is a press held while the speaker was offline: it is delivered when the
 # speaker comes back with its fence, or dropped (expired, superseded, stale) and reported missed.
 COMMAND_STATUSES = ("applied", "stale", "no_speaker", "superseded", "expired", "deferred")
 # What an ack recorded: the speaker's claim ("applied", "unavailable_here"), or the server's
@@ -82,7 +82,7 @@ playback_sessions = sa.Table(
     # The programme as ADR-0458 identities: [{"song_id": int, "sha256": str}, ...], in play
     # order, so the speaker resolves each locally. Never a path or URL. Empty: index only.
     sa.Column("programme", sa.JSON, nullable=True),
-    # What the lease holder last reported about its sound output (ADR-0457, BF-0457-03):
+    # What the lease holder last reported about its sound output (ADR-0457):
     # {"device_id", "status", "verified_at"}. Shown to controllers only while that device
     # still holds the lease, and downgraded to "uncertain" when the lease lapses.
     sa.Column("speaker_output", sa.JSON, nullable=True),
@@ -124,7 +124,7 @@ playback_commands = sa.Table(
     sa.Column("fence", sa.BigInteger, nullable=True),
     sa.Column("acked_at", Epoch, nullable=True),
     sa.Column("ack_result", sa.String(24), nullable=True),
-    # BF-0461: the envelope signature as delivered (hex HMAC-SHA256), when a press was held for
+    # The envelope signature as delivered (hex HMAC-SHA256), when a press was held for
     # an offline speaker and when it was finally delivered or dropped, and what an ack said
     # beyond its result (the unavailable song and the alternatives offered to controllers).
     sa.Column("signature", sa.String(64), nullable=True),

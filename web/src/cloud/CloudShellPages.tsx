@@ -5,7 +5,7 @@ import type { FlagId } from '../flags';
 import type { MediaResolver, MediaStore, SourceBook } from '../media';
 import type { NowState } from '../player';
 import { describeRoute, destinationOf, DESTINATIONS, type MoreDestination, type MoreDestinationId, type ShellRoute } from '../shell/manifest';
-import { Skeleton } from '../ui/controls';
+import { Skeleton } from '../ui/Skeleton';
 import { Mixes } from '../views/Mixes';
 import { Now } from '../views/Now';
 import { CurrentMix } from '../views/CurrentMix';
@@ -129,7 +129,7 @@ export type CloudShellPagesContext = {
   speakerLine?: ReactNode;
   /** This account can upload now (Cloud storage on). Not `coexisting`: an account switched to On
    * this device still keeps its uploaded songs, and they play, but every upload is refused, so
-   * nothing offers one (T-20261129-5d34). */
+   * nothing offers one. */
   canUploadNow?: boolean;
 };
 
@@ -239,7 +239,7 @@ export function CloudShellPages({ at }: { at: CloudShellPagesContext }): ReactNo
           places={bothPlaces}
         />
       );
-      // T-20261129-50b5: what this device has measured so far, while it is still measuring
+      // What this device has measured so far, while it is still measuring
       const measuring = devicesHere ? <MeasuringFindings workspaceId={workspaceId} cloud={cloud} during page /> : null;
       return <>{mixer}{measuring}{cloudAnalysis}{localExport}</>; }
     case 'listen':

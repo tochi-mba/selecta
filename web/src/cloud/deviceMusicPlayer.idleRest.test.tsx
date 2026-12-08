@@ -1,6 +1,7 @@
+import type { Api } from './api';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { Api, SessionState } from '../devices/usePlaybackDevice';
+import type { SessionState } from '../devices/playbackWire';
 import { setFlags } from '../flags';
 import { IDLE_REST_FLAG, useLocalFirstPlayer } from './deviceMusicPlayer';
 

@@ -1,3 +1,5 @@
+import { changes } from '../store';
+import type { Api } from '../cloud/api';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
 // ADR-0488: the speaker's part in the room's vote for the next song, mounted beside the session
@@ -27,7 +29,6 @@ export { useRoomRounds } from './useRoomRounds';
  * `requests.room` event on the workspace stream, and by the Rooms page after the host acts. */
 export const ROOM_EVENT = 'selecta:room';
 
-type Api = <T>(path: string, init?: RequestInit, workspaceId?: string) => Promise<T>;
 type Song = { song_id: number; title: string; artist: string };
 /** `dedication`: the listed line the guest put on it, in words (ADR-0488). */
 export type RoomAsk = { request_id: string; song: Song | null; nickname: string | null; votes: number; dedication?: string | null; room_pick?: boolean };
@@ -64,24 +65,24 @@ let openRoom: string | null | undefined;
 /** The open room's requests as last read, for every place that lists them (the Rooms page and
  * the Requests drawer show the same rows from this one copy). `done` is what left the accepted
  * list since this browser started watching, newest first: added to the mix or let go. */
-export type RoomDone = RoomAsk & { at: number };
-export type RoomLive = { id: string; name: string; code: string | null; inbox: RoomAsk[]; coming: RoomAsk[]; done: RoomDone[] };
+type RoomDone = RoomAsk & { at: number };
+type RoomLive = { id: string; name: string; code: string | null; inbox: RoomAsk[]; coming: RoomAsk[]; done: RoomDone[] };
 type RoomRead = { room: { id: string; name: string }; code: string | null; inbox: RoomAsk[]; coming_up: RoomAsk[] };
 const DONE_KEPT = 12;
 let liveRoom: RoomLive | null = null;
-const watchers = new Set<() => void>();
-const watch = (listener: () => void) => { watchers.add(listener); return () => { watchers.delete(listener); }; };
+const watchers = changes();
+const watch = watchers.subscribe;
 
-const roomClosers = new Set<() => void>();
+const roomClosers = changes();
 /** Hear the open room close (ended here, elsewhere or by time). Returns the unsubscribe. */
-export function onRoomClosed(listener: () => void): () => void { roomClosers.add(listener); return () => { roomClosers.delete(listener); }; }
+export function onRoomClosed(listener: () => void): () => void { return roomClosers.subscribe(listener); }
 
 /** Take in a read of the open room (or null: no room is open). The shell's session and the
  * Rooms page both read the room; whichever read is newest is what every list shows. */
 export function noteRoom(panel: RoomRead | null) {
   let next: RoomLive | null = null;
   // ADR-0475 D30: the room closing closes what was opened for it (the speaker picker)
-  if (!panel && openRoom) for (const closed of roomClosers) closed();
+  if (!panel && openRoom) roomClosers.emit();
   if (!panel) {
     openRoom = null;
     askers.clear();
@@ -102,7 +103,7 @@ export function noteRoom(panel: RoomRead | null) {
   }
   if (JSON.stringify(next) === JSON.stringify(liveRoom)) return;
   liveRoom = next;
-  for (const listener of watchers) listener();
+  watchers.emit();
 }
 
 /** The open room's requests, kept current by `noteRoom`; null when no room is open. */
@@ -128,7 +129,7 @@ type Countable = { room_name?: string; room_request_id?: string; browser_note?: 
  * holds the song (the browser family marks that `searching`). A row waiting on another device
  * (its file is elsewhere, or a folder needs choosing again) is counted apart. Rows without a
  * browser note (local mode) are always actionable. */
-export const actionableHere = (row: Countable) => !row.browser_note || row.stage === 'searching';
+const actionableHere = (row: Countable) => !row.browser_note || row.stage === 'searching';
 
 /** The accepted room requests, split by whether the host can add them now. A request can be
  * added once the browser's own Requests list holds its row (matched by the room request's id)
@@ -170,7 +171,7 @@ export function useRoomSession({ api, workspaceId, enabled, idle = true, onAsked
   api: Api;
   workspaceId: string;
   /** The `rooms` flag is on for this account and Rooms is not locked to another plan, or the
-   * plan locks Rooms and a room may still be open from before (T-20261129-2b49). */
+   * plan locks Rooms and a room may still be open from before. */
   enabled: boolean;
   /** Read again every minute while no room is open, for one opened on another device. False for
    * a plan without Rooms, which cannot open one: the room is read once, then only while it is

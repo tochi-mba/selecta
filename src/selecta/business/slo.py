@@ -1,4 +1,4 @@
-"""Business SLO per zone per month, and service-credit proposals (ADR-0448 BZ-0448-09).
+"""Business SLO per zone per month, and service-credit proposals (ADR-0448).
 
 Each scheduled opening minute of a zone is classified from kiosk heartbeats and the play log:
 
@@ -27,11 +27,10 @@ from zoneinfo import ZoneInfo
 import sqlalchemy as sa
 from sqlalchemy.engine import Connection
 
-from selecta.billing.schema import insert_ignore
 from selecta.business.commercial_audit import audit
 from selecta.business.commercial_facts import HoursSource, OrgFacts, VenueFacts
 from selecta.business.commercial_schema import biz_credit_proposals, biz_play_log, biz_slo_months
-from selecta.persistence import new_id
+from selecta.persistence import insert_ignore, new_id
 
 CONTINUITY_TARGET = 0.999
 READINESS_TARGET = 0.995

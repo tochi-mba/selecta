@@ -5,7 +5,7 @@ import { prefs, setPrefs, type Prefs } from '../state/prefs';
 type TransitionDocument = Document & { startViewTransition?: (update: () => void) => { finished?: Promise<unknown> } | undefined };
 
 /**
- * Choose comfortable or compact rows as one change of look, not a jump (T-20261125-7004, ADR-0477
+ * Choose comfortable or compact rows as one change of look, not a jump (ADR-0477
  * plan 3.2): the page as it was fades into the page as it is by a view transition, the way choosing
  * a theme spreads the new colours from the theme button (shell/Shell.tsx useThemeReveal). The
  * change is flushed inside the transition, so the new rows are what it captures. With the feel's

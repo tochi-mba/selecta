@@ -1,4 +1,4 @@
-// vitest for the kiosk's pure modules (ADR-0445 BZ-0445-04, 06, 07, 08, 09; ADR-0446 kiosk side).
+// vitest for the kiosk's pure modules (ADR-0445, 06, 07, 08, 09; ADR-0446 kiosk side).
 import { describe, expect, it, vi } from 'vitest';
 import { createZoneCache, memoryBlobStore } from '../business/offline/zoneCache';
 import { kioskApi, KioskCallError } from './api';

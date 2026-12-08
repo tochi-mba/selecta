@@ -1,21 +1,21 @@
+import { randomId } from '../ids';
 import { flagOn } from '../flags';
 import { isOnline } from '../cloud/connection';
 // The playback session's wire shapes, the ADR-0461 envelope check and the small helpers the
 // playback hook and its controls share (split out of usePlaybackDevice.ts by concern).
 
-export type Api = <T>(path: string, init?: RequestInit, workspaceId?: string) => Promise<T>;
-export type Warning = { code: string; text: string };
+type Warning = { code: string; text: string };
 export type Device = { id: string; name: string; kind: string; signed_in: boolean; this_device: boolean; poor_speaker: boolean; last_seen_at: number; warnings: Warning[] };
 /** A programme entry as an ADR-0458 identity: resolved locally on the speaker, never a path. */
-export type ProgrammeRef = { song_id: number; sha256: string };
+type ProgrammeRef = { song_id: number; sha256: string };
 /** Where a new speaker's first sound begins. */
 export type StartAt = { song_index: number; offset_ms: number };
 export type SessionState = { mix_revision_id: string | null; song_index: number; offset_ms: number; anchor_at: number | null; state: 'playing' | 'paused' | 'stopped'; active_device_id: string | null; lease_expires_at: number | null; seq: number; fence?: number; state_confidence?: 'fresh' | 'uncertain'; programme?: ProgrammeRef[]; track?: ProgrammeRef | null; output_status?: OutputWire; output_verified_at?: number | null; volume?: number | null; sleep_at?: number | null;
   /** devices.background_play: the speaker said its page is hidden (screen locked, another app or tab in front). */
   speaker_background?: boolean };
-/** The speaker's sound-output status as it reaches controllers (ADR-0457 truthful states, BF-0457-03). */
+/** The speaker's sound-output status as it reaches controllers (ADR-0457 truthful states). */
 export type OutputWire = 'playing' | 'output_unverified' | 'uncertain' | 'interrupted';
-/** A press held for an offline speaker (BF-0461-04): `reason` is deferred while it waits, or why it was dropped. */
+/** A press held for an offline speaker: `reason` is deferred while it waits, or why it was dropped. */
 export type HeldPress = { command_id: string; command: string; args?: Record<string, unknown>; issued_by: string; reason: 'deferred' | 'expired' | 'superseded' | 'stale'; created_at: number; expires_at: number | null; resolved_at: number | null };
 export type Alternative = { song_id: number; title: string; artist: string; programme_index: number | null; same_song: boolean };
 export type Unavailable = { command_id: string; command: string; issued_by: string; acked_at: number; song_id: number | null; alternatives: Alternative[] };
@@ -24,7 +24,7 @@ export type SessionView = { session: SessionState | null; speaker: 'here' | 'els
 export type Position = { song_index: number; offset_ms: number; state: 'playing' | 'paused' };
 /** The ADR-0461 envelope a speaker receives as a `playback.command` event and checks before acking. */
 export type CommandEvent = { device_id: string | null; command: string; args?: Record<string, unknown>; seq: number; command_id: string; fence?: number | null; expires_at?: number | null; issued_by?: string; zone_id?: string | null; envelope?: string; signature?: string | null };
-/** The signed fields inside `envelope` (BF-0461-01). */
+/** The signed fields inside `envelope`. */
 type SignedEnvelope = { v: number; workspace_id: string; zone_id: string | null; device_id: string | null; issued_by: string; command: string; args: Record<string, unknown>; seq: number; command_id: string; fence: number; expires_at: number };
 export type AckResult = 'applied' | 'unavailable_here';
 
@@ -56,7 +56,7 @@ const hexBytes = (hex: string) => {
   return out;
 };
 
-/** Check an envelope's HMAC-SHA256 against this speaker's lease key (BF-0461-01). The HMAC is
+/** Check an envelope's HMAC-SHA256 against this speaker's lease key. The HMAC is
  * over the exact text received, so no re-encoding can disagree with the server. */
 export async function verifyEnvelope(keyHex: string, text: string, signature: string | null | undefined): Promise<boolean> {
   if (!signature || !/^[0-9a-f]{64}$/.test(signature) || !/^[0-9a-f]+$/.test(keyHex) || typeof crypto === 'undefined' || !crypto.subtle) return false;
@@ -120,7 +120,7 @@ export const SPEAKER_POLL_MS = 1000;
 export const REMOTE_POLL_MS = 2000;
 export const FADE_MS = 1000;
 /** ADR-0475 G1: the mix level a session starts at before anyone sets one (comfortable, not full). */
-export const DEFAULT_VOLUME = 80;
+const DEFAULT_VOLUME = 80;
 /** A new speaker rises to the session's level over this long, so a hand-over never jumps loud. */
 export const VOLUME_RISE_MS = 1000;
 /** The session's level as the speaker plays it: its own value, or the comfortable default. */
@@ -154,7 +154,7 @@ export function neverReached(problem: unknown): boolean {
 /** Said when a press found nobody playing: the session answers `no_speaker` to Play. */
 export const NO_SPEAKER_WORDS = 'Nothing is playing on another device right now. Choose a device to play on.';
 
-export const newKey = () => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`);
+export const newKey = () => (randomId());
 
 /** Where the music is now, worked out from the session's anchor and the server's clock. */
 export function extrapolate(session: SessionState, serverNow: number): number {

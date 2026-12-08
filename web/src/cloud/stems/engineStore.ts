@@ -1,4 +1,5 @@
-import { STEM_MODEL, type CrashGuardState, type Observable, type PrefetchState, type StemModelState } from '../../dsp/stems';
+import { STEM_MODEL, type CrashGuardState, type PrefetchState, type StemModelState } from '../../dsp/stems';
+import type { Observable } from '../../store';
 import { playedKey } from '../../views/liveTransitions';
 import type { PauseReason, SplitterState, StemsActions, StemsRole, StemsSnapshot, StemsStore, WindowStatus } from './types';
 
@@ -76,7 +77,7 @@ export function windowsFrom(prefetch: PrefetchState | null, programme: readonly 
   return windows;
 }
 
-export function snapshotFrom(facts: EngineFacts): StemsSnapshot {
+function snapshotFrom(facts: EngineFacts): StemsSnapshot {
   return { splitter: splitterFrom(facts), windows: windowsFrom(facts.prefetch, facts.programme), metered: facts.metered, role: facts.role };
 }
 

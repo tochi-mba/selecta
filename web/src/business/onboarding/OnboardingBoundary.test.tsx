@@ -1,4 +1,4 @@
-// BZ-0441-04: business onboarding says plainly that the business brings its own music and
+// Business onboarding says plainly that the business brings its own music and
 // licences, guests never receive audio and personal and business libraries stay apart.
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';

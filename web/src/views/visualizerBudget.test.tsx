@@ -6,7 +6,7 @@ import { fakeBackend, status } from '../test/backend';
 import { Now } from './Now';
 
 /**
- * SF-0205-07 and SF-0212-06: the Listen spectrum's render budget. The loop stops while the tab is
+ * The Listen spectrum's render budget. The loop stops while the tab is
  * hidden, draws up to about 30 frames a second (backing off to 15 under load), caps the
  * backing store at twice the CSS size and
  * reuses its gradient, so a busy laptop never pays for pictures nobody can see. Real CPU/GPU and

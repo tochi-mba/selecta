@@ -5,7 +5,7 @@
 
 const PAUSED_KEY = 'selecta.measuring.paused';
 /** Songs asked for first, at most; the oldest ask goes when more are asked. */
-export const FIRST_KEPT = 500;
+const FIRST_KEPT = 500;
 
 let first: number[] = [];
 let waiting: number[] = [];

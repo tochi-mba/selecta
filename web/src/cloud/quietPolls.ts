@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { flagListed, onFlagsChange } from '../flags';
 
-/** Quieter reads while the Cloud event stream is live (T-20261130-8c24, flag `cloud.quiet_polls`).
+/** Quieter reads while the Cloud event stream is live (flag `cloud.quiet_polls`).
  *
  * The server says on the stream when room requests (`requests.room`) and device holdings
  * (`devices.holdings`, `devices.default_speaker`) change, and the shell reads them again then.

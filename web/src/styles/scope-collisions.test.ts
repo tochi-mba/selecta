@@ -1,16 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import { APP_SHEETS, readSheet, readSource, SOURCE_FILES } from '../test/sheets';
 
 /** T0023 and T0026: the style audit's scope-collision checks (docs/engineering/css-ownership.md,
  * "Scope collisions"). The Listen hand-off card's `.handoff` classes belong to Listen alone, and no
  * page stylesheet styles a bare class that another page's stylesheet also styles. */
 
 // Vitest hands CSS ?raw imports back empty, so sheets are read from disk (as css-ownership.test.ts does).
-type Fs = { readFileSync(path: string, encoding: 'utf8'): string; readdirSync(path: string, options?: { recursive: true }): string[] };
-const node = (globalThis as unknown as { process: { cwd(): string; getBuiltinModule(id: string): unknown } }).process;
-const fs = node.getBuiltinModule('node:fs') as Fs;
-const SOURCE = `${node.cwd()}/src/`;
-const css = (sheet: string) => fs.readFileSync(`${SOURCE}${sheet}`, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-const APP_SHEETS = ['style.css', ...fs.readdirSync(`${SOURCE}styles/`).filter((name) => name.endsWith('.css')).map((name) => `styles/${name}`)];
+const css = readSheet;
 /** One sheet per area of the app; each is only meant to style its own pages. */
 const PAGE_SHEETS = ['styles/listening.css', 'styles/creation.css', 'styles/operations.css', 'styles/lucy.css'];
 /** Shared on purpose: `.page` is always compounded with the page's own class (`.page.mix`, `.page.lucy`);
@@ -21,10 +17,9 @@ const SHARED_ON_PURPOSE = new Set(['page', 'draft-list']);
 const selectors = (sheet: string) => [...css(sheet).matchAll(/([^{}@;]+)\{/g)].flatMap((match) => match[1].split(',').map((part) => part.trim()));
 const subjectClass = (selector: string) => selector.match(/^\.([a-zA-Z][\w-]*)/)?.[1];
 
-const VIEWS = fs.readdirSync(SOURCE, { recursive: true })
-  .map((name) => name.replace(/\\/g, '/'))
+const VIEWS = SOURCE_FILES
   .filter((name) => name.endsWith('.tsx') && !name.includes('.test.'));
-const classNames = (file: string) => [...fs.readFileSync(`${SOURCE}${file}`, 'utf8').matchAll(/className=(?:"([^"]*)"|\{\s*`([^`]*)`\s*\}|\{\s*'([^']*)'\s*\})/g)]
+const classNames = (file: string) => [...readSource(file).matchAll(/className=(?:"([^"]*)"|\{\s*`([^`]*)`\s*\}|\{\s*'([^']*)'\s*\})/g)]
   .flatMap((match) => (match[1] ?? match[2] ?? match[3]).split(/\s+/));
 
 describe('CSS scope collisions (T0023, T0026)', () => {

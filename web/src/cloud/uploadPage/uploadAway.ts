@@ -1,3 +1,4 @@
+import { writeLocal } from '../../storage';
 import { navigate } from '../../router';
 import { showTitle } from '../backgroundImport';
 import { endWords } from './uploadPageWords';
@@ -15,7 +16,7 @@ import { everyRun, publish, subscribeRuns, type Run } from './uploadRunState';
 //   time left away rather than leave a stale figure counting.
 
 /** A run that went on this long is worth a notification when it ends out of sight. */
-export const LONG_RUN_MS = 60_000;
+const LONG_RUN_MS = 60_000;
 /** Bytes still for this long, with the run going: no time left is said. */
 export const STALL_MS = 12_000;
 const LOOK_EVERY_MS = 4_000;
@@ -86,7 +87,7 @@ export function mayOfferNotifications(): boolean {
 /** The member pressed to be told (true) or said no thanks (false). Asking is the browser's prompt,
  * from that press. */
 export async function answerNotifications(yes: boolean): Promise<void> {
-  try { localStorage.setItem(NOTIFY_ASKED, yes ? 'asked' : 'no'); } catch { /* not kept: offered again next visit */ }
+  writeLocal(NOTIFY_ASKED, yes ? 'asked' : 'no');
   if (!yes || typeof Notification === 'undefined') return;
   try { await Notification.requestPermission(); } catch { /* an older browser that wants a callback: no prompt, no notification */ }
 }
@@ -116,7 +117,7 @@ function tell(body: string, scope: string): void {
 
 /** A notification pressed on a phone reaches the page through the service worker (cloud-sw.js),
  * which asks the tab to open the page it names: the page moves itself, so an upload going on in
- * it carries on, and says so, or the worker loads the page there instead (T-20261130-1405). */
+ * it carries on, and says so, or the worker loads the page there instead. */
 export function openFromWorker(event: Pick<MessageEvent, 'data' | 'ports'>): void {
   const data = event.data as { type?: unknown; path?: unknown } | null;
   if (data?.type !== 'cloud-open' || typeof data.path !== 'string' || !/^\/(?![/\\])/.test(data.path)) return;

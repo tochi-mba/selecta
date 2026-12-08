@@ -13,9 +13,20 @@ import lucy_cloud_paths
 import pytest
 import sqlalchemy as sa
 from cloud_party import CAROL
-from test_lucy_cloud import converse, events, lucy, script, send, snapshot, songs  # noqa: F401
-from test_lucy_cloud_limits import AI_LIMIT, spend_all
-from test_lucy_cloud_usage_enforced import limit_of, say, windows  # noqa: F401
+from support.lucy_cloud import (
+    converse,
+    events,
+    fixture_lucy,  # noqa: F401
+    script,
+    send,
+    snapshot,
+)
+from support.lucy_cloud_limits import AI_LIMIT, spend_all
+from support.lucy_cloud_usage_enforced import (
+    fixture_windows,  # noqa: F401
+    limit_of,
+    say,
+)
 
 from selecta.ai import allowance, usage_units
 from selecta.ai.registry import RequestClass, Tier
@@ -55,7 +66,7 @@ def last_run(party, token: str):
 # The monthly backstop ---------------------------------------------------------------------------
 
 
-def test_the_monthly_backstop_says_so_and_names_the_day_it_comes_back(windows):  # noqa: F811
+def test_the_monthly_backstop_says_so_and_names_the_day_it_comes_back(windows):
     spend_all(windows, CAROL, Tier.FREE)
 
     turn = say(windows, CAROL, "play Rema", "never said")
@@ -75,7 +86,7 @@ def test_the_monthly_backstop_says_so_and_names_the_day_it_comes_back(windows): 
     assert done["payload"]["meta"]["limit"] == note
 
 
-def test_on_turns_the_monthly_ceiling_reads_as_it_always_did(lucy):  # noqa: F811
+def test_on_turns_the_monthly_ceiling_reads_as_it_always_did(lucy):
     spend_all(lucy, CAROL, Tier.FREE)
 
     turn = say(lucy, CAROL, "play Rema", "never said")
@@ -85,7 +96,7 @@ def test_on_turns_the_monthly_ceiling_reads_as_it_always_did(lucy):  # noqa: F81
     assert BACKSTOP not in words and limit_of(turn) is None
 
 
-def test_the_months_turn_count_never_stops_an_account_on_the_new_allowance(windows):  # noqa: F811
+def test_the_months_turn_count_never_stops_an_account_on_the_new_allowance(windows):
     """Only the dollar ceiling is a backstop there: with every turn of the month counted, a
     model still answers and nothing is said about turns."""
     workspace = windows.workspaces[CAROL]
@@ -108,7 +119,7 @@ def test_the_months_turn_count_never_stops_an_account_on_the_new_allowance(windo
 # The most one message may do --------------------------------------------------------------------
 
 
-def test_a_message_that_reaches_the_per_turn_cap_says_so_with_its_own_note(windows):  # noqa: F811
+def test_a_message_that_reaches_the_per_turn_cap_says_so_with_its_own_note(windows):
     turn = heavy(windows, CAROL)
 
     words = turn["message"]["content"]
@@ -128,7 +139,7 @@ def test_a_message_that_reaches_the_per_turn_cap_says_so_with_its_own_note(windo
     assert turn["message"]["status"] == "complete"
 
 
-def test_on_turns_the_per_turn_cap_reads_as_it_always_did(lucy):  # noqa: F811
+def test_on_turns_the_per_turn_cap_reads_as_it_always_did(lucy):
     turn = heavy(lucy, CAROL)
 
     words = turn["message"]["content"]
@@ -136,7 +147,7 @@ def test_on_turns_the_per_turn_cap_reads_as_it_always_did(lucy):  # noqa: F811
     assert limit_of(turn) is None
 
 
-def test_a_message_within_the_cap_carries_no_note(windows):  # noqa: F811
+def test_a_message_within_the_cap_carries_no_note(windows):
     script(windows, [lucy_cloud_paths.search("x", chunks=["Looking. "], tokens_in=100,
                                              tokens_out=10),
                      {"chunks": ["Nothing found."]}])
@@ -201,7 +212,7 @@ def units_used(party, token: str) -> int:
 
 @pytest.mark.parametrize(("step", "opening"), FAILURES.values(), ids=FAILURES.keys())
 def test_a_provider_failure_on_the_new_allowance_speaks_of_the_allowance(
-    windows, step, opening,  # noqa: F811
+    windows, step, opening,
 ):
     turn = failed(windows, CAROL, step)
 
@@ -215,7 +226,7 @@ def test_a_provider_failure_on_the_new_allowance_speaks_of_the_allowance(
 
 
 @pytest.mark.parametrize(("step", "opening"), FAILURES.values(), ids=FAILURES.keys())
-def test_on_the_month_a_provider_failure_says_the_same_true_words(lucy, step, opening):  # noqa: F811
+def test_on_the_month_a_provider_failure_says_the_same_true_words(lucy, step, opening):
     words = failed(lucy, CAROL, step)["message"]["content"]
 
     # a failed message is given back on both allowances, and neither is described in turns

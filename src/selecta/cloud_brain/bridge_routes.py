@@ -36,6 +36,7 @@ from selecta.cloud_brain.mixes_routes import FLAGS, _Open, _Strict
 from selecta.cloud_brain.mixes_routes import MOST_SONGS as MIX_MOST
 from selecta.cloud_brain.requests_routes import GONE, _number, request_rows
 from selecta.engine_store import EngineStore, facts_store
+from selecta.identity.route_access import allowed_principal
 from selecta.identity.tokens import Claims
 from selecta.storage.artifacts import ArtifactStore
 
@@ -200,9 +201,8 @@ def install(
     """Mount the bridge search for Cloud accounts."""
 
     def store_for(request: Request, claims: Claims) -> EngineStore:
-        principal = principal_for(engine, claims, request.headers.get("x-workspace-id"))
-        if not principal.can(WorkspaceAction.MIXES_EDIT):
-            raise HTTPException(status_code=403, detail={"code": "not_allowed"})
+        principal = allowed_principal(principal_for, engine, request, claims,
+                                      WorkspaceAction.MIXES_EDIT)
         if rules is not None:
             from selecta.flags import cloud_gate
             from selecta.persistence import transaction

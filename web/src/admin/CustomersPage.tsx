@@ -1,3 +1,4 @@
+import { countOf } from '../ui/format';
 import { FormEvent, useState } from 'react';
 import { bytes } from './adminApi';
 import { BulkGrant } from './BulkGrant';
@@ -9,7 +10,7 @@ import { AdminRoute, adminPath, go, setQuery } from './route';
 import { useConsole } from './safety';
 import { AdminTable, Badge, Empty, Problem, Section, Time, words } from './ui';
 
-export type CustomerRow = {
+type CustomerRow = {
   id: string; email: string | null; workspace_id: string | null; plan_id: string; status: string; created_at: number;
   committed_bytes: number | null; limit_bytes: number | null; recent_failures: number; mode: 'hosted' | 'browser';
   device_songs: number | null; devices: number | null; staff: boolean;
@@ -29,7 +30,7 @@ export function libraryWords(row: Pick<CustomerRow, 'mode' | 'committed_bytes' |
   if (row.mode === 'hosted') return `${bytes(stored)} of ${bytes(row.limit_bytes ?? 0)}`;
   const songs = row.device_songs ?? 0;
   const devices = row.devices ?? 0;
-  const local = songs ? `${songs.toLocaleString()} songs on ${devices} device${devices === 1 ? '' : 's'}` : 'No songs reported by devices yet';
+  const local = songs ? `${songs.toLocaleString()} songs on ${countOf(devices, 'device')}` : 'No songs reported by devices yet';
   return stored > 0 ? `${local}; cloud library off, ${bytes(stored)} still stored` : local;
 }
 

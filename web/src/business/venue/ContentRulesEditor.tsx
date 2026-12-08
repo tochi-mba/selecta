@@ -2,7 +2,7 @@
 // daypart, the brand BPM and energy range, volume caps and quiet hours. Rules only narrow; the
 // server refuses a save that leaves a block with nothing to play, and the editor shows that refusal.
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Action } from '../../ui/controls';
 import { Select, TextField } from '../../ui/formControls';
 import { VENUE_COPY } from '../copy/venue';
@@ -41,7 +41,9 @@ export function ContentRulesEditor({ rules, zones, crates, dayparts = {}, onSave
   refusal?: string | null;
 }) {
   const [draft, setDraft] = useState<ContentRules>(rules);
-  useEffect(() => setDraft(rules), [rules]);
+  // a new rules resets this during render, without an effect's extra pass
+  const [seenRules, setSeenRules] = useState(rules);
+  if (seenRules !== rules) { setSeenRules(rules); setDraft(rules); }
   const off = disabled != null;
   const update = (change: Partial<ContentRules>) => setDraft((current) => ({ ...current, ...change }));
   const cratesFor = (zoneId: string, daypartId: string | null) => draft.allowed_crates.find((item) => item.zone_id === zoneId && (item.daypart_id ?? null) === daypartId)?.crate_ids ?? [];

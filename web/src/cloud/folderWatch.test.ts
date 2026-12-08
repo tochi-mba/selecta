@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setFlags } from '../flags';
 import { MediaStore, runImport, saveWatchedFolder, walkFolder, type DirectoryHandleLike, type ImportSummary, type StoredSong, type WalkedFolder, type WatchedFolder } from '../media';
-import { fakeIndexedDb } from '../media/fakeIndexedDb';
-import { bytesFile, captureRequest, fakeDirectory, fakeHandle } from '../media/testFixtures';
+import { fakeIndexedDb } from '../test/fakeIndexedDb';
+import { bytesFile, captureRequest, fakeDirectory, fakeHandle } from '../test/mediaFixtures';
 import {
   addFolder, autoCheck, bindWatch, checkFolders, loadFolders, stopCounts, stopWatching, watchSnapshot, WATCH_INTERVAL_MS,
 } from './folderWatch';

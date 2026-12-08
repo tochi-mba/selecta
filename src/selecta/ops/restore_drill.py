@@ -172,7 +172,7 @@ def after_restore(
         began = clock()
         try:
             detail, ok = run(), True
-        except Exception as problem:  # the drill reports every failure instead of raising
+        except Exception as problem:  # noqa: BLE001 - the drill reports every failure
             detail, ok = f"{type(problem).__name__}: {problem}"[:200], False
         report.steps.append(Step(name, ok, max(clock() - began, 0.0), detail))
         if not ok:

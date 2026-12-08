@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SeamSchedule } from '../dsp/seams';
 import { EDIT_LEAD_SECONDS } from './playMap';
 import { askEdit, editMemory, EDITS_WITHIN_MS, leaveOf, playEdits, seekMs, settledAt, stopSong, type Edited, type EditsProvider } from './schedulerEdits';
-import { bufferOfSeconds, FakeAudioContext, FakeBufferSourceNode, FakeGainNode } from './testAudio';
+import { bufferOfSeconds, FakeAudioContext, FakeBufferSourceNode, FakeGainNode } from '../test/audio';
 
 // Song edits in the playback core (planner.song_edits): what the scheduler asks for, and the
 // sources, faders and stops an edit plays as on the song's layer.

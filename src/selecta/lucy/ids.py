@@ -31,6 +31,7 @@ def new_id(kind: str) -> str:
 
 def canonical(value: Any) -> str:
     """One spelling of a JSON value, so equal content always hashes equally."""
+    # its bytes are the stored Lucy content hashes (`content_hash`): never change the settings
     return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
 
 

@@ -1,3 +1,4 @@
+import type { Request } from '../api';
 import { flagListed } from '../flags';
 import { TimeoutError } from './resilientRequest';
 
@@ -8,7 +9,6 @@ import { TimeoutError } from './resilientRequest';
  * notes each song it saves, so the list stays current without asking again. Kept in memory only.
  */
 
-export type Request = <T>(path: string, init?: RequestInit) => Promise<T>;
 
 /** Who measured one song in the account (`facts_store.measured`), and, from a server that says
  * them, its tempo, key and energy and the member's own tempo and key. */
@@ -34,7 +34,7 @@ export const planningOn = sendingOn;
 /** The account's largest page (`facts_store.MAX_PAGE`). */
 const PAGE = 1000;
 /** A session's list is asked again after this long, for songs measured on another device. */
-export const MEASURED_KEEP_MS = 10 * 60_000;
+const MEASURED_KEEP_MS = 10 * 60_000;
 
 type Kept = { at: number; list: Promise<Map<number, Measured>> };
 const kept = new Map<string, Kept>();

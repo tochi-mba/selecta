@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import pytest
 from cloud_admin_kit import audit_actions, make_due, make_world
-from test_cloud_billing_fakes import PRICE_MAP, FakeStripe, event, subscription
+from support.cloud_billing_fakes import PRICE_MAP, FakeStripe, event, subscription
 
 from selecta.admin import guard, state
 from selecta.ai import registry

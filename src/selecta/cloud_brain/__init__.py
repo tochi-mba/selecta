@@ -1,4 +1,4 @@
-"""The brain in Cloud (ADR-0479, phase 4): song facts in, planning decisions out.
+"""The brain in Cloud (ADR-0479): song facts in, planning decisions out.
 
 A signed-in device saves the facts it measured for the account's songs (`facts_routes`), and the
 planner core runs over those facts to answer what Desktop's planner answers: the ranked ways from

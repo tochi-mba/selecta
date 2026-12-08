@@ -1,9 +1,10 @@
+import { errorText } from '../errors';
 import { FormEvent, useMemo, useState } from 'react';
 import { DataTable } from '../ui/DataTable';
 import { DrawnTick, useMotionOn } from '../views/feelPieces';
 import { AdminFetch, post, when } from './adminApi';
-import { Command, Failure, Panel, useLoad } from './parts';
-import { FlagSwitch } from './ui';
+import { Command, Panel, useLoad } from './parts';
+import { FlagSwitch, Problem } from './ui';
 
 type Rule = { kind: string; params: Record<string, unknown>; enabled: boolean };
 type Flag = { id: string; area: string; label: string; about: string; core: boolean; targetable: boolean; signed_out?: boolean; build_on: boolean; kind: string; requires: string[]; rules: Rule[] };
@@ -27,7 +28,7 @@ type Trace = {
   free_room?: { state: 'available' | 'in_use' | 'used'; room_id: string | null; ended_at: number | null; words: string } | null;
 };
 
-export type FlagAction = 'kill_switch' | 'off_for_tier' | 'off_for_users' | 'rollout' | 'schedule';
+type FlagAction = 'kill_switch' | 'off_for_tier' | 'off_for_users' | 'rollout' | 'schedule';
 const ACTIONS: { id: FlagAction; label: string }[] = [
   { id: 'kill_switch', label: 'Off for everyone' },
   { id: 'off_for_tier', label: 'Off for a tier' },
@@ -81,7 +82,7 @@ export function FlagsPage({ api, can }: { api: AdminFetch; can: (permission: str
   const flag = list.data?.flags.find((f) => f.id === picked) ?? null;
   return (
     <div className="admin-page">
-      <Failure error={list.error} />
+      <Problem error={list.error} />
       {flag && <FlagDetail key={flag.id} api={api} flag={flag} can={can} onChanged={() => void list.reload()} />}
       <Trace api={api} />
       {areas.map(([area, flags]) => (
@@ -117,7 +118,7 @@ function FlagDetail({ api, flag, can, onChanged }: { api: AdminFetch; flag: Flag
   const preview = async (event: FormEvent) => {
     event.preventDefault(); setError(''); setOutcome(''); setSavedNow(false);
     try { setImpact(await api<Impact>(`/admin/flags/${encodedId}/impact`, post(body()))); }
-    catch (problem) { setError((problem as Error).message); setImpact(null); }
+    catch (problem) { setError(errorText(problem)); setImpact(null); }
   };
   const apply = async (reason: string) => {
     const done = await api<Outcome>(`/admin/flags/${encodedId}/change`, post(body(reason)));
@@ -155,7 +156,7 @@ function FlagDetail({ api, flag, can, onChanged }: { api: AdminFetch; flag: Flag
             <label>Until<input type="datetime-local" value={form.until} onChange={(e) => updateForm({ until: e.target.value })} /></label></>}
           <button className="primary">Preview impact</button>
         </form>
-        <Failure error={error} />
+        <Problem error={error} />
         {impact && <div className="admin-impact" aria-label="Impact preview">
           <p><strong>{counts?.changed ?? 0}</strong> of {impact.accounts} accounts change ({counts?.turned_off ?? 0} lose it, {counts?.turned_on ?? 0} gain it).</p>
           <DataTable stacked="auto" caption="By plan" rows={Object.entries(counts?.by_plan ?? {})} rowKey={([plan]) => plan}
@@ -172,7 +173,7 @@ function FlagDetail({ api, flag, can, onChanged }: { api: AdminFetch; flag: Flag
       </>}
       {outcome && <p role="status">{moving && savedNow && <DrawnTick key={saved} className="admin-saved-tick" />}{outcome}</p>}
       <h3>History</h3>
-      <Failure error={history.error} />
+      <Problem error={history.error} />
       <DataTable stacked="auto" caption="Rule versions" rows={history.data?.versions ?? []} rowKey={(v) => String(v.version)} empty="No changes yet."
         columns={[{ key: 'version', label: 'Version', numeric: true }, { key: 'change', label: 'Change' }, { key: 'rules', label: 'Rules', render: (v) => v.rules.map(describe).join('; ') || 'none' },
           { key: 'author', label: 'By' }, { key: 'reason', label: 'Why' }, { key: 'created_at', label: 'When', render: (v) => when(v.created_at) },
@@ -191,7 +192,7 @@ function Trace({ api }: { api: AdminFetch }) {
   const run = async (event: FormEvent) => {
     event.preventDefault(); setError('');
     try { setTrace(await api<Trace>(`/admin/flags/explain/${encodeURIComponent(userId.trim())}`)); }
-    catch (problem) { setError((problem as Error).message); setTrace(null); }
+    catch (problem) { setError(errorText(problem)); setTrace(null); }
   };
   const rows = (trace?.flags ?? []).filter((f) => !onlyOff || !f.on);
   return (
@@ -201,7 +202,7 @@ function Trace({ api }: { api: AdminFetch }) {
         <label className="admin-check"><input type="checkbox" checked={onlyOff} onChange={(e) => setOnlyOff(e.target.checked)} /> Only features that are off</label>
         <button className="primary">Explain</button>
       </form>
-      <Failure error={error} />
+      <Problem error={error} />
       {trace && <>
         {trace.browser_first_experience && <section className="admin-impact" aria-label="Where this account's music lives">
           <h3>Where their music lives: {BROWSER_EXPERIENCE_LABEL[trace.browser_first_experience.mode]}</h3>

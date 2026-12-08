@@ -1,4 +1,4 @@
-"""Managing pilot organisations from the staff console (ADR-0452 BZ-0452-13, ADR-0453 S8).
+"""Managing pilot organisations from the staff console (ADR-0452, ADR-0453 S8).
 
 Every pilot has a `business_pilots` row (written by `pilot.create_pilot`): its allowance, end
 date and status. Staff list pilots and, with a reason that goes to the audit, extend the end
@@ -17,7 +17,7 @@ import sqlalchemy as sa
 from sqlalchemy.engine import Connection
 
 from selecta.business.people.schema import business_pilots
-from selecta.identity.schema import users, workspaces
+from selecta.identity.schema import email_of, workspaces
 from selecta.persistence import new_id
 
 DAY = 24 * 3600
@@ -33,7 +33,7 @@ class PilotRefused(ValueError):
 def record(conn: Connection, *, organisation_id: str, name: str, owner_user_id: str,
            venues: int, zones: int, ends_at: float, created_by: str, now: float) -> str:
     """The pilot's row, when `pilot.create_pilot` makes the organisation."""
-    email = conn.execute(sa.select(users.c.email).where(users.c.id == owner_user_id)).scalar()
+    email = email_of(conn, owner_user_id)
     pilot_id = new_id()
     conn.execute(business_pilots.insert().values(
         id=pilot_id, organisation_id=organisation_id, name=name, owner_email=email or "",
@@ -90,7 +90,7 @@ def act(conn: Connection, pilot_id: str, action: str, body: dict[str, Any],
         now: float) -> dict[str, Any]:
     """Extend, change the allowance, convert or end one pilot."""
     row = _get(conn, pilot_id)
-    if row["status"] in ("converted",) or (row["status"] == "ended" and action != "extend"):
+    if row["status"] == "converted" or (row["status"] == "ended" and action != "extend"):
         raise PilotRefused("This pilot is already finished.", "pilot_finished")
     if action == "extend":
         ends_at = float(body.get("ends_at") or 0)

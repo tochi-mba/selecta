@@ -73,7 +73,7 @@ describe('CI-0178-04 genuine new-musical-possibility reveals during the first sc
 
 describe('CI-0178-05 first-seam earned-reward moment', () => {
   const mix: MixItem[] = songs(seam('ready', 'k1'), seam('rendering', 'k2'));
-  // what the players say once a hand-over has played to its end here, on screen (T-20261125-ebda)
+  // what the players say once a hand-over has played to its end here, on screen
   const heard = (more: Partial<Parameters<typeof noteHandoffHeard>[0]> = {}) => act(() => {
     noteHandoffHeard({ fromIndex: 0, intoIndex: 1, fromSongId: 1, intoSongId: 2, seamKey: 'k1', ...more });
   });

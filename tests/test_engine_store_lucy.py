@@ -22,9 +22,9 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from support.homes import fixture_home_for_every_test  # noqa: F401
 
 from selecta import backup, db, flags, mix
-from selecta.config import Settings
 from selecta.engine_store import library
 from selecta.engine_store import mixes as store_mixes
 from selecta.engine_store.library_migrations.versions import lib0011lucy
@@ -51,16 +51,6 @@ NOW = 1_795_000_000.0
 NOW_ISO_USERS = ("conversations", "events", "memory", "permissions", "proposals", "commit",
                  "agent", "runs", "commit_store")
 NEW_ID_USERS = ("conversations", "memory", "permissions", "proposals", "agent")
-
-
-@pytest.fixture(autouse=True)
-def home(tmp_path, monkeypatch):
-    monkeypatch.setenv("SELECTA_HOME", str(tmp_path / "home"))
-    settings = Settings(tmp_path / "home")
-    settings.home.mkdir(parents=True)
-    yield settings
-    flags.use(None)
-    library.forget(settings.db_path)
 
 
 @pytest.fixture(autouse=True)
@@ -197,7 +187,7 @@ def _rows(path: Path) -> dict[str, list]:
     try:
         found = {}
         for table in (*TABLES, "drafts", "queue", "preferences"):
-            rows = conn.execute(f"SELECT * FROM {table} ORDER BY 1").fetchall()  # noqa: S608
+            rows = conn.execute(f"SELECT * FROM {table} ORDER BY 1").fetchall()
             # the clock SQLite writes for these, never Lucy's: compared by form below
             drop = {"workspace_id", *CLOCKED.get(table, ())}
             found[table] = [{k: row[k] for k in row.keys() if k not in drop} for row in rows]
@@ -338,7 +328,7 @@ def test_the_migration_keeps_every_row(home):
     try:
         assert library.includes(library.stamp_of(conn), "lib0011lucy")
         for table in TABLES:
-            found = {row[0] for row in conn.execute(f"SELECT DISTINCT workspace_id FROM {table}")}  # noqa: S608
+            found = {row[0] for row in conn.execute(f"SELECT DISTINCT workspace_id FROM {table}")}
             assert found <= {"local"}
     finally:
         conn.close()

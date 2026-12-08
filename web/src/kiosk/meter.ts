@@ -3,7 +3,7 @@
 // the server turns into a silent-zone alert (business/health.py SILENT_DBFS). It cannot hear the room: an amplifier that is off
 // is invisible here, and the copy never claims otherwise.
 
-export const FLOOR_DBFS = -120;
+const FLOOR_DBFS = -120;
 
 /** Root-mean-square level of the samples in dBFS (full scale = 0), floored at -120. */
 export function rmsDbfs(samples: ArrayLike<number>): number {

@@ -7,16 +7,16 @@ import { playedWords } from './playedSeams';
 // (engine/scheduler.ts clock()), not from the seam the provider planned. The two differ when the
 // scheduler could not use the planned seam and fell back to its own fade at the end of the song:
 // trusting the plan then showed "Transition in progress" while the old song played on, and
-// "0:00 until the hand-off" until the real fade at the song's end (T-20261125-37fe).
+// "0:00 until the hand-off" until the real fade at the song's end.
 //
 // The engine makes the next song current the moment it becomes audible. Listen keeps naming the
 // outgoing song until the hand-over has finished, as local mode does until its switch point, so
 // the From and Into pair, the hand-over bar and the live blend drawing have a song to come from.
 
 /** A hand-over the engine scheduled within this many seconds of a planned seam's start is it. */
-export const SAME_SEAM_S = 0.1;
+const SAME_SEAM_S = 0.1;
 
-export type SeamShown = {
+type SeamShown = {
   position: number;
   songTime: number;
   duration: number;
@@ -50,7 +50,7 @@ export function handoverWindow(records: readonly SeamRecord[], fromIndex: number
 
 /** The name of the move that hand-over really plays, in Up Next's words (playedSeams.ts), or null
  * where the engine fell back to its own fade with no planned seam: no name is made up for that. */
-export function handoverMove(records: readonly SeamRecord[], fromIndex: number, toIndex: number, at: number): string | null {
+function handoverMove(records: readonly SeamRecord[], fromIndex: number, toIndex: number, at: number): string | null {
   const record = playedSeam(records, fromIndex, toIndex, at);
   return record ? playedWords(record.schedule).label : null;
 }

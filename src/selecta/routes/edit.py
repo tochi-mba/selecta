@@ -128,8 +128,8 @@ def add_routes(app, ctx) -> None:
     def suggest(position: int = 0, q: str = "", limit: int = 12, draft: int | None = None) -> dict:
         """What could go here, best fit first. With a search, only what matches, still best fit
         first, followed by matching songs that aren't analysed yet."""
-        from selecta.planner.beam import _artist, rank_candidates
-        from selecta.planner.vibes import belonging
+        from selecta.planner_core.beam import _artist, rank_candidates
+        from selecta.planner_core.vibes import belonging
 
         text = q.strip().casefold()
         with connect() as conn:
@@ -190,7 +190,8 @@ def add_routes(app, ctx) -> None:
             if text:
                 with library_rows.reading(conn) as source:
                     rows = source.execute(
-                        "SELECT s.id,s.artist,s.title,s.duration FROM songs s "
+                        # a fixed clause; the search text is bound
+                        "SELECT s.id,s.artist,s.title,s.duration FROM songs s "  # noqa: S608
                         "LEFT JOIN analysis a ON a.song_id=s.id "
                         "WHERE s.is_music=1 AND s.duplicate_of IS NULL AND a.song_id IS NULL "
                         f"AND {db.SEARCHING_NAMES} ORDER BY s.artist,s.title LIMIT 8",
@@ -220,8 +221,8 @@ def add_routes(app, ctx) -> None:
     @app.post("/api/mix/{position}/swap")
     def swap_song(position: int, direction: int = 0, draft: int | None = None) -> dict:
         """Replace the song at this place: something bigger, calmer, or just different."""
-        from selecta.planner.beam import _artist, suggest_next
-        from selecta.planner.vibes import belonging
+        from selecta.planner_core.beam import _artist, suggest_next
+        from selecta.planner_core.vibes import belonging
 
         with connect() as conn:
             items = mix.read_mix(conn, store, draft)

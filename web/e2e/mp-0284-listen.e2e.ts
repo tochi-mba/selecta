@@ -35,6 +35,8 @@ test.beforeEach(async ({ page, request }) => {
 test('MP-0284-01 eyebrow, motif and title, artist and time read in that order and size', async ({ page }) => {
   for (const width of WIDTHS) {
     await listen(page, width);
+    // the strip shows a loading skeleton until the song's waveform arrives; its clock comes with it
+    await expect(page.locator('.strip .time')).toBeVisible();
     const read = await page.evaluate(() => {
       const at = (selector: string) => {
         const element = document.querySelector(selector)!;

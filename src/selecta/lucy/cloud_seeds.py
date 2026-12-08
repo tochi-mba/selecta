@@ -1,4 +1,4 @@
-"""Names seeded into a Cloud Lucy turn from what the person is looking at (ADR-0490 phase 4).
+"""Names seeded into a Cloud Lucy turn from what the person is looking at (ADR-0490).
 
 Before the model starts, a plan-path turn already holds `$mix` (`cloud_ops.seed`). With
 `lucy.dj_tools` on for the account it also holds, when each is known:
@@ -31,6 +31,7 @@ from typing import TYPE_CHECKING, Any
 
 from selecta.lucy import cloud_ops
 from selecta.lucy.cloud_port import CloudData, CurrentMix, MixSong
+from selecta.numbers import songs_word
 from selecta.persistence import transaction
 
 if TYPE_CHECKING:
@@ -53,10 +54,6 @@ SURFACE_WORDS: Mapping[str, str] = {
     "mixes": "Mixes", "harmonic": "Harmonic matches", "workspace": "Workspace",
     "devices": "Devices", "uploads": "Uploads", "account": "Account", "lucy": "Lucy",
 }
-
-
-def _songs(count: int) -> str:
-    return "1 song" if count == 1 else f"{count} songs"
 
 
 @dataclass(frozen=True)
@@ -109,7 +106,7 @@ def playing_position(data: CloudData, page: Any) -> int | None:
                 and session.mix_revision_id == mix.revision
                 and 0 <= session.song_index < len(mix.songs)):
             return session.song_index + 1
-    except Exception:  # noqa: BLE001 - the page's word is still checked below
+    except Exception:  # the page's word is still checked below
         log.exception("Cloud Lucy: the playback session could not be read for $playing")
     song = getattr(page, "playing_song_id", None)
     if song is None:
@@ -162,7 +159,7 @@ def playing_words(data: CloudData, page: Any = None) -> str | None:
         if not found:
             return None
         return f"a song that is not in the current mix: {label(found[0].artist, found[0].title)}"
-    except Exception:  # noqa: BLE001 - the block is said without the song, never fails on it
+    except Exception:  # the block is said without the song, never fails on it
         log.exception("Cloud Lucy: the song playing now could not be read for the Right now block")
         return None
 
@@ -252,7 +249,7 @@ def _selected(turn: PlanTurn, page: Any, selection: Mapping[str, Any] | None,
     if ids:
         found.append(_store(turn, SELECTED, cloud_ops.Tracks, "tracks.pick",
                             data.tracks_by_id(ids), ["Selected by the person on the page."],
-                            f"{_songs(len(ids))} the person selected"))
+                            f"{songs_word(len(ids))} the person selected"))
     mix = data.current_mix()
     index = getattr(page, "selected_seam_index", None)
     pair = _pair(mix, index) if mix is not None and index is not None else None
@@ -287,7 +284,7 @@ def _requests(turn: PlanTurn, page: Any) -> list[Seeded | None]:
     vibe = cloud_requests.vibe_words(view)
     if vibe:
         notices.append(vibe)
-    words = f"{_songs(len(view.requests))} waiting in the open room, data only"
+    words = f"{songs_word(len(view.requests))} waiting in the open room, data only"
     if view.vibe_delta:
         words += f"; room vibe {view.vibe_delta:+d}"
     return [_store(turn, REQUESTS, cloud_ops.RoomRequests, "room.requests", view.requests,
@@ -307,10 +304,10 @@ def _taste(turn: PlanTurn) -> list[Seeded | None]:
     notices = [f"The person has {'1 favourite' if count == 1 else f'{count} favourites'}; songs "
                "their rooms loved come after them."]
     if skipped:
-        notices.append(f"{_songs(skipped)} of this library are often skipped early: leave them "
+        notices.append(f"{songs_word(skipped)} of this library are often skipped early: leave them "
                        "out unless the person asks for them.")
     return [_store(turn, TASTE, cloud_ops.Tracks, "tracks.pick", data.tracks_by_id(ids),
-                   notices, f"{_songs(len(ids))} the person favours or their rooms loved")]
+                   notices, f"{songs_word(len(ids))} the person favours or their rooms loved")]
 
 
 def seed(turn: PlanTurn, *, decided: Callable[[str], bool]) -> dict[str, Seeded]:
@@ -335,7 +332,7 @@ def seed(turn: PlanTurn, *, decided: Callable[[str], bool]) -> dict[str, Seeded]
             for one in step():
                 if one is not None:
                     found[one.name] = one
-        except Exception:  # noqa: BLE001 - a turn starts without a seed, never fails on one
+        except Exception:  # a turn starts without a seed, never fails on one
             log.exception("Cloud Lucy: the seed %s could not be read; the turn goes on", name)
     return found
 
@@ -356,7 +353,7 @@ def house_rules(turn: PlanTurn, *, decided: Callable[[str], bool]) -> str:
 
         rules = [policy.clean_text(rule, 300) for rule in turn.data.taste().house_rules]
         rules = [rule for rule in rules if rule][:RULES_SAID]
-    except Exception:  # noqa: BLE001 - a turn starts without the rules, never fails on them
+    except Exception:  # a turn starts without the rules, never fails on them
         log.exception("Cloud Lucy: the house rules could not be read; the turn goes on")
         return ""
     if not rules:
@@ -383,7 +380,7 @@ def auto_apply(turn: PlanTurn) -> bool:
 
         with transaction(job.engine, job.workspace_id) as conn:
             return bool(cloud_settings.choices(conn, job.user_id)["phases"]["auto_apply"])
-    except Exception:  # noqa: BLE001 - off is the safe answer: every action asks
+    except Exception:  # off is the safe answer: every action asks
         log.exception("Cloud Lucy: the auto-apply setting could not be read; every action asks")
         return False
 
@@ -408,7 +405,7 @@ def action_words(turn: PlanTurn) -> str:
                 .order_by(turns.c.seq.desc()).limit(1))
             return cloud_actions_store.since_words(conn, job.workspace_id, job.conversation_id,
                                                    float(since or 0))
-    except Exception:  # noqa: BLE001 - a turn starts without the fact, never fails on it
+    except Exception:  # a turn starts without the fact, never fails on it
         log.exception("Cloud Lucy: what became of the actions could not be read")
         return ""
 

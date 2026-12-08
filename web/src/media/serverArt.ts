@@ -10,7 +10,7 @@ import { artSupported, makeArt, type ArtSize } from './artWorker';
 // its covers stay on the device (artStore.ts). A song whose file has no picture answers with no
 // content, and the cover ladder (views/CoverArt.tsx) keeps the generated tile.
 //
-// Drawn at display size (T-20261125-4054). The server keeps the file's picture as stored (Pillow
+// Drawn at display size. The server keeps the file's picture as stored (Pillow
 // is not a dependency) and refuses giant and moving ones by their header. The page then fetches the
 // picture once, checks its header again, and redraws its first frame at the two cover sizes Cloud
 // uses (artWorker.ts `makeArt`), so a 6000 px picture is never laid into every Library row and a

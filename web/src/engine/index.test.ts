@@ -3,7 +3,7 @@ import * as engineSurface from './index';
 import { buildCapabilityRoster, createEngine } from './index';
 import { LIMITER_IMPLEMENTATION } from '../dsp/limiter';
 import { WORKER_CALIBRATION_IMPLEMENTATION, type WorkerBudgetEvidence } from '../dsp/budget';
-import { FakeAudioContext, FakeDocument } from './testAudio';
+import { FakeAudioContext, FakeDocument } from '../test/audio';
 
 const CALIBRATED_AT = 1_700_000_000_000;
 const DEVICE_ID = 'engine-roster-test-device';

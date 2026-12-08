@@ -19,6 +19,7 @@
 from __future__ import annotations
 
 import sqlalchemy as sa
+from sqlalchemy.engine import Connection
 
 from selecta.persistence import Epoch, Id, metadata, one_of
 
@@ -187,3 +188,8 @@ privileged_sessions = sa.Table(
     sa.Index("ix_privileged_sessions_user_id", "user_id"),
     sa.Index("ix_privileged_sessions_workos_sid", "workos_sid"),
 )
+
+
+def email_of(conn: Connection, user_id: str) -> str | None:
+    """A user's email address, None for no such user."""
+    return conn.execute(sa.select(users.c.email).where(users.c.id == user_id)).scalar()

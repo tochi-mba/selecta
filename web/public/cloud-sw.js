@@ -1,7 +1,7 @@
 // SelectaDJ Cloud's app-shell service worker (`cloud.offline_shell`).
 //
 // It keeps only the app shell: the page (index.html) and the built, hashed scripts and styles
-// under /assets/, plus the manifest and icons. A reload with no connection then opens SelectaDJ
+// under /assets/ (all of them, from the build's list), plus the manifest and icons. A reload with no connection then opens SelectaDJ
 // instead of the browser's error page. It never keeps an /api answer, an audio file or anything
 // from another site: the library's own offline copy lives in the page's IndexedDB, and music
 // stays in the member's own files.
@@ -20,11 +20,14 @@
 const CACHE = 'selectadj-cloud-shell';
 const PAGE = '/index.html';
 const PAGE_TIMEOUT_MS = 6000;
+/** The build's list of its own scripts and styles (shellFiles.vite.ts). */
+const SHELL_FILES = '/shell-files.json';
 /** Hashed files kept at most; the oldest go first, so old builds do not pile up. */
 const MAX_FILES = 400;
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(self.skipWaiting());
+  // the build's own files are kept from the start, so no page waits on a first online visit
+  event.waitUntil(Promise.all([self.skipWaiting(), keep([])]));
 });
 
 self.addEventListener('activate', (event) => {
@@ -112,8 +115,9 @@ self.addEventListener('fetch', (event) => {
 });
 
 // The page tells the worker which shell files it already loaded before the worker was in
-// charge, so the very first visit is enough for an offline reload. Only same-origin shell
-// files are accepted.
+// charge, so the very first visit is enough for an offline reload. The worker then keeps every
+// script and style the build lists in /shell-files.json (shellFiles.vite.ts), so a page never
+// opened online still opens offline. Only same-origin shell files are accepted.
 self.addEventListener('message', (event) => {
   const data = event.data || {};
   if (data.type === 'cloud-shell-warm' && Array.isArray(data.urls)) {
@@ -127,21 +131,35 @@ self.addEventListener('message', (event) => {
           // offline right now: the next page load keeps it
         }
       }
-      for (const raw of data.urls.slice(0, MAX_FILES)) {
-        try {
-          const url = new URL(String(raw), self.location.origin);
-          if (url.origin !== self.location.origin || !isShellFile(url) || leftAlone(url)) continue;
-          if (await cache.match(url.href, { ignoreVary: true })) continue;
-          const answer = await fetch(url.href);
-          if (answer.ok && answer.type === 'basic') await cache.put(url.href, answer);
-        } catch {
-          // one file missing is not worth failing the rest
-        }
-      }
+      await keep(data.urls);
     })());
   }
   if (data.type === 'cloud-shell-forget') event.waitUntil(caches.delete(CACHE));
 });
+
+/** Keep these shell files and every one the build lists, skipping those already kept. Never
+ * throws: a file that will not come is fetched again when a page asks for it. */
+async function keep(urls) {
+  const cache = await caches.open(CACHE);
+  let listed = [];
+  try {
+    const answer = await fetch(SHELL_FILES, { cache: 'no-cache' });
+    if (answer.ok) listed = (await answer.json()).files || [];
+  } catch {
+    // offline or an older build with no list: the files the page loaded are still kept
+  }
+  for (const raw of [...urls, ...listed].slice(0, MAX_FILES)) {
+    try {
+      const url = new URL(String(raw), self.location.origin);
+      if (url.origin !== self.location.origin || !isShellFile(url) || leftAlone(url)) continue;
+      if (await cache.match(url.href, { ignoreVary: true })) continue;
+      const answer = await fetch(url.href);
+      if (answer.ok && answer.type === 'basic') await cache.put(url.href, answer);
+    } catch {
+      // one file missing is not worth failing the rest
+    }
+  }
+}
 
 // --- a pressed notification ------------------------------------------------------------------------
 

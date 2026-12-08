@@ -122,7 +122,9 @@
       "owner": "legal",
       "modes": ["cloud"],
       "routes": ["POST /api/catalog/art", "GET /api/catalog/art/{art_id}/{size}", "GET /api/catalog/songs/{song_id}/candidates", "PUT /api/catalog/songs/{song_id}/choice", "GET /api/catalog/settings", "PUT /api/catalog/settings"],
-      "requires": ["library.art_embedded"]
+      "requires": ["library.art_embedded"],
+      "cloud_surface_kind": "headless",
+      "cloud_surface_reason": "A server lookup of a song's cover when its file has none; the cover shows wherever the song does, so no part of a page belongs to this flag alone"
     },
     "library.audio_identity": {
       "label": "Songs known by their audio",

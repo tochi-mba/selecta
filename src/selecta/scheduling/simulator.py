@@ -70,7 +70,7 @@ class Demand:
     start_s: float = 0.0
     stop_s: float = math.inf
     zone: str | None = None
-    """The business zone this stream's work is for (ADR-0443 BZ-0443-10): an account's zones take
+    """The business zone this stream's work is for (ADR-0443): an account's zones take
     turns, and deadline boosts count per zone, as `claims.ClaimSession` does."""
 
 
@@ -304,7 +304,7 @@ class Simulation:
         self.lane_cost = defaultdict(lambda: [0.0, 0])
         self.waits_tier: dict[str, list[float]] = defaultdict(list)
         self.waits_account: dict[str, list[float]] = defaultdict(list)
-        # Zone turns and lateness (ADR-0443 BZ-0443-10).
+        # Zone turns and lateness (ADR-0443).
         self.zone_served: dict[tuple[str, str], int] = defaultdict(int)
         self.zone_late: dict[str, int] = defaultdict(int)
         self.max_wait = 0.0

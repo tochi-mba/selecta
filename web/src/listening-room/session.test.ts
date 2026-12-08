@@ -244,7 +244,7 @@ describe('the reveal and the export', () => {
     expect(text).toMatch(/A was (Before|After), B was (Before|After)\. A is better\./);
     expect(text).toMatch(/Level: first song -6\.0 dB, second song \+0\.0 dB/);
     expect(text).toMatch(/Could not play: a song is not on this device/);
-    expect(text).not.toMatch(/[–—]/);
+    expect(text).not.toMatch(/–/);
   });
 });
 

@@ -12,7 +12,6 @@ device-resolved programme with unavailable_here alternatives (BF-0461-05), on bo
   holds, published to controllers and kept on the session view.
 """
 
-# ruff: noqa: F811 -- imported pytest fixtures are intentionally requested by test arguments.
 
 from __future__ import annotations
 
@@ -21,8 +20,8 @@ from dataclasses import replace
 
 import pytest
 import sqlalchemy as sa
-from cloud_party import ALICE, auth, party  # noqa: F401
-from test_cloud_playback_fakes import (
+from cloud_party import ALICE, auth
+from support.cloud_playback_fakes import (
     OTHER_WORKSPACE,
     USER,
     WORKSPACE,
@@ -44,6 +43,8 @@ from selecta.playback.model import (
 from selecta.playback.schema import playback_commands, playback_sessions
 from selecta.playback.session import CommandStatus, HeartbeatOutcome
 from selecta.playback.store import session_payload
+
+pytest_plugins = ("cloud_party",)
 
 
 @pytest.fixture
@@ -266,7 +267,7 @@ def test_every_command_type_travels_as_metadata_only(engine, laptop, phone):
     for state in events.of(ports.STATE):
         envelope.assert_metadata_only(state)
     for command_id in ids:
-        envelope.assert_metadata_only({k: v for k, v in _row(engine, command_id).items()})
+        envelope.assert_metadata_only(dict(_row(engine, command_id).items()))
     payload = session_payload(_current(engine))
     envelope.assert_metadata_only(payload)
     assert payload["programme"] == [{"song_id": song, "sha256": "a" * 64}]

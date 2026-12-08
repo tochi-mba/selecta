@@ -38,7 +38,7 @@ def lucy_tier(plan: Plan) -> str:
 
 
 def storage_mode(hosted_media_granted: bool | None, used_bytes: int) -> str:
-    """The truthful storage state the meters report (ADR-0464, BF-0456-06).
+    """The truthful storage state the meters report (ADR-0464).
 
     "hosted" when the account holds the `cloud.hosted_media` grant or has bytes stored or
     reserved (grandfathered media keeps its meter); "none" when the caller consulted the grant,

@@ -7,7 +7,7 @@ from __future__ import annotations
 import threading
 
 import pytest
-from test_cloud_rooms_fakes import HOST, follow_clock, make_rooms, play, request_rows
+from support.cloud_rooms_fakes import HOST, follow_clock, make_rooms, play, request_rows
 
 from selecta.rooms.errors import Refusal, RoomError
 from selecta.rooms.ports import SongSummary
@@ -302,7 +302,7 @@ def _same_song_at_once(engine, guests: int) -> None:
         barrier.wait(timeout=60)
         try:
             rooms.request(token, 42)
-        except BaseException as problem:  # reported below
+        except BaseException as problem:  # noqa: BLE001 - reported below
             errors.append(problem)
 
     threads = [threading.Thread(target=ask, args=(token,)) for token in tokens]

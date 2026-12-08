@@ -176,7 +176,7 @@ PLANNER_AS_BEFORE = {
     "planner.move_shaping": False,
     "analysis.drops": False,
     "planner.breakdown_swap": False,
-    **{flag: False for flag in variations.FLAGS.values()},
+    **dict.fromkeys(variations.FLAGS.values(), False),
 }
 """Planner rules on by default since the baseline (the owner's approval, 2026-12-01): off, the
 planner scores as the baseline did."""
@@ -197,7 +197,7 @@ def test_the_later_moves_are_what_the_baseline_leaves_out():
     for flag_id in LATER_MOVES_OFF:
         assert flag_id in flags.registry(), flag_id
         assert flag_id.removeprefix("move.") not in kept, flag_id
-    with flags.bound({flag_id: True for flag_id in LATER_MOVES_OFF}):
+    with flags.bound(dict.fromkeys(LATER_MOVES_OFF, True)):
         now = {row[0] for row in as_rows(enumerate_candidates(a, b))}
     assert now - kept, "the later moves add nothing here, so the list above is out of date"
 

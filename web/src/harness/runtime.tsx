@@ -1,4 +1,4 @@
-// The local-first runtime harness (BF-0462-06, BF-0459-04, BF-0465-03), built only with the cloud
+// The local-first runtime harness, built only with the cloud
 // browser tests (SELECTA_CLOUD_E2E=1). It mounts the shell's own player hook, useLocalFirstPlayer,
 // over the real ADR-0457 engine and the real playback session, with a two-song programme:
 // song 1 is on "this device" (bytes from the test server's /test/wav), song 2 exists only in the
@@ -7,18 +7,18 @@
 // seam scheduled by the seam provider. The page prints what the runtime scheduled; it never
 // claims anything about sound (the tests run muted).
 
+import type { Api } from '../cloud/api';
 import { useEffect, useMemo, useState } from 'react';
 import type { MixItem } from '../api';
 import { cloudLibraryResolver } from '../cloud/cloudLibraryMedia';
 import { useLocalFirstPlayer } from '../cloud/deviceMusicPlayer';
 import { QueueSources } from '../cloud/QueueSources';
-import type { Api } from '../devices/usePlaybackDevice';
 import { makeCoexistingResolver, makeSourceBook, type MediaResolver } from '../media';
 import type { NowState } from '../player';
 
 const SECONDS = 40;
 
-export const RUNTIME_MIX: MixItem[] = [
+const RUNTIME_MIX: MixItem[] = [
   { position: 0, song_id: 1, artist: '', title: 'Device song', duration: SECONDS, bpm: null, key: null, locked: false, seam: null },
   {
     position: 1, song_id: 2, artist: '', title: 'Song 1', duration: SECONDS, bpm: null, key: null, locked: false,

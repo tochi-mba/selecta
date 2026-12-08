@@ -1,4 +1,4 @@
-"""Cloud Lucy's kept plans and the card rerun that needs no model (ADR-0490 phase 5).
+"""Cloud Lucy's kept plans and the card rerun that needs no model (ADR-0490).
 
 `TurnPlans` is WeftAI's plan store for one turn (`weftai.PlanStore`): plans are kept in memory
 for a rerun inside the turn, and, with `lucy.reruns` on, each plan is also written to
@@ -109,7 +109,7 @@ class TurnPlans:
                     outcome=dict(record["outcome"]), seeds=self._seeds(session_id, steps),
                     created_at=now))
                 _trim(conn, self.workspace_id, self.conversation_id, now)
-        except Exception:  # noqa: BLE001 - a turn never fails because a plan was not kept
+        except Exception:  # a turn never fails because a plan was not kept
             log.exception("Cloud Lucy: a plan could not be kept for reruns")
 
 

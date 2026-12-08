@@ -1,9 +1,10 @@
-// Usage (ADR-0448 BZ-0448-08, BZ-0448-09): the organisation's allowances as the server enforces
+// Usage (ADR-0448): the organisation's allowances as the server enforces
 // them, by venue, and this month's playback continuity per zone with any service credits. Owners,
 // admins and venue managers only; the server refuses everyone else, and the page says so.
 
 import { useState } from 'react';
-import { Action, Problem, Skeleton } from '../../ui/controls';
+import { Action, Problem } from '../../ui/controls';
+import { Skeleton } from '../../ui/Skeleton';
 import { showToast } from '../../ui/toasts';
 import { useBusiness } from '../context';
 import { USAGE_COPY as COPY } from '../copy/hours';
@@ -34,7 +35,8 @@ function Meters({ usage }: { usage: UsageAnswer }) {
 function Venues({ usage }: { usage: UsageAnswer }) {
   return <section className="biz-card" aria-labelledby="usage-venues">
     <h2 id="usage-venues">{COPY.venuesHeading}</h2>
-    <table className="biz-table">
+    {/* a narrow phone scrolls the table on its own, never the page */}
+    <div className="biz-table-wrap"><table className="biz-table">
       <thead><tr><th scope="col">{COPY.venue}</th><th scope="col">{COPY.venueStorage}</th><th scope="col">{COPY.venueZones}</th><th scope="col">{COPY.venueRender}</th></tr></thead>
       <tbody>{usage.venues.map((venue) => <tr key={venue.venue_id}>
         <th scope="row">{venue.name}{!venue.entitled && <span className="biz-quiet"> ({COPY.paused})</span>}{venue.pilot && <span className="biz-quiet"> ({COPY.pilot})</span>}</th>
@@ -42,7 +44,7 @@ function Venues({ usage }: { usage: UsageAnswer }) {
         <td>{meterWords(venue.zones)}</td>
         <td>{venue.render.length ? venue.render.map((row) => `${Math.round(row.cpu_used_s / 60)} of ${Math.round(row.cpu_budget_s / 60)} CPU minutes`).join(', ') : COPY.noRender}</td>
       </tr>)}</tbody>
-    </table>
+    </table></div>
   </section>;
 }
 
@@ -50,13 +52,13 @@ function Continuity({ slo }: { slo: SloAnswer }) {
   return <section className="biz-card" aria-labelledby="usage-continuity">
     <h2 id="usage-continuity">{COPY.continuityHeading}</h2>
     <p>{COPY.continuityIntro(percentWords(slo.targets.continuity))}</p>
-    {!slo.zones.length ? <p className="biz-quiet">{COPY.noMonths}</p> : <table className="biz-table">
+    {!slo.zones.length ? <p className="biz-quiet">{COPY.noMonths}</p> : <div className="biz-table-wrap"><table className="biz-table">
       <thead><tr><th scope="col">{COPY.venue}</th><th scope="col">{COPY.zone}</th><th scope="col">{COPY.continuity}</th><th scope="col">{COPY.readiness}</th><th scope="col">{COPY.unknown}</th></tr></thead>
       <tbody>{slo.zones.map((row) => <tr key={row.zone_id}>
         <td>{row.venue_name}</td><td>{row.zone_id}</td>
         <td>{percentWords(row.continuity)}</td><td>{percentWords(row.readiness)}</td><td>{row.unknown_minutes}</td>
       </tr>)}</tbody>
-    </table>}
+    </table></div>}
     <p className="biz-quiet">{COPY.unknownNote}</p>
     <h3>{COPY.creditsHeading}</h3>
     <p className="biz-quiet">{COPY.creditsNote}</p>

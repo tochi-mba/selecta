@@ -8,7 +8,7 @@ landing page (`web/src/cloud/welcome/landingFlags.ts`) reads them from there. Un
 the page draws none of them, so a feature that is off never shows.
 
 Only the flags named here are said. Most staff targeting rules can't reach a visitor: there is
-no account for them to match. The two that name no one do (T-20261129-b463): a kill switch (Off
+no account for them to match. The two that name no one do: a kill switch (Off
 for everyone) and a schedule with no segment conditions both switch a landing feature off for
 visitors too, within seconds. `/api/status` must answer without the database, so it decides from
 the process's rules snapshot as it holds it (`RulesCache.held`), and refreshes that snapshot in

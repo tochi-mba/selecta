@@ -3,7 +3,8 @@
 // its 5-minute undo. Every time is the venue's own; the server decides the state.
 
 import { useEffect, useState } from 'react';
-import { Action, Problem, Skeleton } from '../../ui/controls';
+import { Action, Problem } from '../../ui/controls';
+import { Skeleton } from '../../ui/Skeleton';
 import { showToast } from '../../ui/toasts';
 import { useBusiness } from '../context';
 import { HOURS_TAB_COPY as COPY } from '../copy/hours';
@@ -107,7 +108,9 @@ function Suggestions({ venue, exceptions, disabled, onAdded }: {
 function ClosingMode({ venue, mode, disabled, onSaved }: { venue: Venue; mode: 'natural' | 'exact'; disabled: string | null; onSaved: () => Promise<void> }) {
   const { client } = useBusiness();
   const [chosen, setChosen] = useState(mode);
-  useEffect(() => { setChosen(mode); }, [mode]);
+  // a new mode resets this during render, without an effect's extra pass
+  const [seenMode, setSeenMode] = useState(mode);
+  if (seenMode !== mode) { setSeenMode(mode); setChosen(mode); }
   const choose = async (next: 'natural' | 'exact') => {
     setChosen(next);
     await client.setClosingMode(venue.id, next);

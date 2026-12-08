@@ -3,7 +3,7 @@ import { useFlag } from '../../flags';
 import { watchArrivingCovers } from '../../media/art';
 import { getArtUrl } from '../../media/artStore';
 
-/** cloud.connect_covers (T-20261125-c52a): the covers inside the songs' own files, appearing as the
+/** cloud.connect_covers: the covers inside the songs' own files, appearing as the
  * check reads them. Real covers only (ADR-0478): until one has been read this draws nothing at all,
  * and nothing is generated in a cover's place. Decorative: the count beside it says the progress. */
 export function ArrivingCovers() {

@@ -1,15 +1,17 @@
 import { flagOn } from './flags';
 import { MixItem, Storage } from './api';
 
-export const clock = (seconds: number | null | undefined): string => {
+/** Seconds as m:ss: 192.4 is "3:12". Rounds to the nearest second unless told otherwise: a
+ * playing position rounds down (`Math.floor`), as media players do. */
+export const clock = (seconds: number | null | undefined, round: (value: number) => number = Math.round): string => {
   if (seconds == null || !Number.isFinite(seconds)) return '–:––';
-  const whole = Math.max(0, Math.round(seconds));
+  const whole = Math.max(0, round(seconds));
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
 };
 
 export const length = (seconds: number): string => {
   const minutes = Math.round(seconds / 60);
-  // SF-0245-06: a few seconds of music is not "0 min"
+  // A few seconds of music is not "0 min"
   if (minutes < 1 && seconds > 0) return 'under 1 min';
   if (minutes < 60) return `${minutes} min`;
   const rest = minutes % 60;
@@ -62,7 +64,7 @@ export function storageWords(storage: Storage): { summary: string; detail: strin
 }
 
 /** Canonical human-readable move names so raw snake_case IDs never leak into the UI. */
-export const CLEAN_MOVE_NAMES: Record<string, string> = {
+const CLEAN_MOVE_NAMES: Record<string, string> = {
   auto: 'Let SelectaDJ pick',
   blend: 'Plain blend',
   beatmatch: 'Blend',

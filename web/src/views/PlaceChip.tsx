@@ -2,8 +2,8 @@ import type { LibrarySong } from '../api';
 import { openToPlay, type MusicHolder } from '../devices/controller';
 import { Icon, type IconName } from '../ui/Icon';
 
-/** library.places: where a song is kept and, apart from that, whether it can play here (plan
- * phase 2, T-20261125-67ba). The chip names the place: on this device, in your cloud library, or
+/** library.places: where a song is kept and, apart from that, whether it can play here.
+ * The chip names the place: on this device, in your cloud library, or
  * both, each with its icon; on a phone only the icons show, and the full words stay the button's
  * name. The line under it is said only when the song cannot play here, and why. Pressing the chip
  * opens the song's details, where each place has its own row. */

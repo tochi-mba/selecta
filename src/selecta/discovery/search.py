@@ -92,7 +92,10 @@ def library_facts(conn: sqlite3.Connection, song_ids: set[int]) -> TempoAndKey:
         for table in ("analysis", "song_overrides"):
             try:
                 rows = conn.execute(
-                    f"SELECT song_id, bpm, camelot FROM {table} WHERE song_id IN ({marks})", chunk
+                    # a fixed table name and ? marks
+                    f"SELECT song_id, bpm, camelot FROM {table} "  # noqa: S608
+                    f"WHERE song_id IN ({marks})",
+                    chunk,
                 ).fetchall()
             except sqlite3.Error:
                 continue

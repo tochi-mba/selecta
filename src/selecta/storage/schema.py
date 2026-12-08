@@ -49,7 +49,7 @@ upload_sessions = sa.Table(
     sa.Column("reservation_id", sa.String(64)),
     # An asset (or song) the person already has with the same SHA-256, from the duplicate check.
     sa.Column("duplicate_of", sa.String(64)),
-    # Who started the upload, so the kept asset records `uploaded_by` (ADR-0442 BZ-0442-05).
+    # Who started the upload, so the kept asset records `uploaded_by` (ADR-0442).
     sa.Column("uploaded_by", Id, nullable=True),
     # The venue the upload was made for, from a venue page (ADR-0448 per-venue storage).
     sa.Column("venue_id", Id, nullable=True),

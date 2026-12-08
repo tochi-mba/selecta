@@ -1,12 +1,14 @@
+import type { Api } from '../cloud/api';
 import { act, cleanup, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { alternativeCommand, ControllerNotices } from './ControllerNotices';
-import { Api, CommandEvent, Notices, openEnvelope, SessionState, Speaker, usePlaybackDevice, verifyEnvelope } from './usePlaybackDevice';
+import { usePlaybackDevice } from './usePlaybackDevice';
+import { CommandEvent, Notices, openEnvelope, SessionState, Speaker, verifyEnvelope } from './playbackWire';
 
 // ADR-0461 protocol on the speaker and the controller: the speaker acts only on an envelope
-// signed with its lease key and scoped to it (BF-0461-01), says when a track is not here
-// (BF-0461-05), and controllers see held, missed and unavailable presses (BF-0461-04/05).
+// signed with its lease key and scoped to it, says when a track is not here,
+// and controllers see held, missed and unavailable presses.
 
 const KEY = '7f'.repeat(32);
 const hex = (bytes: ArrayBuffer) => [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, '0')).join('');

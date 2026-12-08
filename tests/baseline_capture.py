@@ -55,7 +55,7 @@ print(json.dumps({"code_from": str(Path(selecta.__file__).parent), "defaults": f
 
 
 def _get(base: str, path: str) -> object:
-    with urllib.request.urlopen(base + path, timeout=30) as answer:  # noqa: S310 - local server
+    with urllib.request.urlopen(base + path, timeout=30) as answer:  # local server
         return json.loads(answer.read().decode("utf-8"))
 
 
@@ -63,7 +63,7 @@ def _post(base: str, path: str) -> None:
     ask = urllib.request.Request(base + path, data=b"{}", method="POST")
     ask.add_header("content-type", "application/json")
     try:
-        urllib.request.urlopen(ask, timeout=30).close()  # noqa: S310 - local server
+        urllib.request.urlopen(ask, timeout=30).close()  # local server
     except OSError:
         pass
 

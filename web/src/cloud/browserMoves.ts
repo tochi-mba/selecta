@@ -7,7 +7,7 @@ import { stemsFlagOn } from './stems/flag';
  * browser engine can really play (dsp/seamScript.ts), named and described as local mode names
  * them (src/selecta/seam_kinds.py MOVES), plus 'auto'. The moves that need stems, lyric timing or
  * a time-stretch (vocal ride, word moves, delay throw, tempo ramp) are not offered here. */
-export const BROWSER_MOVES = ['auto', 'bass_swap_blend', 'filter_sweep', 'drop_swap', 'hp_tension_cut', 'cut_on_one', 'echo_out', 'reverb_wash'] as const;
+const BROWSER_MOVES = ['auto', 'bass_swap_blend', 'filter_sweep', 'drop_swap', 'hp_tension_cut', 'cut_on_one', 'echo_out', 'reverb_wash'] as const;
 export type BrowserMove = (typeof BROWSER_MOVES)[number];
 
 export const BROWSER_MOVE_WORDS: Record<BrowserMove | 'blend', { label: string; about: string }> = {
@@ -100,7 +100,7 @@ export function browserStemMovesAllowed(on: (id: FlagId) => boolean = flagOn): S
 /** One entry in the editor's Move picker. `disabledReason` set: list it, but it can't be chosen,
  * and the reason is said beside it. `needsDownload`: it can be chosen, and choosing it offers the
  * splitter download (StemsOffer). */
-export type OfferedMove = { move: string; label: string; disabledReason?: string; needsDownload?: boolean };
+type OfferedMove = { move: string; label: string; disabledReason?: string; needsDownload?: boolean };
 
 /** Every move the editor's Move picker lists, in order: the plain moves this account has on, then
  * the stem moves, marked unavailable with the device's reason or as needing the download. With

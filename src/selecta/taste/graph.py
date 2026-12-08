@@ -154,9 +154,12 @@ def _compute_affinity(
         weight = math.exp(-decay_lambda * age)
         if kind == "complete":
             completions[song_id] += weight
-        elif kind == "skip" and float(heard_s) < EARLY_SKIP_SECONDS:
-            if float(created_at) >= thirty_days_ago:
-                early_skips[song_id] += 1
+        elif (
+            kind == "skip"
+            and float(heard_s) < EARLY_SKIP_SECONDS
+            and float(created_at) >= thirty_days_ago
+        ):
+            early_skips[song_id] += 1
 
     affinity: dict[int, float] = {}
     often_skipped: set[int] = set()

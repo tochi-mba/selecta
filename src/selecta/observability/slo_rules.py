@@ -172,7 +172,7 @@ def main(argv: list[str] | None = None) -> int:
             path.write_text(text, "utf-8", newline="\n")
         return 0
     for path in stale:
-        print(f"Out of date: {path.relative_to(ROOT)}")
+        print(f"Out of date: {path.relative_to(ROOT)}")  # noqa: T201 - the command's own output
     return 1 if stale else 0
 
 

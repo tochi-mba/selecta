@@ -15,6 +15,10 @@ async function openLibrary(page: Page, address = '/library') {
   await expect(page.locator('.library-count')).toBeVisible();
 }
 
+/** The page's "Ask Lucy here" row comes a moment after the rows (a short wait, then a request) and
+ * pushes them down, so a test that measures the scroll waits for it first. */
+const hooksShown = (page: Page) => expect(page.getByRole('group', { name: 'Ask Lucy here' })).toBeVisible();
+
 async function useLayout(page: Page, layout: 'List view' | 'Card view') {
   await page.getByRole('button', { name: layout }).click();
   await expect(page.getByRole('button', { name: layout })).toHaveAttribute('aria-pressed', 'true');
@@ -390,6 +394,7 @@ test('LX-0346-03 LX-0347-01 LX-0347-03 LX-0347-06 on a phone with music playing:
 test('LX-0348-05 LX-0348-07 the song sheet corrects with focus on errors, and closing returns to the exact row, scroll and address', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 600 });
   await openLibrary(page);
+  await hooksShown(page);
   const opener = page.getByRole('button', { name: 'Details for Last Call' });
   await opener.scrollIntoViewIfNeeded();
   const scrolled = await page.evaluate(() => window.scrollY);
@@ -432,6 +437,7 @@ test('LX-0348-05 LX-0348-07 the song sheet corrects with focus on errors, and cl
 test('LX-0352-04 LX-0352-05 a failed refresh keeps rows labelled stale with writes held, and Retry keeps query, sort and scroll', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 500 });
   await openLibrary(page, '/library?sort=artist');
+  await hooksShown(page);
   await page.mouse.wheel(0, 400);
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(100);
   const scrolled = await page.evaluate(() => window.scrollY);

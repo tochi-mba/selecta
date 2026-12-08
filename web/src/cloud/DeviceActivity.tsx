@@ -1,3 +1,4 @@
+import { countOf } from '../ui/format';
 import { useEffect, useState } from 'react';
 import { beatModelNow, onBeatModel } from '../dsp/analysis/beatThis/gate';
 import { flagOn } from '../flags';
@@ -9,7 +10,7 @@ import { uploadActivity, type UploadActivity } from './factsUploader';
 import { onStudios, studioOf } from './studioWiring';
 import { onTonalActivity, timingBeats, tonalActivity, tonalLeft, type TonalActivity } from './tonalActivity';
 
-/** The Activity drawer of the browser shell (T-20261126-36c7): what this device is doing, above
+/** The Activity drawer of the browser shell: what this device is doing, above
  * the changes that can be undone. Each line is read from the module doing the work (the song
  * measuring, the uploader, the studio making transitions, the beat finder's download), never by
  * asking the server, and shown only while there is something to say. */
@@ -23,7 +24,6 @@ export type DeviceWork = {
   model: { received: number; total: number } | null;
 };
 
-const plural = (count: number, one: string) => `${count} ${one}${count === 1 ? '' : 's'}`;
 
 /** The lines, in the drawer's own words. */
 export function deviceWorkLines(work: DeviceWork, titleOf: (songId: number) => string | null): string[] {
@@ -33,16 +33,16 @@ export function deviceWorkLines(work: DeviceWork, titleOf: (songId: number) => s
     lines.push(`Downloading the beat finder to this device: ${share}%.`);
   }
   if (work.measuring === 'measuring') {
-    lines.push(work.left > 0 ? `Measuring songs on this device: ${plural(work.left, 'song')} to go.` : 'Measuring songs on this device.');
+    lines.push(work.left > 0 ? `Measuring songs on this device: ${countOf(work.left, 'song')} to go.` : 'Measuring songs on this device.');
     if (work.timing) lines.push('Timing the beat finder on this device with the song being measured.');
   } else if (work.measuring === 'waiting_music' || work.measuring === 'waiting_import') {
     const when = work.measuring === 'waiting_music' ? 'when the music stops' : 'when adding music finishes';
-    lines.push(`Measuring songs carries on ${when}${work.left > 0 ? `: ${plural(work.left, 'song')} to go` : ''}.`);
+    lines.push(`Measuring songs carries on ${when}${work.left > 0 ? `: ${countOf(work.left, 'song')} to go` : ''}.`);
   } else if (work.measuring === 'paused') {
-    lines.push(`Measuring songs is paused${work.left > 0 ? `: ${plural(work.left, 'song')} to go` : ''}.`);
+    lines.push(`Measuring songs is paused${work.left > 0 ? `: ${countOf(work.left, 'song')} to go` : ''}.`);
   }
   if (work.upload.saving) lines.push('Saving song measurements to your account.');
-  else if (work.upload.saved > 0) lines.push(`Saved measurements of ${plural(work.upload.saved, 'song')} to your account on this visit.`);
+  else if (work.upload.saved > 0) lines.push(`Saved measurements of ${countOf(work.upload.saved, 'song')} to your account on this visit.`);
   const making = work.studio?.making;
   if (making) {
     const from = titleOf(making.a);
@@ -50,13 +50,13 @@ export function deviceWorkLines(work: DeviceWork, titleOf: (songId: number) => s
     const which = making.forRequest ? ' for a request' : '';
     lines.push(from && into ? `Preparing the transition from ${from} into ${into}${which}.` : `Preparing a transition${which || ' in your mix'}.`);
   }
-  if (work.studio && work.studio.waiting > 0) lines.push(`${plural(work.studio.waiting, 'more transition')} to prepare.`);
-  if (work.studio && !making && work.studio.made > 0) lines.push(`${plural(work.studio.made, 'transition')} prepared on this device on this visit.`);
+  if (work.studio && work.studio.waiting > 0) lines.push(`${countOf(work.studio.waiting, 'more transition')} to prepare.`);
+  if (work.studio && !making && work.studio.made > 0) lines.push(`${countOf(work.studio.made, 'transition')} prepared on this device on this visit.`);
   return lines;
 }
 
 /** The work as it stands, kept current from each module's own state. */
-export function useDeviceWork(workspaceId: string): DeviceWork {
+function useDeviceWork(workspaceId: string): DeviceWork {
   const read = (): DeviceWork => {
     const model = beatModelNow()?.state.get();
     return {

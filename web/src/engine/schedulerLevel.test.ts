@@ -3,7 +3,7 @@ import type { RenderedClip, SeamSchedule } from '../dsp/seams';
 import { buildGraph } from './graph';
 import { createScheduler, type LoadedTrack, type SeamProvider } from './scheduler';
 import { createEngineStore } from './state';
-import { FakeAudioBuffer, FakeAudioContext, manualTimers, settle } from './testAudio';
+import { FakeAudioBuffer, FakeAudioContext, manualTimers, settle } from '../test/audio';
 
 // A song that comes with the level it must play at (cloud.studio_seams: a cloud song next to a
 // clip made in the cloud) plays at exactly that gain, never a measured one, so the clip's joins

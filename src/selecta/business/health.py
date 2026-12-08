@@ -1,4 +1,4 @@
-"""What a paired kiosk reads and reports (ADR-0445 BZ-0445-01 and 09, ADR-0446 kiosk side).
+"""What a paired kiosk reads and reports (ADR-0445, ADR-0446 kiosk side).
 
 - **Health reports.** Every 60 s and on every change the kiosk sends its health. The latest
   report per kiosk is kept in `device_health`; `device_health_history` keeps 5-minute buckets
@@ -10,7 +10,7 @@
 - **The programme horizon.** `programme_horizon` turns the zone session's programme into the
   segments a kiosk downloads and plays: the organisation's uploaded file for each song from
   the playing one on, with its start time from the session anchor. Rendered transitions join
-  this list when the horizon planner (ADR-0446 BZ-0446-01) adds them.
+  this list when the horizon planner (ADR-0446) adds them.
 - **Resync.** Plays a kiosk logged offline upload as play-log entries (`playlog.sync_batch`),
   idempotent by key, so a retried upload never counts twice.
 - **Staff PIN.** `check_pin` compares a PIN with the venue's staff PINs (salted PBKDF2). PINs are

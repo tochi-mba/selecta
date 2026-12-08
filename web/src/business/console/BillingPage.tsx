@@ -1,14 +1,16 @@
-// The organisation billing page (ADR-0447 BZ-0447-14). The plan, invoices and usage come with the
+// The organisation billing page (ADR-0447). The plan, invoices and usage come with the
 // organisation; the billing details (prices, a cost check before adding, PO number, cost centres,
 // how you pay, the cost breakdown CSV and any planned dunning stop) come from the business
 // billing routes, which only owners and admins may read. The page sits behind `business.billing`.
 
+import { money } from '../../ui/amounts';
+import { errorText } from '../../errors';
 import { FormEvent, useState } from 'react';
 import { DrawnTick, useMotionOn } from '../../views/feelPieces';
 import { BILLING_COPY as COPY } from '../copy/console';
 import { PATHS, useBusiness } from '../context';
 import { canManageBilling } from '../state';
-import { dayWords, money, venueTime } from '../time';
+import { dayWords, venueTime } from '../time';
 import type { BillingSummary, CostPreview, Org } from '../types';
 import { useLoad } from '../venue/useVenue';
 import { CheckoutCard, useCheckoutReturn } from './CheckoutCard';
@@ -128,7 +130,7 @@ function PreviewCard() {
   const check = async (event: FormEvent) => {
     event.preventDefault();
     setBusy(true);
-    try { setAnswer(say(await client.previewCost(add))); } catch (problem) { setAnswer((problem as Error).message); } finally { setBusy(false); }
+    try { setAnswer(say(await client.previewCost(add))); } catch (problem) { setAnswer(errorText(problem)); } finally { setBusy(false); }
   };
   const field = (key: keyof typeof add, label: string) => <label className="biz-field">{label}
     <input type="number" min={0} max={50} inputMode="numeric" value={add[key]}
@@ -168,7 +170,7 @@ function InvoiceDetailsCard({ summary, onSaved }: { summary: BillingSummary; onS
   const run = async (work: () => Promise<unknown>, after: string = COPY.saved, refresh = true) => {
     setBusy(true);
     setStatus(refresh ? COPY.saving : COPY.downloading);
-    try { await work(); setStatus(after); if (refresh) setSaves((count) => count + 1); if (refresh) await onSaved(); } catch (problem) { setStatus((problem as Error).message); } finally { setBusy(false); }
+    try { await work(); setStatus(after); if (refresh) setSaves((count) => count + 1); if (refresh) await onSaved(); } catch (problem) { setStatus(errorText(problem)); } finally { setBusy(false); }
   };
   const download = () => run(async () => { const file = await client.costBreakdown(); saveFile(file.filename, file.csv); }, '', false);
   return <section className="biz-card" aria-labelledby="biz-billing-invoice-details">

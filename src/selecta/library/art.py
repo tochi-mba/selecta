@@ -16,7 +16,7 @@ Two folders under `<home>/art/v1/`:
 Reading a picture can never fail a scan or a request: anything wrong is simply no cover, and the
 page draws the generated tile, as before.
 
-**What is refused (T-20261125-4054).** Since the bytes are served as stored and the browser
+**What is refused.** Since the bytes are served as stored and the browser
 decodes them, the picture's size and motion are read from its header first (`picture_header`;
 no decoder, so no Pillow). A picture whose header does not read, that declares more than
 `MAX_PICTURE_PIXELS`, or that moves (a GIF with more than one frame, an APNG, an animated WebP) is

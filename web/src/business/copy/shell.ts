@@ -19,7 +19,7 @@ export const NAV_LABELS: Record<NavId, string> = {
 };
 
 /** The role in words, as the switcher says it ("The Crown Group, manager"). */
-export const ROLE_WORDS: Record<Role, string> = {
+const ROLE_WORDS: Record<Role, string> = {
   owner: 'owner',
   admin: 'admin',
   venue_manager: 'manager',

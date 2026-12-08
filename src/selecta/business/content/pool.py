@@ -3,9 +3,9 @@
 - `effective_pool`: the zone's pool (allowed crates minus set-aside, never-play, unanalysed,
   blocked, explicit-filtered and out-of-range songs). When it is smaller than `minimum`, rules
   relax one at a time in `RELAX_ORDER` and only those; each relaxation comes back as words for
-  the manager and the activity log (BZ-0450-08).
+  the manager and the activity log.
 - `horizon_after_change`: a new snapshot drops refused songs from the plan; the playing song
-  finishes unless the manager chose "Take it off now" (BZ-0450-11).
+  finishes unless the manager chose "Take it off now".
 - `validate_blocks`: refuse a save that leaves a block with no allowed songs, warn under 2 hours.
 - `kiosk_snapshot_merge`: offline, a tightening applies at once and a loosening waits.
 """

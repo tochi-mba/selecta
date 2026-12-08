@@ -16,6 +16,7 @@
  * nothing is recorded: the member asked SelectaDJ to pick, and it did.
  */
 
+import { errorText } from '../errors';
 import { stemDegradedReason, stemRefusal } from '../cloud/stems/stemsCopy';
 import { SEAM_EFFECTS_IMPLEMENTATION } from './seamEffects';
 import { SEAM_MOVES_IMPLEMENTATION } from './seamMoves';
@@ -46,10 +47,10 @@ export type StemReading = {
 /** Stretches one stem's channels along a ramp (the stretch worker, or stretch.ts in place). */
 export type StemStretcher = (channels: Float32Array[], sampleRate: number, ramp: StretchRamp) => Promise<Float32Array[]> | Float32Array[];
 
-export const STEM_SEAM_MOVES: readonly StemMoveName[] = STEM_MOVE_NAMES;
+const STEM_SEAM_MOVES: readonly StemMoveName[] = STEM_MOVE_NAMES;
 export const isStemMove = (move: string | null | undefined): move is StemMoveName => STEM_SEAM_MOVES.includes(move as StemMoveName);
 
-/** Local weights for the normal move a stem move competes with (src/selecta/planner/vibes.py
+/** Local weights for the normal move a stem move competes with (src/selecta/planner_core/vibes.py
  * MOVE_WEIGHTS, balanced vibe). Moves balanced leaves out take their weight from another vibe
  * (cut_on_one: punchy), or a small one (reverb_wash, a plain blend), so they can still win. */
 export const NORMAL_MOVE_WEIGHTS: Readonly<Record<string, number>> = {
@@ -96,7 +97,7 @@ function validSet(set: StemSet | null): set is StemSet {
 }
 
 /** A stem window for sensing: the vocal stem mono, placed at its song second. */
-export function sensingWindow(set: StemSet): StemWindow {
+function sensingWindow(set: StemSet): StemWindow {
   const [left, right] = set.stems.vocals;
   const vocals = new Float32Array(left.length);
   for (let index = 0; index < left.length; index += 1) vocals[index] = (left[index] + right[index]) / 2;
@@ -146,7 +147,7 @@ function bSpan(plan: StemSeamPlan): { outFrom: number; outTo: number; ratio: num
 }
 
 /** Cut and, where needed, stretch the stems a plan plays. */
-export async function stemBuffers(plan: StemSeamPlan, aSet: StemSet, bSet: StemSet, stretch: StemStretcher | null, stretchAbility: SeamAbilities['stretch']): Promise<StemBuffers> {
+async function stemBuffers(plan: StemSeamPlan, aSet: StemSet, bSet: StemSet, stretch: StemStretcher | null, stretchAbility: SeamAbilities['stretch']): Promise<StemBuffers> {
   if (aSet.sampleRate !== bSet.sampleRate) throw new StemRefused('both songs split at the same sample rate');
   const used = (side: 'a' | 'b') => [...new Set(plan.layers.filter((layer) => layer.side === side).map((layer) => layer.stem))];
   const cut = (set: StemSet, stem: StemName, fromSecond: number, toSecond: number) => {
@@ -197,7 +198,7 @@ export async function stemBuffers(plan: StemSeamPlan, aSet: StemSet, bSet: StemS
   return { sampleRate: aSet.sampleRate, a, b };
 }
 
-export type StemSeamInput = {
+type StemSeamInput = {
   fromIndex: number;
   toIndex: number;
   a: TrackTiming;
@@ -278,6 +279,6 @@ export async function withStemMove(input: StemSeamInput): Promise<SeamSchedule> 
     return stemSchedule(plan, await stemBuffers(plan, aSet, bSet, input.stretch, abilities.stretch));
   } catch (problem) {
     if (problem instanceof StemRefused) return degrade(normal, plan.move, stemRefusal(plan.move, problem.message));
-    return degrade(normal, plan.move, `The next song’s stems couldn’t be stretched to match: ${problem instanceof Error ? problem.message : String(problem)}.`);
+    return degrade(normal, plan.move, `The next song’s stems couldn’t be stretched to match: ${errorText(problem)}.`);
   }
 }

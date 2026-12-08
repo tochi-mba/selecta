@@ -912,13 +912,13 @@ async def respond(*, text: str, data: Any, run_plan: RunPlan, write: Write, why:
     async def host_write(words: str) -> None:
         try:
             await write(words)
-        except Exception as problem:
+        except Exception as problem:  # noqa: BLE001 - wrapped, re-raised unchanged below
             raise _FromHost(problem) from None
 
     async def host_run(plan: dict) -> dict:
         try:
             return await run_plan(plan)
-        except Exception as problem:
+        except Exception as problem:  # noqa: BLE001 - wrapped, re-raised unchanged below
             raise _FromHost(problem) from None
 
     try:
@@ -929,7 +929,7 @@ async def respond(*, text: str, data: Any, run_plan: RunPlan, write: Write, why:
         await HANDLERS[ask.kind](_Turn(ask, data, host_run, host_write, bool(proposals_on)))
     except _FromHost as host:
         raise host.cause from None
-    except Exception as problem:
+    except Exception as problem:  # noqa: BLE001 - logged, and the person gets a sentence
         # the person's words never reach a log: only what kind of fault it was
         log.warning("Cloud Lucy's built-in planner could not answer: %s",
                     type(problem).__name__)

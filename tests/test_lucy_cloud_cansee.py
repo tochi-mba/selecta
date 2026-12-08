@@ -13,7 +13,14 @@ from types import SimpleNamespace
 
 import pytest
 from cloud_party import CAROL, auth
-from test_lucy_cloud_ops import LIBRARY, cloud, run, songs, step, turn  # noqa: F401  (a fixture)
+from support.lucy_cloud_ops import (
+    LIBRARY,
+    fixture_cloud,  # noqa: F401
+    run,
+    songs,
+    step,
+    turn,
+)
 
 from selecta import flags
 from selecta.lucy import cloud_cansee, cloud_facts, cloud_ops, cloud_port, cloud_prompt, cloud_world
@@ -132,7 +139,7 @@ def test_devices_and_rooms_follow_the_account():
                if item["id"] in ("devices", "room", "playing"))
 
 
-def test_the_right_now_parts_cover_everything_the_block_reads(cloud):  # noqa: F811
+def test_the_right_now_parts_cover_everything_the_block_reads(cloud):
     cloud.register(CAROL, "Laptop")
     workspace = cloud.workspaces[CAROL]
     with transaction(cloud.engine, workspace) as conn:
@@ -146,7 +153,7 @@ def test_the_right_now_parts_cover_everything_the_block_reads(cloud):  # noqa: F
     assert devices[0]["id"] not in words  # ids never leave; names, kinds and counts do
 
 
-def test_a_turns_own_data_decides_what_the_prompt_says(cloud):  # noqa: F811
+def test_a_turns_own_data_decides_what_the_prompt_says(cloud):
     ids = songs(cloud, CAROL, LIBRARY)
     facts = cloud_facts.defaults()
     bare = turn(cloud, CAROL)
@@ -168,7 +175,7 @@ def test_a_turns_own_data_decides_what_the_prompt_says(cloud):  # noqa: F811
     assert cloud_cansee.for_turn(stray.data, facts) == cloud_cansee.for_turn(bare.data, facts)
 
 
-def test_a_steady_beat_and_the_runways_reach_lucy_only_where_measured(cloud):  # noqa: F811
+def test_a_steady_beat_and_the_runways_reach_lucy_only_where_measured(cloud):
     """Whether a song's beat is steady enough to beatmatch, and how many bars its intro and
     outro run, are fields only where analysis found them: a runway of 0 bars (no intro or
     outro section, or no sections at all) is never sent as if it were measured."""
@@ -223,7 +230,7 @@ def test_a_steady_beat_and_the_runways_reach_lucy_only_where_measured(cloud):  #
             ("intro_bars", "outro_bars")] == [16, 16]
 
 
-def test_energy_is_a_rank_in_the_library_and_reaches_the_mix(cloud):  # noqa: F811
+def test_energy_is_a_rank_in_the_library_and_reaches_the_mix(cloud):
     """Energy has no fixed scale, so Lucy reads it as 1 (calmest) to 10 (most intense) within
     the person's own library; the current mix's songs carry it too."""
     ranks = cloud_port.energy_ranks({1: {"energy": 0.9}, 2: {"energy": 0.1}, 3: {"energy": 0.5},
@@ -247,7 +254,7 @@ def test_energy_is_a_rank_in_the_library_and_reaches_the_mix(cloud):  # noqa: F8
     assert "You cannot see genre" in told
 
 
-def test_tags_give_genre_family_and_year_only_with_the_flag(cloud):  # noqa: F811
+def test_tags_give_genre_family_and_year_only_with_the_flag(cloud):
     from selecta.local_media.schema import local_songs
 
     ids = songs(cloud, CAROL, LIBRARY)
@@ -323,7 +330,7 @@ def lists(party, token: str) -> tuple[list, list, list]:
             memory.json()["provider_receives"])
 
 
-def test_the_settings_routes_return_the_generated_list_and_switch_with_the_flag(cloud):  # noqa: F811
+def test_the_settings_routes_return_the_generated_list_and_switch_with_the_flag(cloud):
     off = f"-{cloud_cansee.MEASURED_FLAG} -{cloud_cansee.TAGS_FLAG}"
     flags.use(off)
     try:
@@ -359,7 +366,7 @@ def test_the_settings_routes_return_the_generated_list_and_switch_with_the_flag(
     assert "genre" not in by_id["unmeasured"]["label"]
 
 
-def test_the_house_rules_are_listed_as_sent_exactly_while_lucy_keeps_them(cloud):  # noqa: F811
+def test_the_house_rules_are_listed_as_sent_exactly_while_lucy_keeps_them(cloud):
     """What Lucy remembers in Cloud is the house rules kept on its card; every plan-path turn
     carries them while `learning.lucy_memory` is on (`cloud_seeds.house_rules`), so the list
     of what the AI provider is sent says so then, and only then (T-20261129-457a)."""

@@ -15,8 +15,7 @@ reaches `selecta.admin.takedowns.repeat_threshold()` valid notices (3 by default
 `SELECTA_REPEAT_INFRINGER_NOTICES`) has its uploads refused. The count is kept per organisation
 in `biz_usage_counters` (meter `takedown_strikes`), one strike per actioned notice.
 
-None of the wording here is legal advice; the terms themselves await the legal review gate
-(BZ-0449-11).
+None of the wording here is legal advice; the terms themselves await the legal review gate.
 """
 
 from __future__ import annotations
@@ -27,7 +26,6 @@ from typing import Any
 import sqlalchemy as sa
 from sqlalchemy.engine import Connection
 
-from selecta.billing.schema import insert_ignore
 from selecta.business.commercial_audit import audit, audit_rows
 from selecta.business.commercial_facts import OrgFacts
 from selecta.business.commercial_schema import (
@@ -36,7 +34,7 @@ from selecta.business.commercial_schema import (
     biz_usage_counters,
 )
 from selecta.business.errors import BusinessError
-from selecta.persistence import new_id
+from selecta.persistence import insert_ignore, new_id
 
 CURRENT_BUSINESS_TERMS_VERSION = "2026-11-12"
 BUSINESS_TERMS_VERSIONS: tuple[str, ...] = (CURRENT_BUSINESS_TERMS_VERSION,)

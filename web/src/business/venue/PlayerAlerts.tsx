@@ -1,4 +1,4 @@
-// The venue's player alerts (ADR-0445 BZ-0445-10, ADR-0453 Needs attention): a silent zone, a
+// The venue's player alerts (ADR-0445, ADR-0453 Needs attention): a silent zone, a
 // player offline ("may still be playing"), a player that needs a tap or pairing again, a refused
 // copy of a player's sign-in. They are read from the server and read again whenever the shell
 // refreshes, which it does on every `zone.` event, so a new `zone.alert` shows within seconds.

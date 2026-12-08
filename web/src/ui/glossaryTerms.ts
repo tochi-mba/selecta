@@ -399,7 +399,7 @@ const TERM_WITHOUT: Record<string, { gate: Gate; reads: Partial<GlossaryTerm> }[
 };
 
 /** The entries above are the computer app's, which renders each transition ahead and keeps it. In
- * Cloud (T-20261129-3eee) the browser works most transitions out as the mix plays, a song is one
+ * Cloud the browser works most transitions out as the mix plays, a song is one
  * recording however many files of it there are, and requests wait for Add next: these say what is
  * true there, for every home (copy.test.ts). A field set to undefined says nothing there. The
  * entries that differ by where the music lives read copy.ts (`words()`) instead. */

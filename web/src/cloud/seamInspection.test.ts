@@ -7,7 +7,7 @@ import type { Booked } from './deviceStudio';
 import { askToMake, forgetRatings, inspectedState, inspectorOn, seamOptions, withInspection } from './seamInspection';
 import { seamKey } from './seamReports';
 
-// T-20261126-827e: the Seam Inspector shows a transition this device made, from its own clip, the
+// The Seam Inspector shows a transition this device made, from its own clip, the
 // planner's answer and the checks the finished audio was measured on.
 
 const studio = vi.hoisted(() => ({ booked: new Map<string, unknown>(), asked: [] as unknown[] }));

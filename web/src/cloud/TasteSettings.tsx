@@ -1,8 +1,11 @@
+import { errorText } from '../errors';
+import type { Request } from '../api';
 import { FormEvent, useEffect, useId, useState } from 'react';
 import { useFlag } from '../flags';
-import { Action, Skeleton } from '../ui/controls';
+import { Action } from '../ui/controls';
+import { Skeleton } from '../ui/Skeleton';
 import { Notice, SettingsCard } from './AccountLayout';
-import { readTaste, saveLearning, tasteConnected, useTaste, type Request } from './taste';
+import { readTaste, saveLearning, tasteConnected, useTaste } from './taste';
 import './taste.css';
 
 // Two Settings cards over the member's taste (src/selecta/taste/routes.py):
@@ -104,7 +107,7 @@ export function LucyRemembers({ request }: { request: Request }) {
       setWords('');
       setSaid('Lucy will remember that.');
     } catch (error) {
-      setProblem((error as Error).message || 'That was not saved. Try again in a moment.');
+      setProblem(errorText(error) || 'That was not saved. Try again in a moment.');
     }
   };
   const forget = async (rule: Rule) => {

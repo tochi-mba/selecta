@@ -1,4 +1,4 @@
-// /pair?code=XXXXXX (T-20261129-50ea, ADR-0453): the address an unpaired kiosk player names and its
+// /pair?code=XXXXXX (ADR-0453): the address an unpaired kiosk player names and its
 // QR opens on a manager's phone. It finds the venues this person can see in their organisations:
 // with one, it opens that venue's Players with the code filled in; with more, it asks which. The
 // zone is chosen there, and the pair route decides who may pair (owner, admin or venue manager).
@@ -15,7 +15,7 @@ import { cleanCode, codeOk } from './forms/PairingCodeEntry';
 export type PairPlace = { org: OrgRecord; venue: VenueRecord };
 
 /** Every venue this person can see, by organisation. */
-export async function pairPlaces(api: Api): Promise<PairPlace[]> {
+async function pairPlaces(api: Api): Promise<PairPlace[]> {
   const orgs = await businessApi(api, '').listOrgs();
   const found = await Promise.all(orgs.map(async (org) => {
     const venues = await businessApi(api, org.workspace_id ?? org.id).listVenues();

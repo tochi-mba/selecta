@@ -2,7 +2,8 @@
 // silent. Check the player is on", with Play here when this tablet can be a speaker) and plan
 // locked ("Terrace isn't playing today", no plan words). Skeleton while the state is unknown.
 
-import { Skeleton, Status } from '../../ui/controls';
+import { Status } from '../../ui/controls';
+import { Skeleton } from '../../ui/Skeleton';
 import { STAFF_COPY, notTodayWords, pausedByWords, silentWords } from '../copy/staff';
 import { NowPlayingTile, ZoneStatus } from '../components/ZoneStatus';
 import { zoneShownState } from '../state';
@@ -10,9 +11,9 @@ import type { Venue, Zone } from '../types';
 import { BigAction } from './BigAction';
 import './staff.css';
 
-export type ZoneLook = 'normal' | 'silent' | 'not_today';
+type ZoneLook = 'normal' | 'silent' | 'not_today';
 
-export function zoneLook(zone: Zone, venue: Venue, now: number): ZoneLook {
+function zoneLook(zone: Zone, venue: Venue, now: number): ZoneLook {
   if (!zone.paid) return 'not_today';
   const shown = zoneShownState(zone, venue, now);
   if (venue.open_now && (shown === 'silent' || shown === 'not_paired')) return 'silent';

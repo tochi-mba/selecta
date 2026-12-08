@@ -1,11 +1,14 @@
+import { thisDeviceId } from '../storage';
+import { changes } from '../store';
+import type { Request } from '../api';
 import { useEffect, useSyncExternalStore } from 'react';
 import { flagOn } from '../flags';
 import { recallFolder, runImport, type ImportSource, type MediaStore, type StoredFolderHandle } from '../media';
-import type { Request, RetryPolicy } from '../media/importer';
+import type { RetryPolicy } from '../media/importer';
 import { ImportJournal } from '../media/importJournal';
 import { IMPORT_RETRY_NOW } from '../media/journalledImport';
 import { askReadAccess } from '../media/withTimeout';
-import { mediaDeviceId, registeredDeviceId } from './ConnectMusic';
+import { mediaDeviceId } from './ConnectMusic';
 import {
   clearImportSession, followImportElsewhere, IMPORT_SUSPENDED, IMPORT_TAB_FREED, importRunningHere, importSnapshot, readImportMarker, startImportSession,
   type ImportMarker, type ImportRunner,
@@ -33,17 +36,16 @@ export type ResumeOffer =
 
 let offer: ResumeOffer | null = null;
 let offerWorkspace: string | null = null;
-const listeners = new Set<() => void>();
+const listeners = changes();
 
 function setOffer(workspaceId: string | null, next: ResumeOffer | null) {
   offer = next;
   offerWorkspace = next ? workspaceId : null;
-  for (const listen of listeners) listen();
+  listeners.emit();
 }
 
 function subscribe(listen: () => void): () => void {
-  listeners.add(listen);
-  return () => { listeners.delete(listen); };
+  return listeners.subscribe(listen);
 }
 
 /** The interrupted import this workspace could carry on, if any (null while one runs). */
@@ -53,7 +55,7 @@ export function useResumeOffer(workspaceId: string): ResumeOffer | null {
 }
 
 /** The import's patient retry, through the shared request layer where it is present. */
-export const importRetry: RetryPolicy = (work, { signal, onWait } = {}) => {
+const importRetry: RetryPolicy = (work, { signal, onWait } = {}) => {
   let waited = false;
   // the shared retry waits quietly while the connection store already knows it is offline
   if (getConnection().status === 'offline') { waited = true; onWait?.({ why: 'offline', retryAt: null }); }
@@ -139,7 +141,7 @@ export function importRunnerFor({ request, openStore, workspaceId, importer = ru
     try {
       const summary = await importer({
         source, request, store, deviceId: mediaDeviceId(workspaceId), onProgress, signal,
-        journal, retry: importRetry, reportDevice: () => registeredDeviceId(workspaceId), importId, ...reuse, ...(folderId ? { folderId } : {}),
+        journal, retry: importRetry, reportDevice: () => thisDeviceId(workspaceId), importId, ...reuse, ...(folderId ? { folderId } : {}),
       });
       const putAside = signal.aborted && signal.reason === IMPORT_SUSPENDED;
       if (!summary.paused && !putAside) await journal.clear();
@@ -164,7 +166,7 @@ export function startImport(parts: RunnerParts, source: ImportSource, options: {
 let registered: RunnerParts | null = null;
 
 /** Look for an interrupted import and carry it on where that needs no press. */
-export async function checkForInterruptedImport(parts: RunnerParts): Promise<void> {
+async function checkForInterruptedImport(parts: RunnerParts): Promise<void> {
   if (!flagOn('cloud.resilient_import') || importRunningHere()) return;
   const live = importSnapshot();
   if (live.phase === 'running') return;

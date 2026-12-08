@@ -8,7 +8,7 @@ import { MOVE_NOW_EVENT, type MoveOffer, type MusicHolder } from '../devices/con
 // (each open device that has some of them, which then plays those and takes the music over).
 
 /** The split of a selection by where it can play. */
-export function splitSelection(songs: readonly LibrarySong[], holder: MusicHolder) {
+function splitSelection(songs: readonly LibrarySong[], holder: MusicHolder) {
   const held = songs.filter((song) => !holder.ids || holder.ids.has(song.id));
   const rest = songs.filter((song) => holder.ids && !holder.ids.has(song.id));
   const elsewhere = new Map<string, LibrarySong[]>();
@@ -20,7 +20,7 @@ export function splitSelection(songs: readonly LibrarySong[], holder: MusicHolde
   return { held, rest, elsewhere, firstAway };
 }
 
-export function selectionWords(held: number, total: number, speaker: string, restOn: string | null): string {
+function selectionWords(held: number, total: number, speaker: string, restOn: string | null): string {
   const away = total - held;
   if (!away) return '';
   const first = `${held} of ${total} can play on ${speaker}.`;

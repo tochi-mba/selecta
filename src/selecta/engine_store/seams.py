@@ -19,13 +19,13 @@ import json
 import math
 import time
 from collections.abc import Collection, Iterable, Mapping
-from datetime import UTC, datetime
 from typing import Any
 
 import sqlalchemy as sa
 from sqlalchemy.engine import Connection
 
 from selecta.engine_store import EngineStore, insert_returning_id, upsert
+from selecta.engine_store.mixes import now as sqlite_now
 from selecta.engine_store.schema import (
     SEAM_KEY,
     seam_attestations,
@@ -33,6 +33,7 @@ from selecta.engine_store.schema import (
     seam_verdicts,
     seams,
 )
+from selecta.numbers import finite_or_none
 
 DESKTOP, DEVICE, WORKER = "desktop", "device", "worker"
 SOURCES = (DESKTOP, DEVICE, WORKER)
@@ -47,10 +48,6 @@ class SeamRefused(ValueError):
     """A record that can't be kept: no key, or not a JSON object."""
 
 
-def _now() -> str:
-    return datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S")
-
-
 def record_hash(state: Mapping[str, Any]) -> str:
     """One record's fingerprint: the same JSON gives the same hash, whatever its key order."""
     text = json.dumps(state, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
@@ -61,12 +58,6 @@ def _int(value: Any) -> int | None:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return None
     return int(value) if math.isfinite(value) else None
-
-
-def _float(value: Any) -> float | None:
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        return None
-    return float(value) if math.isfinite(value) else None
 
 
 def _bool(value: Any) -> bool | None:
@@ -119,9 +110,9 @@ def row_of(
         "bars": _int(state.get("bars")),
         "exit_bar": _int(state.get("exit_bar")),
         "entry_bar": _int(state.get("entry_bar")),
-        "a_source_start": _float(state.get("a_source_start")),
-        "b_source_end": _float(state.get("b_source_end")),
-        "duration": _float(state.get("duration")),
+        "a_source_start": finite_or_none(state.get("a_source_start")),
+        "b_source_end": finite_or_none(state.get("b_source_end")),
+        "duration": finite_or_none(state.get("duration")),
         "rules": _int(state.get("rules")),
         "fingerprint": fingerprint or _text(state.get("fingerprint")),
         "passed": _bool(state.get("passed")),
@@ -131,12 +122,12 @@ def row_of(
         "checks": _json(state.get("checks")),
         "error": _text(state.get("error")),
         "rating": _text(state.get("rating")),
-        "rated_at": _float(state.get("rated_at")),
+        "rated_at": finite_or_none(state.get("rated_at")),
         "note": _text(state.get("note")),
         "source": source,
         "record": json.dumps(dict(state), ensure_ascii=False),
         "record_hash": record_hash(state),
-        "updated_at": _now(),
+        "updated_at": sqlite_now(),
     }
 
 
@@ -243,7 +234,7 @@ def attest(
         "implementation": implementation,
         "clip_sha256": clip_sha256,
         "clip_seconds": float(clip_seconds),
-        "attested_at": _now(),
+        "attested_at": sqlite_now(),
     }
     keys = ("workspace_id", "key", "studio_id")
     if connection is not None:

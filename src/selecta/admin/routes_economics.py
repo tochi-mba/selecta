@@ -1,11 +1,11 @@
 """Admin routes for the Browser-first Cloud unit economics and the step-4 readiness check.
 
 - `GET /api/admin/economics/cost-per-mode?month=YYYY-MM`: the per-mode cost dashboard
-  (ADR-0464, BF-0464-05), from `usage.unit_economics`.
+  (ADR-0464), from `usage.unit_economics`.
 - `GET /api/admin/economics/lucy-ceiling?days=30`: the Lucy ceiling re-measurement under the 40%
-  rule (BF-0464-04), from `usage.lucy_ceiling`.
+  rule, from `usage.lucy_ceiling`.
 - `GET /api/admin/flags/cloud.local_first/percentage-readiness`: whether a percentage rollout of
-  `cloud.local_first` would be refused right now and why (BF-0467-04, `flags.flip_guard`).
+  `cloud.local_first` would be refused right now and why (`flags.flip_guard`).
 
 Same rules as the other admin routes: staff only with a live admin session (`admin.http`), owned
 by the `admin.console` flag, read-only, and each read is authorized with

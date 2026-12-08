@@ -7,7 +7,7 @@ from collections.abc import Iterator
 import pytest
 import sqlalchemy as sa
 from sqlalchemy.engine import Connection
-from test_cloud_authz_kit import session, staff
+from support.cloud_authz import session, staff
 
 from selecta.admin import commands, emergency, freshness, read_models, state
 from selecta.admin.schema import admin_metrics, emergency_controls, platform_alerts, worker_controls

@@ -106,7 +106,7 @@ def _billing_stopped(conn: Connection, zone: ZoneInfo) -> bool:
 
 
 class LicenceMissing(PlaybackError):
-    """The venue has no music licence attestation in force (ADR-0449 BZ-0449-02): a zone does
+    """The venue has no music licence attestation in force (ADR-0449): a zone does
     not start until one is entered; a zone already playing finishes to its close."""
 
     code = "licence_required"
@@ -688,7 +688,7 @@ def refuse_personal_while_holding(
 ) -> None:
     """Raise `HoldingZoneLease` when any of this browser's organisation devices, given as
     `(workspace_id, device_id)` pairs, is a zone's live speaker. A phone that is playing Bar
-    hands Bar back before it plays the person's own music (ADR-0443 BZ-0443-05)."""
+    hands Bar back before it plays the person's own music (ADR-0443)."""
     for workspace_id, device_id in held_devices:
         zone_id = holding_zone(engine, workspace_id, device_id, now=now)
         if zone_id is None:

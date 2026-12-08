@@ -13,9 +13,10 @@
  * cache write may evict it; the splitter then reads as absent and asks to download again.
  */
 
+import { errorText, isAbort, isQuota } from '../../errors';
 import { fileSha256 } from '../../media/identity';
 import record from './artefact.json';
-import { observable, type Observable } from './observable';
+import { observable, type Observable } from '../../store';
 import { SPLEETER_SEGMENT_SAMPLES } from './spleeter';
 
 export type StemName = 'drums' | 'bass' | 'other' | 'vocals';
@@ -87,7 +88,7 @@ export function stemPartUrl(url: string, index: number): string {
   return `${url}.part${index}`;
 }
 
-export type StemModelFailure = 'not_published' | 'checksum' | 'storage_full' | 'network' | 'unavailable';
+type StemModelFailure = 'not_published' | 'checksum' | 'storage_full' | 'network' | 'unavailable';
 
 export type StemModelState =
   | { kind: 'absent'; partialBytes?: number }
@@ -157,14 +158,6 @@ function writeMarker(marker: Marker | null, key = MARKER_KEY): void {
   } catch {
     // Without storage the file is re-hashed on the next check instead of trusted.
   }
-}
-
-function isAbort(error: unknown): boolean {
-  return typeof error === 'object' && error !== null && (error as { name?: string }).name === 'AbortError';
-}
-
-function isQuota(error: unknown): boolean {
-  return typeof error === 'object' && error !== null && (error as { name?: string }).name === 'QuotaExceededError';
 }
 
 function validArtefact(artefact: StemModelArtefact | null): artefact is StemModelArtefact {
@@ -409,7 +402,7 @@ export class StemModelManager {
         const kept = (await existingFile(root, name))?.size ?? 0;
         return this.settle(kept > 0 ? { kind: 'absent', partialBytes: kept } : { kind: 'absent' });
       }
-      const detail = error instanceof Error ? error.message : String(error);
+      const detail = errorText(error);
       return this.settle({ kind: 'failed', why: 'network', detail });
     }
   }

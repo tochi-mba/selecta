@@ -4,13 +4,14 @@ The settings route used to read the room, merge the change in, and write the who
 with nothing held between the read and the write, so a change that landed in between was
 overwritten by the settings the route had read before it."""
 
-# ruff: noqa: F811 -- imported pytest fixtures are intentionally requested by test arguments.
 
 from __future__ import annotations
 
-from cloud_party import ALICE, auth, party  # noqa: F401
+from cloud_party import ALICE, auth
 
 from selecta.rooms.service import Rooms
+
+pytest_plugins = ("cloud_party",)
 
 
 def test_a_change_that_lands_during_another_is_not_overwritten(party, monkeypatch):

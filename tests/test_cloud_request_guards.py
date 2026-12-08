@@ -8,16 +8,9 @@ import pytest
 from cloud_helpers import make_cloud_app
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from support.clocks import Clock
 
 from selecta import ratelimit
-
-
-class Clock:
-    def __init__(self) -> None:
-        self.now = 1000.0
-
-    def __call__(self) -> float:
-        return self.now
 
 
 def _tiny_app(buckets: ratelimit.Buckets) -> FastAPI:

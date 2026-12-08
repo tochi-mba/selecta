@@ -1,3 +1,5 @@
+import { countOf } from '../ui/format';
+import { errorText } from '../errors';
 import { flagOn } from '../flags';
 import { LinkIfThere } from '../shell/PageLink';
 import { FormEvent, useCallback, useEffect, useId, useRef, useState } from 'react';
@@ -5,7 +7,8 @@ import { answerWithin, ApiError, Client, FolderCheck, Folders, Jobs, Storage } f
 import { useApi } from '../requestContext';
 import { gb, storageWords } from '../lib';
 import { PageLink } from '../shell/PageLink';
-import { Action, Dialog, Problem, Skeleton, Status } from '../ui/controls';
+import { Action, Dialog, Problem, Status } from '../ui/controls';
+import { Skeleton } from '../ui/Skeleton';
 import { CopyButton } from '../ui/CopyButton';
 import { Field, Slider } from '../ui/primitives';
 import { useVisiblePoll } from '../ui/useVisiblePoll';
@@ -82,10 +85,10 @@ export function MemoryPanel() {
     <section className="panel stack">
       <h2>What it’s learned</h2>
       <p>
-        SelectaDJ remembers {memory.tried} hand-over{memory.tried === 1 ? '' : 's'} it has tried: {memory.clean} came out clean,{' '}
+        SelectaDJ remembers {countOf(memory.tried, 'hand-over')} it has tried: {memory.clean} came out clean,{' '}
         {memory.warned} with a warning, and {memory.failed} that can’t work.
         {rated > 0 && ` You’ve rated ${rated}.`}
-        {crowdBlends > 0 && ` Plus ${crowdBlends} crowd-loved blend${crowdBlends === 1 ? '' : 's'} from your rooms.`}
+        {crowdBlends > 0 && ` Plus ${countOf(crowdBlends, 'crowd-loved blend')} from your rooms.`}
         {' '}Mixes and suggestions use all of this, and it stays even when old seams are cleared to save space.
       </p>
       {tasteEntries.length > 0 && (
@@ -128,7 +131,7 @@ export function StoragePanel() {
   const [problem, setProblem] = useState('');
   const problemId = useId();
   const [wanted, setWanted] = useState<number | null>(null);
-  // SF-0230-05: a limit below what's already kept removes files, so it waits for a yes
+  // A limit below what's already kept removes files, so it waits for a yes
   const [pending, setPending] = useState<number | null>(null);
   const [reclaimed, setReclaimed] = useState('');
 
@@ -290,10 +293,10 @@ export function NeedsYou({ jobs, readySongs, folders }: { jobs: Jobs; readySongs
   const items: { key: string; words: string; to: string; action: string }[] = [];
   if (jobs.storage_full) items.push({ key: 'storage', words: 'Rendering is waiting until there’s more room for it.', to: '/workshop/storage', action: 'Make more room' });
   if (readySongs < 6) items.push({ key: 'ready', words: `SelectaDJ needs 6 mix-ready songs to build a mix, and has ${readySongs}.`, to: '/library?show=attention', action: 'See what’s holding them back' });
-  if (jobs.failed_seams.length) items.push({ key: 'seams', words: `${jobs.failed_seams.length} transition${jobs.failed_seams.length === 1 ? '' : 's'} in your current mix couldn’t be made.`, to: '/mix/current/edit', action: 'Choose another move' });
-  if (jobs.failed_songs.length) items.push({ key: 'songs', words: `${jobs.failed_songs.length} song${jobs.failed_songs.length === 1 ? '' : 's'} couldn’t be analysed.`, to: '/library?show=attention', action: 'Look at those songs' });
+  if (jobs.failed_seams.length) items.push({ key: 'seams', words: `${countOf(jobs.failed_seams.length, 'transition')} in your current mix couldn’t be made.`, to: '/mix/current/edit', action: 'Choose another move' });
+  if (jobs.failed_songs.length) items.push({ key: 'songs', words: `${countOf(jobs.failed_songs.length, 'song')} couldn’t be analysed.`, to: '/library?show=attention', action: 'Look at those songs' });
   if (jobs.analysis.paused && jobs.analysis.left) items.push({ key: 'paused', words: `Analysis is paused, with ${jobs.analysis.left} to go.`, to: '/workshop/analysis', action: 'Carry on' });
-  if (missing.length) items.push({ key: 'folders', words: `${missing.length} music folder${missing.length === 1 ? '' : 's'} can’t be found right now. Songs are kept until ${missing.length === 1 ? 'it’s' : 'they’re'} back.`, to: '/workshop/sources', action: 'See your folders' });
+  if (missing.length) items.push({ key: 'folders', words: `${countOf(missing.length, 'music folder')} can’t be found right now. Songs are kept until ${missing.length === 1 ? 'it’s' : 'they’re'} back.`, to: '/workshop/sources', action: 'See your folders' });
   // CI-0180-01: one line on whether the library can be mixed at all, and the first item is the one
   // thing to do first; the rest stay listed below it (MP-0293-01)
   const health = flagOn('workspace.library_health');
@@ -392,7 +395,7 @@ export function JobsPanel({ status, onJobs }: { status: ViewProps['status']; onJ
           <Status kind="planned">Trying out the best transitions across your library, once everything above is done{status.transitions_ready ? `. ${status.transitions_ready} clean so far` : ''}</Status>
         </li>}
       </ul>
-      {/* T-20261126-7a23: while songs are still being analysed, what was just measured */}
+      {/* While songs are still being analysed, what was just measured */}
       {flagOn('library.live_findings') && jobs.analysis.left > 0 && <LibraryFindings counts={status.counts} />}
       {jobs.storage_full && <p className="hint">Rendering waits until there’s room. <LinkIfThere to="/workshop/storage">Change the limit</LinkIfThere>.</p>}
       {!!jobs.failed_seams.length && (
@@ -486,7 +489,7 @@ export function FoldersPanel({ status, refreshStatus, notify }: Pick<ViewProps, 
         old: relocate.old, new: relocate.target.trim(), confirmed: sameRecording,
       })));
     } catch (error) {
-      setRelinkProblem((error as Error).message);
+      setRelinkProblem(errorText(error));
       return false;
     } finally {
       setCheckingRelink(false);
@@ -503,7 +506,7 @@ export function FoldersPanel({ status, refreshStatus, notify }: Pick<ViewProps, 
       notify('Verified folder re-linked. Your recordings and song IDs have not been changed.');
     } catch (error) {
       setRelocation(null);
-      setRelinkProblem((error as Error).message);
+      setRelinkProblem(errorText(error));
       return false; // said here, so the button draws no tick
     }
   };
@@ -537,7 +540,7 @@ export function FoldersPanel({ status, refreshStatus, notify }: Pick<ViewProps, 
       setFolder('');
       refreshStatus();
     } catch (error) {
-      setProblem((error as Error).message);
+      setProblem(errorText(error));
     } finally { scanPending.current = false; setSubmitting(false); }
   };
   const stopWatching = async (path: string) => {
@@ -561,7 +564,7 @@ export function FoldersPanel({ status, refreshStatus, notify }: Pick<ViewProps, 
             <li key={item.path}>
               <div>
                 <b>{item.path}</b>
-                <small className="hint"> {item.songs} song{item.songs === 1 ? '' : 's'}</small>
+                <small className="hint"> {countOf(item.songs, 'song')}</small>
               </div>
               {item.available ? <Status kind="ready">Watching</Status> : <Status kind="warning">Can’t find it right now. Its songs are kept until it’s back.</Status>}
               {!item.available && <button onClick={() => {
@@ -685,10 +688,10 @@ function diagnosticFacts(info: Record<string, unknown>): { key: string; words: s
   }
   if (typeof info.analysis_failures === 'number') {
     facts.push(info.analysis_failures
-      ? { key: 'failures', words: `${info.analysis_failures} song${info.analysis_failures === 1 ? '' : 's'} couldn’t be analysed.`, kind: 'warning' }
+      ? { key: 'failures', words: `${countOf(info.analysis_failures, 'song')} couldn’t be analysed.`, kind: 'warning' }
       : { key: 'failures', words: 'No songs have failed analysis.', kind: 'ready' });
   }
-  if (typeof info.mix_songs === 'number') facts.push({ key: 'mix', words: `Your current mix has ${info.mix_songs} song${info.mix_songs === 1 ? '' : 's'}.`, kind: 'planned' });
+  if (typeof info.mix_songs === 'number') facts.push({ key: 'mix', words: `Your current mix has ${countOf(info.mix_songs, 'song')}.`, kind: 'planned' });
   if (typeof info.drafts_in_line === 'number') facts.push({ key: 'line', words: `${info.drafts_in_line} draft${info.drafts_in_line === 1 ? ' is' : 's are'} in the render line.`, kind: 'planned' });
   return facts;
 }

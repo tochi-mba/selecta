@@ -1,4 +1,4 @@
-/** The bounds of the browser time-stretch (ADR-0459, BF-0459-05), kept apart from the DSP so
+/** The bounds of the browser time-stretch (ADR-0459), kept apart from the DSP so
  * the capability record can name the implementation without loading it.
  *
  * The ratio bound matches the native engine's audit limit (src/selecta/audit/checks.py
@@ -27,7 +27,7 @@ export interface StretchUnsupported {
 }
 
 /** A tempo ratio held, then eased linearly back to 1: the shape of a stretched seam entry, as
- * src/selecta/styles/timing.py beat_lock eases B back to its own tempo. Seconds are output
+ * src/selecta/planner_core/recipes/timing.py beat_lock eases B back to its own tempo. Seconds are output
  * seconds from the start of the stretched audio. Plain data, so it can cross to a worker. */
 export interface StretchRamp {
   ratio: number;

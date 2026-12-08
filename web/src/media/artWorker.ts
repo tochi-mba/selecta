@@ -10,7 +10,7 @@
  * idle time where workers are unavailable, and tests can call them without a Worker runtime.
  * Its one import, `pictureHeader`, itself imports nothing, so the worker bundle stays small.
  *
- * The picture's size is read from its header before any decode (T-20261125-c6b3): a small file
+ * The picture's size is read from its header before any decode: a small file
  * can declare a picture whose decode alone would exhaust the tab's memory, music included. A
  * picture whose header does not read, or that is past the pixel budget, is refused quietly and
  * the song keeps its generated tile. Where the browser can, the decode itself is made at about
@@ -19,7 +19,7 @@
 
 import { MAX_PICTURE_PIXELS, pictureHeader, withinPixelBudget, type PictureHeader } from './pictureHeader';
 
-export const ART_EDGES = { small: 96, large: 512 } as const;
+const ART_EDGES = { small: 96, large: 512 } as const;
 export type ArtSize = keyof typeof ART_EDGES;
 
 /** What one picture becomes. `hue` is 0 to 359, or null for a picture with no clear colour. */

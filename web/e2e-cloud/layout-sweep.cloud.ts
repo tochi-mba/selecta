@@ -1,6 +1,6 @@
 import { Browser, BrowserContext, expect, Page, test, TestInfo } from '@playwright/test';
 import { LONG_FILE, sweep, verdict } from '../e2e/layoutSweep';
-import { agreeIfAsked, listener } from './cloud';
+import { agreeIfAsked, listener, switchOff } from './cloud';
 import { endRooms } from './helpers';
 import { seeded } from './localFirst';
 import { amend, localFirstMember, opened } from './sweepMembers';
@@ -41,16 +41,16 @@ const HOSTED_SHELL: [id: string, path: string][] = [
   ['cloud.hosted.billing', '/account/billing'],
 ];
 
-/** The legacy rail (`cloud.hosted_shell` off, this build's default). */
-const LEGACY: [id: string, path: string][] = [
-  ['site.cloud.home', '/'], ['site.cloud.listen', '/listen'], ['site.cloud.library', '/library'],
-  ['site.cloud.uploads', '/upload'], ['site.cloud.settings', '/account'], ['site.cloud.billing', '/account/billing'],
-  ['site.cloud.not-found', '/an-old-link'],
-];
-
 /** Surfaces not swept here, and why. The staff console and the business app are swept in
  * layout-sweep-sites.cloud.ts. */
 const SKIPPED: Record<string, string> = {
+  'site.cloud.home': 'The older Cloud page at / was retired with its rail (T-20261126-fefe); the one shell draws / above, as site.cloud.hosted-shell',
+  'site.cloud.listen': 'The older Cloud page at /listen was retired with its rail (T-20261126-fefe); the one shell draws /listen above, as site.cloud.local.listen and cloud.hosted.listen',
+  'site.cloud.library': 'The older Cloud page at /library was retired with its rail (T-20261126-fefe); the one shell draws /library above, as site.cloud.local.library and cloud.hosted.library',
+  'site.cloud.uploads': 'The older Cloud page at /upload was retired with its rail (T-20261126-fefe); the one shell draws /upload above, as cloud.local.uploads and cloud.hosted.uploads',
+  'site.cloud.settings': 'The older Cloud page at /account was retired with its rail (T-20261126-fefe); the one shell draws /account above, as cloud.local.account and cloud.hosted.account',
+  'site.cloud.billing': 'The older Cloud page at /account/billing was retired with its rail (T-20261126-fefe); the one shell draws /account/billing above, as cloud.local.billing and cloud.hosted.billing',
+  'site.cloud.not-found': 'The older Cloud page at /an-old-link was retired with its rail (T-20261126-fefe); the one shell draws /an-old-link above, as cloud.local.missing',
 };
 
 /** A short real WAV, so the upload plan sees an audio file. */
@@ -137,6 +137,8 @@ for (const layout of [false, true]) {
     test(`${id} ${path} in the hosted shell, cloud.page_layout ${layout ? 'on' : 'off'}`, async ({ page, request }, testInfo) => {
       const user = listener(`sweep-hosted-${label}`);
       await seeded(request, user, { songs: 2 });
+      // the long-name upload states below drive the earlier upload panel (Uploads.tsx)
+      if (path === '/upload') await switchOff(request, user, ['cloud.upload_page']);
       await page.addInitScript((who) => localStorage.setItem('selecta-e2e-user', who), user);
       await amend(page, { localFirst: false, layout });
       await opened(page, path);
@@ -145,20 +147,6 @@ for (const layout of [false, true]) {
     });
   }
 }
-
-test('the legacy rail pages', async ({ page, request }, testInfo) => {
-  test.setTimeout(300_000);
-  const user = listener('sweep-legacy');
-  await seeded(request, user, { songs: 2 });
-  await page.addInitScript((name) => localStorage.setItem('selecta-e2e-user', name), user);
-  const problems: string[] = [];
-  for (const [id, path] of LEGACY) {
-    await opened(page, path);
-    if (path === '/upload') problems.push(...(await sweepUploads(page, testInfo, id, {})));
-    else problems.push(...(await sweep(page, testInfo, id)));
-  }
-  await verdict(testInfo, problems);
-});
 
 test('a new local-first member’s onboarding', async ({ page, request }, testInfo) => {
   const user = listener('sweep-onboarding');

@@ -10,6 +10,7 @@ import {
   timeStretch,
 } from './stretch';
 import { rampRatioAt, rampSourceSeconds, stretchRefusal } from './stretchLimits';
+import { fs, SOURCE } from '../test/sheets';
 
 const RATE = 44100;
 
@@ -242,9 +243,7 @@ describe('bounded time-stretch (WSOLA)', () => {
 
   it('never resamples: there is no playbackRate path in the module', () => {
     // Same disk access as importBoundaries.test.ts: the app's tsconfig has no Node types.
-    const node = (globalThis as unknown as { process: { cwd(): string; getBuiltinModule(id: string): unknown } }).process;
-    const fs = node.getBuiltinModule('node:fs') as { readFileSync(path: string, encoding: 'utf8'): string };
-    const source = fs.readFileSync(`${node.cwd()}/src/dsp/stretch.ts`, 'utf8');
+    const source = fs.readFileSync(`${SOURCE}dsp/stretch.ts`, 'utf8');
     expect(source.replace(/\/\*\*[\s\S]*?\*\//g, '')).not.toMatch(/playbackRate/);
   });
 });

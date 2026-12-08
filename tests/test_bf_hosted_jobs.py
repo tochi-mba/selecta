@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import pytest
 import sqlalchemy as sa
-from test_cloud_jobs_support import Flags, make_store, worker
+from support.cloud_jobs import Flags, make_store, worker
 
 from selecta.flags import rules as flag_rules
 from selecta.flags.rules import RulesCache

@@ -35,15 +35,15 @@ import {
 import { singingSeconds, singingSpans, voiceEdge, type Span } from './voice';
 
 /** word_blend's gates in wordreel.py modes_for, which a ride needs. */
-export const RIDE_RULE: MoveRule = { label: 'a vocal ride', maxTempoGap: 0.08, minGrid: 0.8, maxKeyDistance: 2 };
-export const RIDE_LENGTHS = [16, 12, 8, 4] as const;
-export const MIN_RIDE_SINGING = 0.5;
+const RIDE_RULE: MoveRule = { label: 'a vocal ride', maxTempoGap: 0.08, minGrid: 0.8, maxKeyDistance: 2 };
+const RIDE_LENGTHS = [16, 12, 8, 4] as const;
+const MIN_RIDE_SINGING = 0.5;
 /** wordreel.py `RIDE_BARS`: A must be singing over this many bars before its last word. */
-export const RIDE_BARS = 4;
+const RIDE_BARS = 4;
 /** wordreel.py `WINDOW_LEAD`: B's band can start at most this long before its voice. */
-export const WINDOW_LEAD = 30;
+const WINDOW_LEAD = 30;
 /** ride_exit_line leaves at least this much of A after the line it ends on. */
-export const RIDE_TAIL_SECONDS = 15;
+const RIDE_TAIL_SECONDS = 15;
 const PAD = 0.02;
 const CROSSFADE = 0.015;
 const BAND_LEAVES = 0.3;

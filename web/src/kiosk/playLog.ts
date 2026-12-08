@@ -7,9 +7,9 @@ import type { LogEntry } from './player';
 
 const KEY = 'selectadj-kiosk-log';
 const SEQ = 'selectadj-kiosk-seq';
-export const MAX_ENTRIES = 5000;
+const MAX_ENTRIES = 5000;
 
-export type Logged = LogEntry & { device_seq: number; source?: string };
+type Logged = LogEntry & { device_seq: number; source?: string };
 type StorageLike = Pick<Storage, 'getItem' | 'setItem'>;
 
 function defaultStore(): StorageLike | null {

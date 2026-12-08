@@ -212,7 +212,7 @@ def end_override(conn: Connection, organisation_id: str, override_id: str, now: 
 def flags_map(conn: Connection, organisation_id: str) -> dict[str, str]:
     rows = conn.execute(sa.select(t.song_flags.c.song_id, t.song_flags.c.explicit).where(
         t.song_flags.c.organisation_id == organisation_id))
-    return {song_id: explicit for song_id, explicit in rows}
+    return dict(rows.all())
 
 
 def get_flag(conn: Connection, organisation_id: str, song_id: str) -> dict | None:
@@ -258,7 +258,7 @@ def record_tag_reading(conn: Connection, *, organisation_id: str, workspace_id: 
 
 def record_upload_tag(conn: Connection, workspace_id: str, song_id: str, reading: str, *,
                       now: float) -> bool:
-    """A song uploaded to an organisation library takes its file's tag reading (BZ-0450-02).
+    """A song uploaded to an organisation library takes its file's tag reading.
 
     Personal workspaces, and organisations while `business.content_controls` is off, keep no
     flags, so this does nothing for them. An organisation's id is its workspace id (BZ-1).

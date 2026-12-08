@@ -65,7 +65,7 @@
   }
   :root[data-nav]:not([data-motion='still']):not([data-low-power])::view-transition-new(vt-page) {
     animation:
-      feel-scene-enter var(--motion-handoff) var(--motion-ease) both,
+      feel-fade-in var(--motion-handoff) var(--motion-ease) both,
       feel-scene-travel var(--motion-handoff) var(--spring-gentle) both;
   }
 
@@ -83,10 +83,6 @@
 
 @keyframes feel-scene-leave {
   to { opacity: 0; }
-}
-
-@keyframes feel-scene-enter {
-  from { opacity: 0; }
 }
 
 @keyframes feel-scene-travel {

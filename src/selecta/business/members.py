@@ -1,4 +1,4 @@
-"""How the organisation names a member in its library (ADR-0442 BZ-0442-05, ADR-0452).
+"""How the organisation names a member in its library (ADR-0442, ADR-0452).
 
 Uploads record `assets.uploaded_by`. A person who has left the organisation keeps their uploads
 in its library but is shown as "Former member", never by their name or email.

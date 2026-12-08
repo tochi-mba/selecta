@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { setFlags } from '../flags';
 import { sceneTransitionsWanted } from '../shell/sceneTransition';
 import { DEFAULT_PREFS, setPrefs } from '../state/prefs';
-import { requestWords, type RequestRow } from './Requests';
+import { requestWords, type RequestRow } from './requestWords';
 
 const row = (extra: Partial<RequestRow> = {}): RequestRow => ({
   id: 1, song_id: 9, title: 'Wanted', artist: 'Someone', status: 'waiting', available: 1, ...extra,

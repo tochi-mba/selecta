@@ -26,6 +26,7 @@ shapes `web/src/business/types.ts` declares. Everything here is read from the ta
 
 from __future__ import annotations
 
+import logging
 from datetime import UTC, datetime
 from typing import Any
 
@@ -35,9 +36,13 @@ from sqlalchemy.engine import Connection
 from selecta.business import venues as venue_store
 from selecta.business import zones as zone_store
 from selecta.business.access import BusinessActor, roles
+from selecta.business.hours import HoursError
 from selecta.business.people import service as people
 from selecta.business.people.setup_schema import business_setup
 from selecta.identity.schema import workspaces
+from selecta.persistence import missing_table
+
+log = logging.getLogger(__name__)
 
 PILOT_ENDING_S = 14 * 24 * 3600
 OPEN = frozenset({"opening", "open", "closing"})
@@ -234,7 +239,10 @@ def _clock(conn: Connection, workspace_id: str, venue: dict, zone_id: str | None
                              tz=venue["timezone"])
     try:
         state = zone_clock.compute(conn, ref, now)
-    except Exception:  # noqa: BLE001 - a venue without hours yet reads as closed, not as an error
+    except HoursError:
+        return False, None, None  # a venue without hours yet reads as closed, not as an error
+    except Exception:  # noqa: BLE001 - the page still shows, with the zone closed
+        log.warning("zone clock failed for a zone", exc_info=True)
         return False, None, None
     is_open = state.state in OPEN
     change = state.next_change.timestamp() if isinstance(state.next_change, datetime) else None
@@ -246,7 +254,9 @@ def _licence(conn: Connection, venue_id: str) -> dict[str, Any] | None:
         from selecta.business import licensing
 
         found = licensing.current_licence(conn, venue_id)
-    except Exception:  # noqa: BLE001 - licensing tables may be absent in a partial schema
+    except Exception as error:  # noqa: BLE001 - the page still shows, without the licence
+        if not missing_table(error):  # licensing tables may be absent in a partial schema
+            log.warning("licence read failed for a venue", exc_info=True)
         return None
     if not found:
         return None
@@ -268,7 +278,9 @@ def _volume_cap(conn: Connection, workspace_id: str, venue_id: str, zone_id: str
     try:
         with conn.begin_nested():
             cap = zone_volume_cap(conn, workspace_id, venue_id, zone_id, now)
-    except Exception:  # noqa: BLE001 - no content-rule tables: no cap to show
+    except Exception as error:  # noqa: BLE001 - the page still shows, without the cap
+        if not missing_table(error):  # no content-rule tables: no cap to show
+            log.warning("volume cap read failed for a zone", exc_info=True)
         return {}
     return {} if cap is None else {"volume_cap": cap}
 

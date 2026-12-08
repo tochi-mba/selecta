@@ -1,4 +1,4 @@
-"""Business derived audio budget and mix-export switch (ADR-0449 BZ-0449-10).
+"""Business derived audio budget and mix-export switch (ADR-0449).
 
 Stems and transition renders are derived audio: kept only while useful. A business organisation's
 derived audio is capped at 15% of its pooled storage (250 GB plus 50 GB per paid venue, decimal

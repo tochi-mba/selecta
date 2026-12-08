@@ -16,10 +16,10 @@ from selecta.analysis.key import camelot_distance
 from selecta.analysis.song import SongInfo
 from selecta.lyrics.lrclib import clean_artist
 from selecta.lyrics.match import LyricLink
-from selecta.planner.fit import TimbreSpace
-from selecta.planner.memory import SeamMemory
-from selecta.planner.moods import is_english
 from selecta.planner.wordreel import modes_for, rank_links
+from selecta.planner_core.fit import TimbreSpace
+from selecta.planner_core.memory import SeamMemory
+from selecta.planner_core.moods import is_english
 from selecta.request_planner import GOOD_ENOUGH, PairBook, same_song
 from selecta.seams import SeamRequest
 

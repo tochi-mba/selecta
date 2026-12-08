@@ -1,10 +1,11 @@
+import type { Request } from '../api';
 import { ReactNode, useCallback, useState, useSyncExternalStore } from 'react';
 import type { LibrarySong } from '../api';
 import { useFlag } from '../flags';
 import type { MediaStore } from '../media/store';
 import { Icon } from '../ui/Icon';
 import { formatCount } from './ImportStatus';
-import { candidatesFrom, onUploadStart, uploadStart, type Request, type StartUploads, type UploadCandidate } from './uploadConsent';
+import { candidatesFrom, onUploadStart, uploadStart, type StartUploads, type UploadCandidate } from './uploadConsent';
 import { UploadToCloudSheet } from './UploadToCloudSheet';
 
 // Where "Upload to your cloud library" is offered (`cloud.move_to_cloud`, plan "two places" 6c):
@@ -14,7 +15,7 @@ import { UploadToCloudSheet } from './UploadToCloudSheet';
 // its start (`bindUploadStart`), so no button offers what this device can't do.
 
 /** One upload action for a Library selection, list or song details. */
-export type UploadAction = { id: 'upload_selected' | 'upload_shown' | 'upload_song'; label: string; songIds: number[] };
+type UploadAction = { id: 'upload_selected' | 'upload_shown' | 'upload_song'; label: string; songIds: number[] };
 
 /** The upload actions for what the Library shows, for its selection bar, its list header and a
  * song's details. `onDevice` says whether a song's file is on this device (only those upload);
@@ -45,7 +46,7 @@ function useStart(): StartUploads | null {
 
 /** Opens the sheet for some songs (or every song on this device) and draws it. `available` is
  * false while the flag is off or no queue can run; then `open` does nothing. */
-export function useUploadToCloud({ request, openStore, onStarted }: {
+function useUploadToCloud({ request, openStore, onStarted }: {
   request: Request;
   openStore: () => Promise<MediaStore>;
   onStarted?: (count: number) => void;
@@ -76,7 +77,7 @@ type UploadParts = { request: Request; openStore: () => Promise<MediaStore>; onS
 
 /** One upload action as a button, hosting its own sheet: for the Library's selection bar ("Upload
  * to your cloud library") and its On this device list ("Upload all N shown"). */
-export function UploadSongsButton({ action, className, row = false, ...parts }: UploadParts & { action: UploadAction; className?: string; row?: boolean }) {
+function UploadSongsButton({ action, className, row = false, ...parts }: UploadParts & { action: UploadAction; className?: string; row?: boolean }) {
   const upload = useUploadToCloud(parts);
   if (!upload.available) return null;
   const body = (

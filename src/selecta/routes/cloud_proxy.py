@@ -12,6 +12,7 @@ from sqlalchemy.engine import Engine
 
 from selecta.admin.state import DbWorkControls
 from selecta.business.weight import business_policy
+from selecta.identity.route_access import principal_of
 from selecta.identity.tokens import Claims
 from selecta.persistence import db_now, transaction
 from selecta.scheduling.policy import Lane
@@ -40,7 +41,7 @@ def install_routes(
 
     def prepare(asset_id: str, request: Request, claims: Claims, *, submit: bool):
         require_id(asset_id, {"code": "asset_not_found"})
-        principal = principal_for(engine, claims, request.headers.get("x-workspace-id"))
+        principal = principal_of(principal_for, engine, request, claims)
         workspace_id = principal.workspace.id
         with transaction(engine, workspace_id) as conn:
             asset = conn.execute(select(assets).where(
@@ -58,7 +59,7 @@ def install_routes(
                     or not isinstance(rate, int) or not 8000 <= rate <= 192000):
                 raise HTTPException(409, detail={"code": "playback_metadata_unavailable"})
             # the worker's versioned PCM conversion identity, at the engine's rate whatever the
-            # upload's (proxies.PLAYBACK_RATE, T-20261125-9144)
+            # upload's (proxies.PLAYBACK_RATE)
             _, input_hash = proxies.identity(source_hash, proxies.PLAYBACK_RATE)
             artifact = artifacts.find(conn, workspace_id, "playback", input_hash, db_now(conn))
             recent = conn.execute(select(jobs.c.id, jobs.c.state).where(

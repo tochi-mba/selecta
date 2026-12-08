@@ -17,6 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy.engine import Engine
 
 from selecta.authz.roles import WorkspaceAction
+from selecta.identity.route_access import allowed_principal
 from selecta.identity.tokens import Claims
 from selecta.local_media import places, store, versions
 from selecta.persistence import db_now, transaction
@@ -156,9 +157,7 @@ def install_routes(
     reports need `library.write` (a viewer can browse the catalogue but not change it)."""
 
     def workspace(request: Request, claims: Claims, action: WorkspaceAction) -> str:
-        principal = principal_for(engine, claims, request.headers.get("x-workspace-id"))
-        if not principal.can(action):
-            raise HTTPException(status_code=403, detail={"code": "not_allowed"})
+        principal = allowed_principal(principal_for, engine, request, claims, action)
         return principal.workspace.id
 
     @app.post("/api/local-media/songs")
@@ -227,9 +226,8 @@ def install_routes(
         after: int = Query(default=0, ge=0),
         limit: int = Query(default=50, ge=1, le=_MAX_PAGE_SIZE),
     ) -> dict[str, Any]:
-        principal = principal_for(engine, claims, request.headers.get("x-workspace-id"))
-        if not principal.can(WorkspaceAction.LIBRARY_READ):
-            raise HTTPException(status_code=403, detail={"code": "not_allowed"})
+        principal = allowed_principal(principal_for, engine, request, claims,
+                                      WorkspaceAction.LIBRARY_READ)
         workspace_id = principal.workspace.id
         with transaction(engine, workspace_id) as conn:
             if after == 0 and principal.can(WorkspaceAction.LIBRARY_WRITE):
@@ -239,7 +237,7 @@ def install_routes(
                 versions.ensure_regrouped(conn, workspace_id)
             songs, next_after = store.list_songs(conn, workspace_id, after=after, limit=limit)
             counts = store.availability_counts(conn, workspace_id, [s["id"] for s in songs])
-            # the member's "Is it music?" (T-20261126-3f92), said only for a song set aside
+            # the member's "Is it music?", said only for a song set aside
             aside = store.set_aside_of(conn, workspace_id, [s["id"] for s in songs])
             # library.places (needs cloud.stored_media): each song's copy in the cloud library,
             # one query for the page; the hosted grant gates uploads, not reading (ADR-0456)
@@ -303,9 +301,8 @@ def install_routes(
         """ADR-0475: what each signed-in device of this person can open, as counts, and for one
         named device its catalogue ids. Ids only: no path, file name or folder name exists here.
         A device is online when it was seen in the last 30 seconds."""
-        principal = principal_for(engine, claims, request.headers.get("x-workspace-id"))
-        if not principal.can(WorkspaceAction.LIBRARY_READ):
-            raise HTTPException(status_code=403, detail={"code": "not_allowed"})
+        principal = allowed_principal(principal_for, engine, request, claims,
+                                      WorkspaceAction.LIBRARY_READ)
         workspace_id = principal.workspace.id
         from selecta import flags
 
@@ -331,7 +328,7 @@ def install_routes(
                         or row["id"] == hidden_speaker,
                         "songs": counts.get(row["id"], {}).get("songs", 0),
                         "reported_at": counts.get(row["id"], {}).get("reported_at"),
-                        # T-20261130-d2d9: Play on draws each device's own mark
+                        # Play on draws each device's own mark
                         **({"kind": row["kind"]} if with_kind else {}),
                     }
                     for row in mine
@@ -353,9 +350,8 @@ def install_routes(
         request: Request,
         claims: Claims = Depends(current_claims),  # noqa: B008
     ) -> dict[str, Any]:
-        principal = principal_for(engine, claims, request.headers.get("x-workspace-id"))
-        if not principal.can(WorkspaceAction.LIBRARY_WRITE):
-            raise HTTPException(status_code=403, detail={"code": "not_allowed"})
+        principal = allowed_principal(principal_for, engine, request, claims,
+                                      WorkspaceAction.LIBRARY_WRITE)
         workspace_id = principal.workspace.id
         with transaction(engine, workspace_id) as conn:
             # Lock the authenticated device row so concurrent snapshots for this device serialize

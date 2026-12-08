@@ -27,11 +27,10 @@ import psutil
 
 sys.path.insert(0, str(Path(__file__).parent))
 
-from e2e_server import build  # noqa: E402
-from fastapi.testclient import TestClient  # noqa: E402
-from scale_server import grow  # noqa: E402
-
-from selecta.api import create_app  # noqa: E402
+from e2e_server import build
+from fastapi.testclient import TestClient
+from scale_server import grow
+from support.desktop_api import desktop_client
 
 
 def hardware() -> dict:
@@ -75,7 +74,7 @@ def profile(songs: int, in_mix: int) -> dict:
         settings = build(home)
         grow(settings, songs, in_mix)
         process = psutil.Process()
-        with TestClient(create_app(settings, home / "no-web", prepare_links=False)) as client:
+        with desktop_client(settings, home / "no-web", prepare_links=False) as client:
             total = timed(client, "/api/library", {"limit": 200})[1]["total"]  # warms caches
             pages, seen, after = [], 0, None
             while True:

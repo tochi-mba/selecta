@@ -10,32 +10,14 @@ separate.
 
 from __future__ import annotations
 
-import json
-from pathlib import Path
+from support.cloud_r2_lifecycle import ages, config, rules
 
 from selecta.billing.plans import CATALOGUE
 from selecta.storage.artifacts import DEFAULT_BUCKETS
 from selecta.storage.keys import export_key, staging_key
 from selecta.storage.uploads import SESSION_TTL, UNFINISHED_LIFETIME
 
-LIFECYCLE = Path(__file__).resolve().parents[1] / "infra" / "r2" / "lifecycle.tf.json"
 DAY = 86_400
-
-
-def config() -> dict:
-    return json.loads(LIFECYCLE.read_text("utf-8"))
-
-
-def rules(bucket: str) -> list[dict]:
-    return config()["resource"]["cloudflare_r2_bucket_lifecycle"][bucket]["rules"]
-
-
-def ages(bucket: str, transition: str, key: str) -> list[int]:
-    return [
-        rule[transition]["condition"]["max_age"]
-        for rule in rules(bucket)
-        if rule["enabled"] and transition in rule and key.startswith(rule["conditions"]["prefix"])
-    ]
 
 
 def test_every_bucket_is_managed_with_the_names_the_app_uses():

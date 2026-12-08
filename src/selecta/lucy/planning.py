@@ -20,7 +20,7 @@ from selecta.lucy import PLANNER_VERSION, catalog, readiness
 from selecta.lucy.catalog import Library, Pool
 from selecta.lucy.ids import new_id
 from selecta.lucy.intent import Constraint, active, contradictions, describe
-from selecta.planner.memory import RULES_VERSION
+from selecta.planner_core.memory import RULES_VERSION
 from selecta.seam_kinds import RENDER_VERSION, request_from
 
 DEFAULT_SONGS = 12
@@ -425,7 +425,7 @@ def _shorter_ready(inv, most: int, starts, ends, allowed, pool) -> dict | None:
 
 
 def _vibe_for(name: str, pool: Pool, rules: list[Constraint]):
-    from selecta.planner.vibes import Vibe
+    from selecta.planner_core.vibes import Vibe
 
     live = active(rules)
     arc = next((rule.value for rule in live if rule.kind == "energy_arc"), "slow_burn")
@@ -447,7 +447,7 @@ def _vibe_for(name: str, pool: Pool, rules: list[Constraint]):
 
 
 def _plan_normal(conn, app, lib, rules, pool, count, name, variants, seed) -> Outcome:
-    from selecta.planner.vibes import build_vibe
+    from selecta.planner_core.vibes import build_vibe
     from selecta.session import get_steering
 
     vibe, custom = _vibe_for(name, pool, rules)

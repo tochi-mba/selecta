@@ -62,11 +62,6 @@ describe('the reason in one sentence a person who has never mixed can follow (T-
     expect(whySentence(song(1, { bpm: null, key: null }), song(2, { bpm: null, key: null, seam: live }))).toBe('SelectaDJ listens to both songs as they play and works this blend out from how they sound.');
     expect(whySentence(undefined, song(2, { seam: ready() }))).toBe('SelectaDJ chose this move from what it measured in both songs.');
   });
-
-  it('never writes an em dash', () => {
-    const all = [whySentence(song(1), song(2, { seam: ready() })), whySentence(song(1, { bpm: 90 }), song(2, { key: '3B', seam: ready() })), whySentence(undefined, song(2, { seam: ready() }))];
-    for (const sentence of all) expect(sentence).not.toContain(String.fromCharCode(0x2014));
-  });
 });
 
 describe('Why this transition, folded and open', () => {

@@ -43,7 +43,7 @@ export function boundaryAt(x: number, width: number, span: number, min: number, 
 }
 
 /** The block playing at a minute of the day, or null between blocks. */
-export function daypartAt(dayparts: Daypart[], minutes: number): Daypart | null {
+function daypartAt(dayparts: Daypart[], minutes: number): Daypart | null {
   return dayparts.find((part) => (minutes >= part.start && minutes < part.end) || (minutes + 1440 >= part.start && minutes + 1440 < part.end)) ?? null;
 }
 

@@ -22,9 +22,9 @@ def heard_seam(script: TransitionScript) -> float:
     the two songs start to sound together. A cut that isn't a second inside the script is not
     read."""
     cut = script.meta.get("cut")
-    if isinstance(cut, numbers.Real) and not isinstance(cut, bool):
-        if math.isfinite(cut) and 0.0 <= cut <= script.duration:
-            return float(cut)
+    number = isinstance(cut, numbers.Real) and not isinstance(cut, bool)
+    if number and math.isfinite(cut) and 0.0 <= cut <= script.duration:
+        return float(cut)
     return float(script.overlap[0])
 
 

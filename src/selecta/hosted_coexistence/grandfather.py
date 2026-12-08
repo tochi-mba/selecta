@@ -1,4 +1,4 @@
-"""The grandfather population, its grant rules and their audit (ADR-0465, BF-0465-01).
+"""The grandfather population, its grant rules and their audit (ADR-0465).
 
 ADR-0465 grants `cloud.hosted_media` to every workspace that ever completed an upload, by
 ADR-0414 targeting rules created and verified before `cloud.local_first` defaults on
@@ -11,7 +11,7 @@ ADR-0414 targeting rules created and verified before `cloud.local_first` default
 - **Rules.** `build_grandfather_rules` produces the runbook's order: WORKSPACES grants (`on:
   true`, chunked under `MAX_IDS`), then USERS grants for named individual exceptions, then the
   trailing catch-all off rule (a percentage rule at 0 percent, no segment conditions), which is
-  exactly what `flip_guard._is_catch_all_off` recognises.
+  exactly what `flip_guard.is_catch_all_off` recognises.
 - **Audit.** `audit_grandfather_rules` evaluates the rules layer per detected workspace in
   order, first answer wins, an enabled kill switch wins everywhere (as `flags.targeting` does),
   so a grant placed below the catch-all, shadowed by an earlier off rule or killed is reported

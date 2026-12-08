@@ -12,12 +12,12 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "load"))
 
-import business_scenarios as bs  # noqa: E402
-from business_kiosk_fake import FakeTransport, FakeVenueServer  # noqa: E402
-from business_kiosk_sim import Fleet, KioskSpec, VirtualClock, run_fleet  # noqa: E402
+import business_scenarios as bs
+from business_kiosk_fake import FakeTransport, FakeVenueServer
+from business_kiosk_sim import Fleet, KioskSpec, VirtualClock, run_fleet
 
-from selecta.audit.business_invariants import check_trace  # noqa: E402
-from selecta.audit.business_trace import BusinessTrace  # noqa: E402
+from selecta.audit.business_invariants import check_trace
+from selecta.audit.business_trace import BusinessTrace
 
 
 def failures(report: bs.Report) -> list[str]:

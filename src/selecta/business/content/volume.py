@@ -1,4 +1,4 @@
-"""Zone volume caps and quiet hours (ADR-0450, BZ-0450-09).
+"""Zone volume caps and quiet hours (ADR-0450).
 
 Volume is the kiosk player's software gain, 0..1, after loudness levelling. Staff may set any
 level from silent up to the zone's cap. Quiet hours are local-time windows (in the venue's time

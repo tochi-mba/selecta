@@ -8,7 +8,7 @@ import type { ImportSummary } from '../media';
  * many surfaces show the import (Connect Music, the banner chip, onboarding), each milestone is
  * said once, because the memory of what was said lives here, not in any one of them. */
 
-export type Milestone = { key: string; words: string };
+type Milestone = { key: string; words: string };
 
 /** What an import's numbers say in words. Shared with Connect Music's own summary line. */
 export function importSummaryWords(summary: ImportSummary): string {

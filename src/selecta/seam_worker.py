@@ -225,7 +225,7 @@ def _tidier(settings):
 def _tidy_once(settings) -> None:
     try:
         swept = cache_care.tidy(settings)
-    except Exception:  # noqa: BLE001 - tidying must never stop the worker rendering
+    except Exception:  # tidying must never stop the worker rendering
         logging.getLogger(__name__).exception("Tidying the caches failed")
         return
     if swept.removed or swept.linked:

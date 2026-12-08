@@ -44,7 +44,7 @@ def _opaque(event: str) -> str:
     return hashlib.sha256(event.encode()).hexdigest()[:24]
 
 
-def _label(plan_id: str | None, version: int | None = None) -> str:
+def plan_label(plan_id: str | None, version: int | None = None) -> str:
     return plans.plan_for(plan_id, version).label
 
 
@@ -106,7 +106,7 @@ def _stamp(value: Any) -> float | None:
 
 def upcoming_pause(raw: Mapping[str, Any], now: float) -> tuple[float, float | None] | None:
     """A pause chosen in the portal that has not started: when it starts and, when one is set,
-    when Stripe starts the plan again (T-20261129-3f80).
+    when Stripe starts the plan again.
 
     The portal keeps both on the subscription schedule it creates, not on the subscription:
     `schedule.pause_schedules[].pause.pause_at` and `.resume.resume_at` in Unix seconds, each
@@ -154,7 +154,7 @@ def describe(
         return {"state": state, "plan_label": plan_label, "at": when,
                 "key": _opaque(f"{state}:{sub_id or workspace_id}:{when or 0}"), **more}
 
-    paid_label = _label(entitlement.plan_id, entitlement.plan_version)
+    paid_label = plan_label(entitlement.plan_id, entitlement.plan_version)
     if entitlement.plan_id != "free":
         if reason == "past_due_grace" and action_required(conn, sub_id):
             return said("action_required", paid_label, entitlement.valid_until)
@@ -169,14 +169,15 @@ def describe(
         return None
     # On Free: the first payment waiting on the bank, or a plan that ended for want of payment.
     if sub is not None and sub["status"] == "incomplete":
-        return said("action_required", _label(_price_plan(sub)), None)
+        return said("action_required", plan_label(_price_plan(sub)), None)
     last = _last_paid_snapshot(conn, workspace_id)
     if sub is not None and sub["status"] == "paused":
         # Paused, so on Free until Stripe starts it again; named by the plan that is paused.
         plan_id = _price_plan(sub)
         if plan_id is None and last is None:
             return None
-        label = _label(plan_id) if plan_id else _label(last["plan_id"], last["plan_version"])
+        label = (plan_label(plan_id) if plan_id
+                 else plan_label(last["plan_id"], last["plan_version"]))
         return said("paused", label, paused_since(raw)) if pause_on() else None
     if last is None:
         return None
@@ -190,7 +191,7 @@ def describe(
         return None
     if now - float(ended_at) > ENDED_NOTICE_SECONDS:
         return None
-    return said("ended_payment_failed", _label(last["plan_id"], last["plan_version"]), ended_at)
+    return said("ended_payment_failed", plan_label(last["plan_id"], last["plan_version"]), ended_at)
 
 
 def for_account(

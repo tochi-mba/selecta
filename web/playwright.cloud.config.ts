@@ -26,7 +26,8 @@ export default defineConfig({
   workers: 1,
   fullyParallel: true,
   retries: process.env.CI ? 1 : 0,
-  reporter: [['list']],
+  // failNow prints each error as its test ends, so a shard that runs out of time still says why
+  reporter: [['list'], ['./e2e-cloud/failNow.ts']],
   outputDir: './test-results/cloud',
   use: {
     baseURL: `http://127.0.0.1:${port}`,

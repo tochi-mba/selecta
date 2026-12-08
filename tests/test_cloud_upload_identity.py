@@ -26,8 +26,8 @@ import sqlalchemy as sa
 from brain_helpers import arrays_for, facts_body, scalars
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from test_cloud_storage_fakes import FakeS3
-from test_cloud_upload_api import _the_api_checks_uploads  # noqa: F401 (autouse)
+from support.cloud_storage_fakes import FakeS3
+from support.cloud_upload_api import fixture_the_api_checks_uploads  # noqa: F401
 
 from selecta import flags, hosted_caps, hosted_facts
 from selecta.billing.plans import plan_for

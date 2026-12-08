@@ -1,3 +1,4 @@
+import { randomId } from './ids';
 export type SeamState = {
   status: 'none' | 'queued' | 'rendering' | 'ready' | 'failed';
   key: string;
@@ -295,10 +296,8 @@ export function setMutationRetryDelays(delays: readonly number[]) {
 }
 
 /** A fresh id for one change, safe for the server to echo and list (`kind-random`). */
-export function newOperationId(kind = 'op'): string {
-  const random = typeof crypto !== 'undefined' && 'randomUUID' in crypto
-    ? crypto.randomUUID()
-    : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+function newOperationId(kind = 'op'): string {
+  const random = randomId();
   return `${kind}-${random}`;
 }
 
@@ -347,7 +346,7 @@ export async function send<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 /** How long a page waits for a change's answer before it frees its controls and says so. */
-export const ANSWER_LIMIT_MS = 45_000;
+const ANSWER_LIMIT_MS = 45_000;
 
 /** Waits for `work`, but not for ever: with no answer after `ms` it rejects with the same 408 a slow
  * read gets, so the page can offer another go. The work itself is never cancelled (a change may
@@ -371,6 +370,13 @@ export function answerWithin<T>(work: Promise<T>, ms = ANSWER_LIMIT_MS, late?: (
  * bearer token and workspace header. Views receive one on `ViewProps.request` and never import the
  * local client directly (importBoundaries.test.ts holds them to it). */
 export type Request = <T>(path: string, init?: RequestInit) => Promise<T>;
+
+/** A JSON request's init: the method, then the body as JSON with its content type, and any extra
+ * headers. With no body it is the method alone. */
+export function jsonInit(method: string, body?: unknown, headers?: Record<string, string>): RequestInit {
+  if (body === undefined) return headers ? { method, headers } : { method };
+  return { method, headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) };
+}
 
 /** The local client as a `Request`: what App injects, and what standalone local surfaces default to. */
 export const request: Request = (path, init) => send(path, init);
@@ -448,7 +454,7 @@ export type LibrarySong = {
   match?: string | null;
   readiness: { status: string; reason: string };
   /** Where this song can play from, in a shell whose music lives on the member's devices
-   * (local-first Cloud, BF-0462-04). The local server never sends it: its files are on this computer. */
+   * (local-first Cloud). The local server never sends it: its files are on this computer. */
   availability?: SongAvailability;
   /** ADR-0469 amendment 2: the files of this one song, when the person has more than one (two
    * folders with the same song, an MP3 and a FLAC). Shown in the song's details; never as rows. */
@@ -463,8 +469,8 @@ export type SongVersion = { id: number; length: number; format: string | null; h
 
 /** here: a file on this device that opens; reauth: on this device, but the browser needs the
  * member's permission again; hosted: a hosted copy in SelectaDJ Cloud plays it; elsewhere: on
- * another of the member's devices, not this one; nowhere: on none of their devices right now. */
-/** `reconnect`: connected on this device before, by files picked for one visit; picking them
+ * another of the member's devices, not this one; nowhere: on none of their devices right now.
+ * `reconnect`: connected on this device before, by files picked for one visit; picking them
  * again plays them (the browser keeps no lasting access to picked files). */
 export type SongAvailability = 'here' | 'reauth' | 'reconnect' | 'hosted' | 'elsewhere' | 'nowhere';
 

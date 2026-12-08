@@ -1,4 +1,4 @@
-"""What a staff browser plays when it becomes a zone's speaker ("Play here", ADR-0443 BZ-0443-05).
+"""What a staff browser plays when it becomes a zone's speaker ("Play here", ADR-0443).
 
 A kiosk reads its zone's music through its device token (`/api/kiosk/horizon` and
 `/api/kiosk/segment-url`). A signed-in staff member's browser that takes over the zone lease
@@ -25,10 +25,10 @@ from sqlalchemy.engine import Engine
 
 from selecta.business.access import BusinessError
 from selecta.business.access import guard as business_guard
+from selecta.identity.route_access import business_principal
 from selecta.identity.tokens import Claims
 from selecta.persistence import transaction
 
-NOT_FOUND = {"code": "not_found"}
 Presign = Callable[[str, str], str | None]
 HorizonFor = Callable[[Engine, str, str], list[dict[str, Any]]]
 SHOWN = ("id", "key", "song_index", "song_id", "title", "artist", "duration_s", "starts_at")
@@ -54,9 +54,7 @@ def install_routes(
     horizon_for: HorizonFor = _default_horizon,
 ) -> None:
     def allowed(request: Request, claims: Claims, zone_id: str) -> str:
-        found = principal_for(engine, claims, request.headers.get("x-workspace-id"))
-        if found.workspace.kind != "business":
-            raise HTTPException(status_code=404, detail=dict(NOT_FOUND))
+        found = business_principal(principal_for, engine, request, claims)
         workspace_id = found.workspace.id
         try:
             with transaction(engine, workspace_id) as conn:

@@ -1,3 +1,4 @@
+import { errorText } from '../errors';
 import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { answerWithin, ApiError, MixData, VibeCard } from '../api';
@@ -10,7 +11,8 @@ import { orderOf } from '../state/readiness';
 import { operationId } from '../state/async';
 import { exploreTabs, listed } from '../shell/manifest';
 import { PageLink } from '../shell/PageLink';
-import { Action, Dialog, Problem, Skeleton } from '../ui/controls';
+import { Action, Dialog, Problem } from '../ui/controls';
+import { Skeleton } from '../ui/Skeleton';
 import { LinkTabs } from '../ui/primitives';
 import { CurrentMix } from './CurrentMix';
 import { buildSummary, MixSetup } from './MixSetup';
@@ -48,7 +50,7 @@ function rememberLength(songs: number) {
 }
 
 /** The front door. One tap plays something good, and everything can be changed afterwards. */
-export function Mixes({ status, mix, mixName, player, setMixData, setView, notify, now, refreshMix, refreshStatus, request, readyNeeded = READY_NEEDED, analysisAvailable = true, transitionEditingAvailable = true, startedAMix, playOn }: ViewProps) {
+export function Mixes({ status, mix, mixName, player, setMixData, setView, notify, now, refreshMix, refreshStatus, request, readyNeeded = READY_NEEDED, analysisAvailable = true, startedAMix, playOn }: ViewProps) {
   // ADR-0462: this page's own reads and writes go through the injected request, never the local client.
   const via = useRequest(request);
   const { get, post } = useApi(via);
@@ -97,7 +99,7 @@ export function Mixes({ status, mix, mixName, player, setMixData, setView, notif
       // A build that never answers frees Play after the limit; pressing again sends the same operation
       // id, so the server answers with the mix it made rather than making a second. One that answers
       // late only brings the current mix up to date: it never steals playback.
-      // T-20261126-aa2d (mixes.first_peak): a member's very first mix asks the planner to open on
+      // mixes.first_peak: a member's very first mix asks the planner to open on
       // the song with its strongest hand-off; every later build is asked for exactly as before
       const firstEver = !open && !mix.length && !startedAMix && !hasStartedAMix() && flagOn('mixes.first_peak');
       const data = await answerWithin(post<MixData>(`/vibes/${key}/build?count=${songs}${firstEver ? '&first=true' : ''}`, undefined, {
@@ -138,7 +140,7 @@ export function Mixes({ status, mix, mixName, player, setMixData, setView, notif
     } catch (error) {
       if (error instanceof ApiError && error.status < 500 && error.code !== 'answer_timeout') operations.current.delete(signature);
       if (error instanceof ApiError && error.code === 'mix_changed') refreshMix();
-      if (hereNow.current) setProblem((error as Error).message);
+      if (hereNow.current) setProblem(errorText(error));
       return false; // said here, so the button draws no tick
     } finally {
       buildingNow.current = false;
@@ -170,7 +172,7 @@ export function Mixes({ status, mix, mixName, player, setMixData, setView, notif
       if (hereNow.current) notify(`Saved ${made.name} as a draft: ${made.count} of ${songs} requested songs. Your current playback was not changed.`);
     } catch (error) {
       if (error instanceof ApiError && error.status < 500 && error.code !== 'answer_timeout') operations.current.delete(signature);
-      if (hereNow.current) setProblem((error as Error).message);
+      if (hereNow.current) setProblem(errorText(error));
       return false; // said here, so the button draws no tick
     } finally {
       buildingNow.current = false;

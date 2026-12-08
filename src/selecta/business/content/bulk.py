@@ -1,4 +1,4 @@
-"""The bulk explicit-flag editor and CSV import (ADR-0450, BZ-0450-04).
+"""The bulk explicit-flag editor and CSV import (ADR-0450).
 
 `select_songs` picks songs by search and filters; `preview` says what would change ("Marking
 214 songs as clean"); `apply` writes them as one batch that `undo` puts back exactly. A CSV
@@ -11,14 +11,13 @@ from __future__ import annotations
 import csv
 import io
 from collections.abc import Iterable, Mapping
-from datetime import UTC, datetime
 from typing import Any
 
 from sqlalchemy.engine import Connection
 
 from selecta.business.access import BusinessActor, BusinessInvalid, BusinessNotFound
 from selecta.business.content import store
-from selecta.business.content.editing import audit
+from selecta.business.content.editing import audit, now_or_clock
 from selecta.business.content.engine import EXPLICIT_VALUES, SongFacts
 from selecta.business.content.names import credits, normalise
 from selecta.persistence import new_id
@@ -75,10 +74,6 @@ def preview(songs: list[SongFacts], explicit: str, flags: Mapping[str, str]) -> 
     }
 
 
-def _now(now: float | None) -> float:
-    return datetime.now(UTC).timestamp() if now is None else now
-
-
 def apply(conn: Connection, actor: BusinessActor, *, organisation_id: str, workspace_id: str,
           song_ids: list[str], explicit: str, source: str = "bulk",
           now: float | None = None) -> dict[str, Any]:
@@ -89,7 +84,7 @@ def apply(conn: Connection, actor: BusinessActor, *, organisation_id: str, works
         raise BusinessInvalid("no songs selected", code="nothing_selected")
     if len(ids) > MAX_BATCH:
         raise BusinessInvalid(f"at most {MAX_BATCH} songs at once", code="too_many")
-    now, batch_id = _now(now), new_id()
+    now, batch_id = now_or_clock(now), new_id()
     undo = []
     for song_id in ids:
         previous = store.set_flag(conn, organisation_id=organisation_id,
@@ -116,8 +111,8 @@ def undo(conn: Connection, actor: BusinessActor, *, organisation_id: str, worksp
          batch_id: str, now: float | None = None) -> dict[str, Any]:
     rows = store.undo_rows(conn, organisation_id, batch_id)
     if not rows:
-        raise BusinessNotFound()
-    now = _now(now)
+        raise BusinessNotFound
+    now = now_or_clock(now)
     for row in rows:
         if row["previous_explicit"] is None:
             store.delete_flag(conn, organisation_id, row["song_id"])

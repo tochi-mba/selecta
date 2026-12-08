@@ -202,7 +202,7 @@ def save(
 
     Two saves of one song take turns: the arrays are published inside the write that applies
     the provenance rule, behind a lock on the song, so the row and the arrays under its key are
-    always the same upload's (T-20261126-6aaa). Uploads of the same implementation share a key,
+    always the same upload's. Uploads of the same implementation share a key,
     and published before the write, the losing upload's arrays could outlast the winner's."""
     with store.read() as connection:
         song = _song(store, connection, song_id)
@@ -251,7 +251,7 @@ def save(
     replaced = old is not None
     if replaced:
         # every other measurement's arrays sit under other keys, by hash and by audio id; nothing
-        # reads them any more (T-20261126-9716)
+        # reads them any more
         for stale in superseded_keys(
             store.workspace_id,
             song["content_sha256"],

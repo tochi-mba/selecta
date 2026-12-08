@@ -35,7 +35,7 @@ export function useEditorMode(): [EditorMode, (next: EditorMode) => void] {
  * transition by the two songs it's between. */
 export type EditorSelection = { kind: 'song'; key: string } | { kind: 'seam'; a: string; b: string };
 
-export type StorySeamWords = { kind: StatusKind; headline: string; detail: string | null };
+type StorySeamWords = { kind: StatusKind; headline: string; detail: string | null };
 
 /** A transition in plain words, from what the server says about it and nothing else. What was asked for
  * and what will really play are kept apart, as everywhere else. */

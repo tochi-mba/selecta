@@ -10,14 +10,14 @@ import { Slider } from '../../ui/primitives';
 import { capWords, volumeValueText } from '../copy/staff';
 import './staff.css';
 
-export function clampLevel(level: number, cap: number): number {
+function clampLevel(level: number, cap: number): number {
   const top = Math.max(0, Math.min(100, Math.round(cap)));
   return Math.max(0, Math.min(top, Math.round(level)));
 }
 
 /** The levels a dragged thumb settles on (a quarter, a half, three quarters), so the usual levels
  * are easy to find with a thumb on a busy night. */
-export const DETENTS = [25, 50, 75] as const;
+const DETENTS = [25, 50, 75] as const;
 /** How close, in steps, a dragged level must come to a detent to land on it. */
 const DETENT_REACH = 2;
 

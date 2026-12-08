@@ -74,7 +74,7 @@ let deviceOutputConfirmedAt: number | null = null;
 let detachDeviceOutputWatchers: (() => void) | null = null;
 
 /** The sentence for a downgrade: the same words for every engine, or worked out per engine. */
-export type DowngradeNotice = string | ((store: EngineStore) => string | undefined);
+type DowngradeNotice = string | ((store: EngineStore) => string | undefined);
 
 export const BACKGROUND_TAB_NOTICE = 'This tab went to the background, so SelectaDJ cannot promise the sound still reaches your speakers.';
 export const OUTPUT_CHANGED_NOTICE = 'Audio output changed. Check your speakers or headphones before playing on.';

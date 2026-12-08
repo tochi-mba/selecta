@@ -1,10 +1,10 @@
+import { thisDeviceId } from '../storage';
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
 import type { MixData, Request } from '../api';
 import type { FlagId } from '../flags';
 import { makeCoexistingResolver, makeResolver, reportDeviceAvailability, type LapsedWhy, type MediaResolver, type MediaStore, type SourceBook } from '../media';
 import type { ControllerLink, WhereHeld } from '../devices/controller';
 import type { Api } from './api';
-import { registeredDeviceId } from './ConnectMusic';
 import { catalogueCopy, catalogueHeld, cloudLibraryAssets, cloudLibraryResolver, matchAsset, serverSaysCopies } from './cloudLibraryMedia';
 import { deviceMusicRequest, mediaRequest, type AvailabilitySources, type CloudSongs, type DeviceMusicRequest } from './deviceMusicRequest';
 import type { RecipeStore } from './recipeStore';
@@ -131,7 +131,7 @@ export function useCloudShellMedia({ api, cloud, workspaceId, on, coexisting: gr
       if (present) lapsed.current.delete(songId);
       else lapsed.current.set(songId, why ?? 'missing');
       refreshStatus.current?.();
-      const reportingDevice = registeredDeviceId(workspaceId);
+      const reportingDevice = thisDeviceId(workspaceId);
       if (on('cloud.local_media') && reportingDevice) {
         const snapshot = present ? { present: [songId], absent: [] } : { present: [], absent: [songId] };
         void reportDeviceAvailability(media, reportingDevice, snapshot).then(() => {

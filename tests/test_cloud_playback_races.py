@@ -6,15 +6,14 @@ write transaction is exclusive, so the rules are checked on both."""
 from __future__ import annotations
 
 import threading
-from collections.abc import Callable
 from dataclasses import replace
-from typing import Any
 
 import pytest
 from hypothesis import settings
 from hypothesis import strategies as st
 from hypothesis.stateful import RuleBasedStateMachine, invariant, rule, run_state_machine_as_test
-from test_cloud_playback_fakes import USER, WORKSPACE, FakeMixControl, follow_clock
+from support.cloud_playback_fakes import USER, WORKSPACE, FakeMixControl, follow_clock
+from support.cloud_playback_races import _race
 
 from selecta.persistence import new_id, transaction
 from selecta.playback import devices, ports, session, store
@@ -28,28 +27,6 @@ from selecta.playback.model import (
     Position,
 )
 from selecta.playback.session import CommandStatus, ReconnectAction
-
-
-def _race(count: int, work: Callable[[int], Any]) -> list[Any]:
-    """Run `work(0)`..`work(count - 1)` on their own threads, all let go at the same moment."""
-    barrier = threading.Barrier(count)
-    results: list[Any] = [None] * count
-    errors: list[BaseException] = []
-
-    def run(index: int) -> None:
-        try:
-            barrier.wait(timeout=60)
-            results[index] = work(index)
-        except BaseException as problem:  # reported below, once every thread is done
-            errors.append(problem)
-
-    threads = [threading.Thread(target=run, args=(index,)) for index in range(count)]
-    for thread in threads:
-        thread.start()
-    for thread in threads:
-        thread.join(timeout=180)
-    assert not errors, errors
-    return results
 
 
 def _device(engine, workspace: str, name: str, user: str = USER):

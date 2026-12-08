@@ -5,7 +5,7 @@
 // iPadOS 13+ reports itself as a Mac, so a Mac with a touch screen counts as an iPad.
 
 export type DeviceKind = 'laptop' | 'desktop' | 'phone' | 'tablet' | 'tv';
-export type Capabilities = { can_play_audio: boolean; wake_lock: boolean; ios: boolean; ios_home_screen: boolean };
+type Capabilities = { can_play_audio: boolean; wake_lock: boolean; ios: boolean; ios_home_screen: boolean };
 export type BrowserFacts = {
   userAgent: string;
   platform?: string;
@@ -61,7 +61,7 @@ export function browserName(facts: BrowserFacts): string {
 export const IOS_WARNING = 'On iPhone, keep SelectaDJ open with the screen on while it plays.';
 
 /** The plain warning to show before or while this device is the speaker, if any. */
-export function speakerWarning(kind: DeviceKind, caps: Capabilities): string | null {
+export function speakerWarning(caps: Capabilities): string | null {
   if (!caps.can_play_audio) return "This device can't play audio, so it can only be a remote.";
   if (caps.ios || caps.ios_home_screen) return IOS_WARNING;
   return null;

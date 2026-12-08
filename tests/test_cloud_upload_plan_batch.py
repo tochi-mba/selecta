@@ -19,16 +19,16 @@ import hashlib
 import pytest
 import sqlalchemy as sa
 from sqlalchemy import event
-from test_cloud_storage_fakes import FakeS3, Limits
-from test_cloud_upload_api import (
+from support.cloud_storage_fakes import FakeS3, Limits
+from support.cloud_upload_api import (
     HEADERS,
     ClosingS3,
     _cloud_app,
     _plan,
     _send,
-    _the_api_checks_uploads,  # noqa: F401 (autouse)
+    fixture_the_api_checks_uploads,  # noqa: F401
 )
-from test_cloud_usage_quota import FREE
+from support.cloud_usage_quota import FREE
 from upload_hostile_files import wav
 
 from selecta.billing.plans import plan_for

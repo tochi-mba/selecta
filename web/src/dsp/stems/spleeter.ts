@@ -22,7 +22,7 @@ import { ComplexFft } from '../render/convolve';
 import { SeparationCancelled } from './chunked';
 
 export const SPLEETER_STEMS = ['vocals', 'drums', 'bass', 'other'] as const;
-export const FRAME_LENGTH = 4096;
+const FRAME_LENGTH = 4096;
 export const FRAME_STEP = 1024;
 export const BINS = FRAME_LENGTH / 2 + 1;
 export const SEGMENT_FRAMES = 512;
@@ -35,7 +35,7 @@ export const SPLEETER_SEGMENT_SAMPLES = SEGMENT_FRAMES * FRAME_STEP - FRAME_LENG
 /** One segment's magnitudes in, its masks out: [1, 2, 512, 1536] -> [1, 4, 2, 512, 1536]. */
 export type MaskRunner = (magnitude: Float32Array) => Promise<Float32Array>;
 
-export interface SpleeterOptions {
+interface SpleeterOptions {
   /** The planes' stem order (the caller's; Spleeter's own is SPLEETER_STEMS). */
   order: readonly string[];
   onProgress?: (done: number, total: number) => void;
@@ -51,7 +51,7 @@ export function segmentCount(samples: number): number {
 }
 
 /** `tf.signal.hann_window(n, periodic=True)`. */
-export function spleeterWindow(size = FRAME_LENGTH): Float64Array {
+function spleeterWindow(size = FRAME_LENGTH): Float64Array {
   const window = new Float64Array(size);
   for (let index = 0; index < size; index += 1) window[index] = 0.5 - 0.5 * Math.cos((2 * Math.PI * index) / size);
   return window;

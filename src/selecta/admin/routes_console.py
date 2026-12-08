@@ -35,6 +35,7 @@ from selecta.admin import (
 )
 from selecta.admin import staff_console as staff
 from selecta.authz.check import Actor
+from selecta.flags.rules import app_rules
 from selecta.identity.tokens import Claims
 from selecta.persistence import transaction
 
@@ -143,8 +144,8 @@ class LimitBody(Guarded):
 
 def _invalidate_rules(app: FastAPI) -> None:
     """This process sees a flag rule change at once; others within the rule cache's age."""
-    cache = getattr(app.state, "flag_rules", None) or getattr(app.state, "rule_cache", None)
-    if cache is not None and hasattr(cache, "invalidate"):
+    cache = app_rules(app)
+    if cache is not None:
         cache.invalidate()
 
 

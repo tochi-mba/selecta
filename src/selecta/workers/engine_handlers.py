@@ -42,6 +42,7 @@ from selecta.config import (
     FEATURES_REVISION,
     SAMPLE_RATE,
 )
+from selecta.json_digest import json_digest
 from selecta.seam_kinds import RENDER_VERSION
 from selecta.work.model import Job
 from selecta.work.provenance import build as build_provenance
@@ -54,14 +55,11 @@ from selecta.workers.export_join import EXPORT_VERSION, render_export  # noqa: F
 
 if TYPE_CHECKING:
     # The pipeline loads torch, librosa and the beat model: only `analyse.song` runs it, so
-    # it is imported there and an export or seam worker never pays for it (T-20261130-3b7b).
+    # it is imported there and an export or seam worker never pays for it.
     from selecta.analysis.pipeline import Analysers, Earlier
 
 SHA256 = re.compile(r"[0-9a-f]{64}")
 
-
-def _hash(payload: Mapping[str, Any]) -> str:
-    return hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
 
 
 def _sha256_of(path: Path, ctx: JobContext) -> str:
@@ -199,14 +197,14 @@ def _reuse_shared(
         with ctx.open_input(str(shared_hit["shared_key"])) as local_shared:
             if _sha256_of(local_shared, ctx) == str(shared_hit["blob_sha256"]):
                 cached_path.write_bytes(local_shared.read_bytes())
-    except Exception:
+    except Exception:  # noqa: BLE001 - an unreadable shared copy is analysed afresh
         # a shared copy that can't be read or checked is analysed afresh, never trusted
         cached_path.unlink(missing_ok=True)
     if cached_path.is_file():
         with np.load(cached_path) as data:
             summary = json.loads(str(data["summary"]))
         source_sha = _source_hash(ref, "song 'source'")
-        input_hash = _hash({"source_sha256": source_sha, "analysis": ANALYSIS_KEY_VERSION})
+        input_hash = json_digest({"source_sha256": source_sha, "analysis": ANALYSIS_KEY_VERSION})
         provenance = build_provenance(
             inputs={"source": source_sha},
             # the shared copy was made at this very spec (`hosted_analysis_cache`), which
@@ -228,7 +226,7 @@ def _reuse_shared(
             "peak_db": summary.get("peak_db"),
             "checksum": artifact.checksum,
             "reused_shared_analysis": True,
-            # the song's audio id, as an analysis of its own file would say (T-20261203-2e7b)
+            # the song's audio id, as an analysis of its own file would say
             **(
                 {"audio_id": shared_hit["audio_id"]}
                 if isinstance(shared_hit.get("audio_id"), str) and shared_hit["audio_id"]
@@ -338,7 +336,7 @@ def analyse(
         peaks=_waveform_peaks(stereo.mean(axis=1)),
         summary=np.array(json.dumps(summary)),
     )
-    input_hash = _hash({"source_sha256": source.sha256, "analysis": ANALYSIS_KEY_VERSION})
+    input_hash = json_digest({"source_sha256": source.sha256, "analysis": ANALYSIS_KEY_VERSION})
     provenance = build_provenance(
         inputs={"source": source.sha256},
         # the server refreshes an analysis whose versions are older than its own
@@ -567,7 +565,7 @@ def render_seam(job: Job, ctx: JobContext, *, ffmpeg: str = "ffmpeg") -> dict:
     craft = ref.get("craft") if isinstance(ref.get("craft"), str) else ""
     tone = ref.get("tone") if isinstance(ref.get("tone"), str) else ""
     extra = engine_core.hash_part(ref["a"], ref["b"], mix_ctx, craft, tone) if core else {}
-    input_hash = _hash({**hashes, "style": style, **_key_versions(), **extra})
+    input_hash = json_digest({**hashes, "style": style, **_key_versions(), **extra})
     # Where native playback of A hands over to the clip and of B takes over after it, so a
     # player that plays the songs and the clip as separate files can join them (ADR-0446).
     cues = {

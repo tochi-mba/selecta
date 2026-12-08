@@ -14,7 +14,10 @@ import hashlib
 
 import pytest
 import sqlalchemy as sa
-from test_hosted_stuck_jobs import hosted, song  # noqa: F401 - the shared hosted fixture
+from support.hosted_stuck_jobs import (
+    fixture_hosted,  # noqa: F401
+    song,
+)
 
 from selecta import flags, hosted_export
 from selecta.identity.schema import users, workspaces
@@ -66,7 +69,7 @@ def asked(monkeypatch):
     return seen
 
 
-def test_songs_named_by_catalogue_id_export_from_their_cloud_copies(hosted, asked):  # noqa: F811
+def test_songs_named_by_catalogue_id_export_from_their_cloud_copies(hosted, asked):
     engine, work, workspace = hosted
     one, two = song(engine, workspace, b"one"), song(engine, workspace, b"two")
     first, second = _catalogue(engine, workspace, b"one", "One"), _catalogue(engine, workspace,
@@ -85,7 +88,7 @@ def test_songs_named_by_catalogue_id_export_from_their_cloud_copies(hosted, aske
                   allowance_counters.c.kind == "export") == 1
 
 
-def test_another_workspaces_song_is_refused_as_a_made_up_one_and_nothing_is_asked(hosted,  # noqa: F811
+def test_another_workspaces_song_is_refused_as_a_made_up_one_and_nothing_is_asked(hosted,
                                                                                    asked):
     engine, work, workspace = hosted
     theirs = _other_workspace(engine)
@@ -106,7 +109,7 @@ def test_another_workspaces_song_is_refused_as_a_made_up_one_and_nothing_is_aske
         assert _count(engine, owner, allowance_counters) == 0
 
 
-def test_a_mix_still_being_made_says_how_far_it_has_got(hosted, monkeypatch):  # noqa: F811
+def test_a_mix_still_being_made_says_how_far_it_has_got(hosted, monkeypatch):
     engine, work, workspace = hosted
     song(engine, workspace, b"a")
     song(engine, workspace, b"b")

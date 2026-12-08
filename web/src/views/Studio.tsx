@@ -1,3 +1,5 @@
+import { countOf } from '../ui/format';
+import { errorText } from '../errors';
 import { KeyboardEvent, memo, PointerEvent, RefObject, useEffect, useMemo, useRef, useState } from 'react';
 import { ApiError, Eta, MixData, MixItem, Request } from '../api';
 import { useApi } from '../requestContext';
@@ -240,7 +242,7 @@ export function Studio(props: {
   const grid = useRef<HTMLDivElement>(null);
   const head = useRef<HTMLElement>(null);
   useStickyClearance(head);
-  // SF-0243-03: a stroke remembers the grid from before it started, so a cancelled pointer, Escape
+  // A stroke remembers the grid from before it started, so a cancelled pointer, Escape
   // or leaving the page mid-stroke puts every square it touched back
   const paintStroke = useRef<{ id: number; value: 0 | 1; visited: Set<string>; before: Shape; key?: string } | null>(null);
   const at = useMixPath();
@@ -355,7 +357,7 @@ export function Studio(props: {
       if (session?.key) setRetained(keepShape(session.key, answer.shape));
       setChanges(same ? [mine ? 'Nothing to change. This is as good as SelectaDJ can make it.' : 'This is already what SelectaDJ would make.'] : mine ? answer.changes : ['SelectaDJ arranged this from what’s in the stems.']);
     } catch (error) {
-      if (request === tuneAttempt.current && latestShape.current === sent) setProblem((error as Error).message);
+      if (request === tuneAttempt.current && latestShape.current === sent) setProblem(errorText(error));
     } finally {
       if (request === tuneAttempt.current) setAsking('');
     }
@@ -515,7 +517,7 @@ export function Studio(props: {
       }
     } catch (error) {
       // the shape stays right here, so nothing's lost by this going wrong
-      setProblem((error as Error).message);
+      setProblem(errorText(error));
       setSaving(false);
       if (error instanceof ApiError && error.code === 'mix_changed') onConflict?.();
     } finally { applying.current = false; }
@@ -603,7 +605,7 @@ export function Studio(props: {
             <div><dt>Rendered audio</dt><dd>{rendered.words}</dd></div>
           </dl>
           <p className="hint">
-            Two songs, four parts per song: voice, drums, bass and melody.<TermHint term="studio-lane" /> Each square is {barsPerCell} bar{barsPerCell === 1 ? '' : 's'} in that song.<TermHint term="studio-cell" /> The Grid and List change the same exact cells. Tap one to turn that part on or off; press a name to hear only that part during a preview.<TermHint term="solo" />
+            Two songs, four parts per song: voice, drums, bass and melody.<TermHint term="studio-lane" /> Each square is {countOf(barsPerCell, 'bar')} in that song.<TermHint term="studio-cell" /> The Grid and List change the same exact cells. Tap one to turn that part on or off; press a name to hear only that part during a preview.<TermHint term="solo" />
           </p>
           <p className="hint">Previewing pauses the main mix. After stopping or closing Studio, use the main player to resume it.</p>
           <p className="studio-save-state" role="status">{saving ? 'Applying your transition…' : dirty ? 'Unsaved changes - not applied to the mix' : 'Showing the saved transition'}{dirty && retained ? `${saving ? ' ' : '. '}Your work is kept on this browser when you close Studio.` : ''}</p>

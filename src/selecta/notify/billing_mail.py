@@ -23,7 +23,7 @@ thing does go later: mix files the cloud studio made and kept (`artifacts` of ki
 removed once Free's export retention has run from the day of the drop (`storage.export_expiry`,
 `shortened_at`). So an account that has any is told how many, the day they go and to download any
 it wants (`SavedExports`). Accounts whose music is on their devices have none and get no such
-line; with `cloud.export_expiry` off nothing is removed, so nothing is said (T-20261129-b076).
+line; with `cloud.export_expiry` off nothing is removed, so nothing is said.
 """
 
 from __future__ import annotations
@@ -35,7 +35,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 import sqlalchemy as sa
 from sqlalchemy.engine import Connection
 
-from selecta.billing import plans, standing
+from selecta.billing import standing
 from selecta.billing.schema import entitlement_snapshots
 from selecta.billing.stripe_sync import RENEWAL_SLACK_SECONDS
 from selecta.identity.schema import users, workspaces
@@ -210,10 +210,6 @@ def _latest_two(conn: Connection, workspace_id: str) -> list[sa.Row]:
     ))
 
 
-def _label(plan_id: str, version: int | None) -> str:
-    return plans.plan_for(plan_id, version).label
-
-
 def due(conn: Connection, now: float, site_url: str = "") -> list[Message]:
     """Every billing email due now. The caller sends each once by its key."""
     recent = sa.select(entitlement_snapshots.c.workspace_id).where(
@@ -230,7 +226,7 @@ def due(conn: Connection, now: float, site_url: str = "") -> list[Message]:
         latest, before = rows[0], rows[1] if len(rows) > 1 else None
         fresh = latest.computed_at >= now - LOOKBACK_S
         if latest.plan_id != "free":
-            label = _label(latest.plan_id, latest.plan_version)
+            label = standing.plan_label(latest.plan_id, latest.plan_version)
             if fresh and latest.reason == "past_due_grace" and latest.valid_until:
                 found.append(payment_failed(
                     to=to, key=f"billing_payment_failed:{workspace_id}:{int(latest.valid_until)}",
@@ -248,19 +244,21 @@ def due(conn: Connection, now: float, site_url: str = "") -> list[Message]:
         elif fresh and before is not None and before.plan_id != "free":
             failed = latest.reason in ("past_due_expired", "unpaid") or (
                 before.reason == "past_due_grace")
-            ended = before.valid_until if before.valid_until else latest.computed_at
+            ended = before.valid_until or latest.computed_at
             if before.reason in ("active", "trialing") and before.valid_until:
                 ended = before.valid_until - RENEWAL_SLACK_SECONDS
             if latest.reason == "paused" and standing.pause_on():
                 found.append(plan_paused(
                     to=to, key=f"billing_plan_paused:{workspace_id}:{latest.version}",
-                    plan=_label(before.plan_id, before.plan_version), paused=min(ended, now),
+                    plan=standing.plan_label(before.plan_id, before.plan_version),
+                    paused=min(ended, now),
                     timezone=timezone, site_url=site_url,
                     exports=saved_exports(conn, workspace_id)))
                 continue
             found.append(plan_ended(
                 to=to, key=f"billing_plan_ended:{workspace_id}:{latest.version}",
-                plan=_label(before.plan_id, before.plan_version), ended=min(ended, now),
+                plan=standing.plan_label(before.plan_id, before.plan_version),
+                ended=min(ended, now),
                 timezone=timezone, payment_failed=failed, site_url=site_url,
                 exports=saved_exports(conn, workspace_id)))
     return found

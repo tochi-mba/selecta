@@ -1,4 +1,4 @@
-"""Names seeded into a local Lucy turn from what the page shows (to-do T-20261130-50a8).
+"""Names seeded into a local Lucy turn from what the page shows.
 
 Cloud seeds a plan-path turn from the page (`cloud_seeds`); this is the desktop's side, over
 the local library and the mix the conversation was opened from. Before the model starts, with
@@ -54,7 +54,10 @@ def _scope_ids(ctx: Any) -> list[int]:
 
     try:
         items, _name = scope_ops._items(ctx)
-    except Exception:  # noqa: BLE001 - a conversation with no mix has no transitions
+    except ValueError:
+        return []  # a conversation with no mix has no transitions
+    except Exception:  # noqa: BLE001 - the seed is optional: the conversation goes on without it
+        log.warning("reading the mix for Lucy's transitions failed", exc_info=True)
         return []
     return [int(item["song_id"]) for item in items]
 
@@ -93,7 +96,7 @@ def seed(store: Any, session: str, ctx: Any, page: Any) -> list[str]:
                                          f"Transition {index}: song {index} into song "
                                          f"{index + 1} of the mix."):
                 said.append(f"$selectedSeam: transition {index}, as its two songs")
-    except Exception:  # noqa: BLE001 - a turn starts without page names, never fails on them
+    except Exception:  # a turn starts without page names, never fails on them
         log.exception("Lucy: the page's names could not be seeded; the turn goes on")
     return said
 

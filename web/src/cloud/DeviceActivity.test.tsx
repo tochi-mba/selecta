@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { DeviceWorkRows, deviceWorkLines, type DeviceWork } from './DeviceActivity';
 import { setTonalActivity, setTonalLeft } from './tonalActivity';
 
-// T-20261126-36c7: the browser shell's Activity drawer says what this device is doing, from each
+// The browser shell's Activity drawer says what this device is doing, from each
 // module's own state, in plain words.
 
 const IDLE: DeviceWork = { measuring: 'idle', left: 0, timing: false, upload: { saving: false, saved: 0 }, studio: null, model: null };

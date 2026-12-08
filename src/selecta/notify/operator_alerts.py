@@ -1,4 +1,4 @@
-"""Operator alerts by email: what the Workers page warns about reaches a person (T-20261125-29a0).
+"""Operator alerts by email: what the Workers page warns about reaches a person.
 
 The staging worker gateway was down for three days and nobody heard: every alert was a row only
 the admin console showed. The `operator_alerts` maintenance task (every minute) looks at what is

@@ -12,9 +12,9 @@ from __future__ import annotations
 
 import pytest
 import sqlalchemy as sa
-from test_cloud_export_expiry import NOW, _export
-from test_cloud_jobs_support import made_provenance
-from test_cloud_r2_lifecycle import ages, rules
+from support.cloud_export_expiry import NOW, _export
+from support.cloud_jobs import made_provenance
+from support.cloud_r2_lifecycle import ages, rules
 
 from selecta.catalog import service
 from selecta.persistence import transaction

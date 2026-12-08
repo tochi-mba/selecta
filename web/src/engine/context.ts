@@ -1,3 +1,4 @@
+import { errorText } from '../errors';
 import { BACKGROUND_TAB_NOTICE, downgradeDeviceOutput, hidingCostsSound, noticeWhilePlaying, OUTPUT_CHANGED_NOTICE } from './state';
 import type { EngineStore, UnsupportedHere } from './state';
 
@@ -64,7 +65,7 @@ export function createEngineContext(options: EngineContextOptions): EngineContex
   try {
     context = make({ sampleRate: options.sampleRate ?? ENGINE_SAMPLE_RATE });
   } catch (error) {
-    return { state: 'unsupported_here', reason: `The sound device refused to open: ${(error as Error).message ?? 'unknown reason'}.` };
+    return { state: 'unsupported_here', reason: `The sound device refused to open: ${errorText(error) || 'unknown reason'}.` };
   }
 
   let holdingSound = false;

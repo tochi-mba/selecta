@@ -16,6 +16,8 @@ export type Seed = {
   local_songs?: number;
   local_titles?: string[];
   local_absent?: number;
+  /** each hosted song also joins the catalogue, as an accepted upload does */
+  catalogue?: boolean;
 };
 
 export async function seeded(request: APIRequestContext, user: string, seed: Seed): Promise<{ workspace_id: string; local_songs: number[] }> {
@@ -47,7 +49,7 @@ export async function asLocalFirst(page: Page, user: string, { hosted = false, f
 }
 
 /** Open `path` as `user`, with the local-first experience switched on for them. */
-export async function openLocalFirst(page: Page, user: string, path: string, options: { hosted?: boolean; noStorage?: boolean } = {}) {
+export async function openLocalFirst(page: Page, user: string, path: string, options: { hosted?: boolean; noStorage?: boolean; features?: Record<string, boolean> } = {}) {
   await asLocalFirst(page, user, options);
   await page.goto(path);
 }

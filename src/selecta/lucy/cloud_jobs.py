@@ -1,4 +1,4 @@
-"""Lucy's page jobs in Cloud: DJ, librarian, room and storage operations (ADR-0490 phase 5).
+"""Lucy's page jobs in Cloud: DJ, librarian, room and storage operations (ADR-0490).
 
 Each page offers its own few operations beside the common ones, so a message from Listen can
 steer what plays next and one from the Library can tidy the mix, while every other message is
@@ -154,7 +154,8 @@ def _mix_songs(run: Any) -> tuple[MixSong, ...]:
 def _playing(run: Any) -> int | None:
     from selecta.lucy.cloud_seeds import playing_position
 
-    return playing_position(_data(run), getattr(getattr(run.ctx, "job", None), "page", None))
+    job = run.ctx.job  # an accepted action's context runs without the turn's job
+    return playing_position(_data(run), None if job is None else job.page)
 
 
 def _known_where(tracks: list[Track]) -> bool:

@@ -1,4 +1,4 @@
-"""What analysis measured about a Cloud account's songs, read for Lucy (ADR-0490 phase 4).
+"""What analysis measured about a Cloud account's songs, read for Lucy (ADR-0490).
 
 One query over the engine store's `analysis` table with the member's own corrections
 (`song_overrides`) laid over it, so the tempo and key are the ones the member hears. A row gives

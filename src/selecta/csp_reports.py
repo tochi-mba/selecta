@@ -1,4 +1,4 @@
-"""Content-Security-Policy reports from the site's own pages (T-20261124-7d84).
+"""Content-Security-Policy reports from the site's own pages.
 
 `web/public/_headers` sends the site's full policy as `Content-Security-Policy-Report-Only`:
 browsers block nothing and report what the policy would have blocked to `POST /api/csp-report`

@@ -1,3 +1,4 @@
+import { errorText } from '../errors';
 import { LoginRequiredError, useAuth } from '@workos-inc/authkit-react';
 import { FormEvent, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { lazyPage as lazy } from '../ui/staleBuild';
@@ -52,7 +53,7 @@ const BusinessApp = lazy(() => import('../business/BusinessApp'));
 const PairStart = lazy(() => import('../business/PairStart'));
 const JoinOrganisation = lazy(() => import('../business/JoinOrganisation'));
 const StartPage = lazy(() => import('../business/start/StartPage'));
-// The business price list (BZ-0441-05), only for an account `business.signups` reaches.
+// The business price list, only for an account `business.signups` reaches.
 const BusinessPricing = lazy(() => import('../business/pricing/BusinessPricing'));
 
 /** Whether this account has the business workspace (decided on by the server, never assumed). */
@@ -112,7 +113,7 @@ export function CloudApp() {
   const [account, setAccount] = useState<Account | null>(null);
   // The shared pages' words follow where this account's music lives (copy.ts): its cloud library
   // counts while it keeps songs there, uploads on or not, so an account switched to On this device
-  // with songs still uploaded is never told its audio stays on this device (T-20261129-5d34)
+  // with songs still uploaded is never told its audio stays on this device
   const home = musicHomeOf(deviceMusicDecided(account), account ? holdsHostedStorage(account) : true);
   const uploadsFromDevice = account?.features?.['cloud.move_to_cloud'] === true;
   useEffect(() => {
@@ -210,7 +211,7 @@ export function CloudApp() {
   const operate = useCallback(async (operation: Operation, work: () => Promise<void>) => {
     setRunning((now) => new Set(now).add(operation));
     setError('');
-    try { await work(); } catch (problem) { setError((problem as Error).message); }
+    try { await work(); } catch (problem) { setError(errorText(problem)); }
     finally { setRunning((now) => { const next = new Set(now); next.delete(operation); return next; }); }
   }, []);
   const busy = (operation: Operation) => running.has(operation);
@@ -340,8 +341,8 @@ export function CloudApp() {
         accountMisses.current += 1;
         accountRetry.current = window.setTimeout(() => void refreshLatest.current(), wait);
       } else {
-        setError((problem as Error).message);
-        setProblem({ kind: accountProblem(problem), message: (problem as Error).message });
+        setError(errorText(problem));
+        setProblem({ kind: accountProblem(problem), message: errorText(problem) });
       }
     }
   }, [api, user, tokenFound]);
@@ -581,7 +582,7 @@ export function CloudApp() {
   if (account && account.features['business.start'] === true && path.replace(/\/+$/, '') === '/business/start') {
     return <Suspense fallback={<GateLoading label="Opening business setup…" />}><StartPage api={api} signups={account.features['business.signups'] === true} onOpen={openPath} /></Suspense>;
   }
-  // T-20261129-50ea: the address a kiosk player's QR opens (business.pair_page); off, SelectaDJ itself
+  // The address a kiosk player's QR opens (business.pair_page); off, SelectaDJ itself
   if (account && path.replace(/\/+$/, '') === '/pair') {
     if (businessShown(account) && account.features['business.pair_page'] === true) {
       return <Suspense fallback={<GateLoading label="Finding your venues…" />}><PairStart api={api} onOpen={openPath} /></Suspense>;

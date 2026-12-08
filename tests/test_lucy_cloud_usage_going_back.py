@@ -12,14 +12,20 @@ import lucy_cloud_paths
 import pytest
 import sqlalchemy as sa
 from cloud_party import CAROL, auth
-from test_lucy_cloud import converse, events, lucy, script, send, snapshot, songs  # noqa: F401
-from test_lucy_cloud_limits import USED_TURNS, usage
-from test_lucy_cloud_usage_enforced import (  # noqa: F401
+from support.lucy_cloud import (
+    converse,
+    fixture_lucy,  # noqa: F401
+    script,
+    send,
+    snapshot,
+)
+from support.lucy_cloud_limits import USED_TURNS, usage
+from support.lucy_cloud_usage_enforced import (
     Listening,
+    fixture_windows,  # noqa: F401
     limit_of,
     say,
     spend,
-    windows,
 )
 
 from selecta.ai import allowance, gateway, usage_rollout
@@ -89,7 +95,7 @@ def on_windows(party, token: str = CAROL) -> bool:
 
 
 @BACK
-def test_going_back_shows_the_months_turns_exactly_once_and_counts_the_next(windows,  # noqa: F811
+def test_going_back_shows_the_months_turns_exactly_once_and_counts_the_next(windows,
                                                                              go_back):
     say(windows, CAROL, "hi", "Hello!")
     say(windows, CAROL, "play Rema", "Here you go.")
@@ -117,7 +123,7 @@ def test_going_back_shows_the_months_turns_exactly_once_and_counts_the_next(wind
 
 
 @BACK
-def test_after_going_back_the_turn_limit_is_the_limit_again(windows, go_back):  # noqa: F811
+def test_after_going_back_the_turn_limit_is_the_limit_again(windows, go_back):
     """Turns taken on the new allowance past the month's count still count: back on turns with
     the month used up, the member is told so in the old words, and nothing more is counted."""
     workspace = windows.workspaces[CAROL]
@@ -139,7 +145,7 @@ def test_after_going_back_the_turn_limit_is_the_limit_again(windows, go_back):  
 
 
 @BACK
-def test_after_going_back_lucy_is_told_the_monthly_share_again(windows, go_back):  # noqa: F811
+def test_after_going_back_lucy_is_told_the_monthly_share_again(windows, go_back):
     say(windows, CAROL, "hi", "Hello!")
     go_back(windows)
 
@@ -153,7 +159,7 @@ def test_after_going_back_lucy_is_told_the_monthly_share_again(windows, go_back)
 
 
 @pytest.mark.parametrize(("outcome", "left"), [(Outcome.COMPLETED, 1), (Outcome.FAILED, 0)])
-def test_a_turn_in_flight_when_the_grant_goes_is_counted_exactly_once(windows,  # noqa: F811
+def test_a_turn_in_flight_when_the_grant_goes_is_counted_exactly_once(windows,
                                                                       outcome, left):
     workspace = windows.workspaces[CAROL]
     with transaction(windows.engine, workspace) as conn:

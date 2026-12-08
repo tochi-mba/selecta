@@ -6,7 +6,7 @@
 import type { Manifest } from '../business/offline/zoneCache';
 import { KioskView, sanitiseKioskView } from './view';
 
-export const KIOSK_ROUTES = {
+const KIOSK_ROUTES = {
   pairings: '/api/kiosk/pairings',
   pairingStatus: '/api/kiosk/pairings/status',
   view: '/api/kiosk/view',
@@ -24,7 +24,7 @@ export const KIOSK_ROUTES = {
 } as const;
 
 export type Pairing = { code: string; expiresAt: number | null; serverTime: number | null };
-export type PairingStatus = {
+type PairingStatus = {
   state: 'waiting' | 'expired' | 'paired' | 'collected' | 'revoked' | 'unknown';
   deviceId: string | null;
   nonce: string | null;
@@ -33,7 +33,7 @@ export type PairingStatus = {
   permitKeys: string[];
 };
 
-export type SessionWire = {
+type SessionWire = {
   song_index: number;
   offset_ms: number;
   anchor_at: number | null;
@@ -75,7 +75,7 @@ export type HealthReport = {
 export type NextRequest = { id: string; local_song_id: number | null; title: string; artist: string; queued: boolean };
 export type ScreenCode = { on: boolean; code: string | null; changes_at: number | null };
 
-export type HorizonManifest = Manifest & { issued_at?: number; valid_until?: number; server_time?: number; state?: string };
+type HorizonManifest = Manifest & { issued_at?: number; valid_until?: number; server_time?: number; state?: string };
 
 /** A failed call; `status` 0 means the server couldn't be reached. Never shown to customers. */
 export class KioskCallError extends Error {
@@ -88,7 +88,7 @@ export class KioskCallError extends Error {
 export const isRevoked = (error: unknown) =>
   error instanceof KioskCallError && error.status === 401 && error.code !== 'kiosk_key_mismatch';
 
-export type KioskApiOptions = {
+type KioskApiOptions = {
   fetch?: typeof fetch;
   origin?: string;
   sign?: (nonce: string) => Promise<string>;

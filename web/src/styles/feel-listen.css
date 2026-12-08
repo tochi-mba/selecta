@@ -265,6 +265,9 @@
   overflow: hidden;
   transition: opacity var(--motion-spring-glide) var(--spring-gentle), transform var(--motion-spring-glide) var(--spring-gentle);
 }
+/* drawn without a graphics card (ui/softwarePaint.ts) the blur costs more than it shows behind a
+   nearly opaque card */
+:root[data-paint='software'] .build-moment { backdrop-filter: none; }
 .build-moment.is-exiting {
   opacity: 0;
   pointer-events: none;

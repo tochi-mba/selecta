@@ -317,7 +317,7 @@ class WorkerRunner:
                     stop.wait(self.idle_s)
                 else:
                     last_work = self.clock()
-            except Exception:  # noqa: BLE001 - one failed poll must not kill a worker process
+            except Exception:  # one failed poll must not kill a worker process
                 log.exception("Durable worker poll failed for pool %s", self.caps.pool)
                 stop.wait(self.idle_s)
 
@@ -352,7 +352,7 @@ class WorkerRunner:
             except StaleLease:
                 signals.stop_for(signals.lost, "Its lease ran out.")
                 return
-            except Exception:  # noqa: BLE001 - transient store errors get another heartbeat
+            except Exception:  # transient store errors get another heartbeat
                 log.warning("Heartbeat failed for %s", claim.attempt_id, exc_info=True)
                 continue
             if state.cancel_requested:
@@ -472,7 +472,7 @@ class LocalRunner:
         """
         try:
             target = self.store.request_preemption(self.pool, slots=self.slots)
-        except Exception:  # noqa: BLE001 - preemption is an optimisation; work still finishes
+        except Exception:  # preemption is an optimisation; work still finishes
             log.warning("Couldn't check for preemption in pool %s", self.pool, exc_info=True)
             return None
         if target is not None:
@@ -491,7 +491,7 @@ class LocalRunner:
                 try:
                     self.store.touch_worker(runner.caps.worker_id)
                     claim = self.store.claim(self.pool, runner.caps)
-                except Exception:  # noqa: BLE001 - a failed claim must not kill the thread
+                except Exception:  # a failed claim must not kill the thread
                     log.exception("Claiming in pool %s failed", self.pool)
                     claim = None
             if claim is None:
@@ -499,7 +499,7 @@ class LocalRunner:
                 continue
             try:
                 runner.run_claim(claim)
-            except Exception:  # noqa: BLE001 - the lease runs out and the reaper retries it
+            except Exception:  # the lease runs out and the reaper retries it
                 log.exception("Running attempt %s failed", claim.attempt_id)
 
     def stop(self, timeout: float | None = 30.0) -> bool:

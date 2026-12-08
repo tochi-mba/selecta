@@ -1,14 +1,15 @@
+import type { Request } from '../api';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setAccountFeatures } from '../flags';
-import { fakeIndexedDb } from '../media/fakeIndexedDb';
+import { fakeIndexedDb } from '../test/fakeIndexedDb';
 import { MediaStore, resetLegacyDisposalForTests } from '../media/store';
-import { bytesFile, fakeHandle } from '../media/testFixtures';
+import { bytesFile, fakeHandle } from '../test/mediaFixtures';
 import { CloudError, type Api } from './api';
 import { bindUploadQueue, endUploadQueue, startUpload, uploadSnapshot } from './cloudUploadQueue';
-import { fakeUploadServer } from './testUploadServer';
-import { agreeToRights, type Request, type UploadRights } from './uploadConsent';
+import { fakeUploadServer } from '../test/uploadServer';
+import { agreeToRights, type UploadRights } from './uploadConsent';
 import { uploadConsentFrom } from './uploadQueueWiring';
 import { UploadsPanel } from './Uploads';
 

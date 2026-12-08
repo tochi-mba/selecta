@@ -131,6 +131,14 @@ def one_of(column: str, values: Iterable[str | int]) -> str:
     return f"{column} IN ({', '.join(literal(value) for value in values)})"
 
 
+def missing_table(error: BaseException) -> bool:
+    """Whether a database error says a table is not there: SQLite's "no such table", PostgreSQL's
+    "does not exist" (UndefinedTable). Desktop creates some tables only when first used, so a
+    read that finds none answers with its empty default; any other error is a real fault."""
+    message = str(error).lower()
+    return "no such table" in message or "does not exist" in message or "undefinedtable" in message
+
+
 def new_id() -> str:
     """A UUIDv7 as text: 48 bits of milliseconds, then randomness, so ids sort by creation time."""
     millis = int(time.time() * 1000) & ((1 << 48) - 1)

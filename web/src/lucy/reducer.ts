@@ -10,7 +10,7 @@ import type {
 
 export type Note = { id: string; text: string; tone: 'info' | 'problem'; afterSeq: number; turn: string | null };
 
-export type PlannedStep = { id: string; op: string; family: Family; title: string; note: string | null };
+type PlannedStep = { id: string; op: string; family: Family; title: string; note: string | null };
 
 export type PlanGroup = {
   plan: string;
@@ -57,7 +57,7 @@ export type LucyView = {
   actionsReadOnly: Partial<Record<ActionKind, string>>;
 };
 
-export type LucyAction =
+type LucyAction =
   | { type: 'older'; messages: Message[]; more: boolean }
   | { type: 'reset' }
   | { type: 'snapshot'; snapshot: Snapshot }
@@ -88,7 +88,7 @@ export const EMPTY_VIEW: LucyView = {
   actionsReadOnly: {},
 };
 
-export const ACTIVE_RUN: ReadonlySet<RunState> = new Set(['interpreting', 'running_tools', 'evaluating', 'preparing', 'streaming', 'awaiting_permission']);
+const ACTIVE_RUN: ReadonlySet<RunState> = new Set(['interpreting', 'running_tools', 'evaluating', 'preparing', 'streaming', 'awaiting_permission']);
 export const isRunActive = (run: Run | null) => !!run && ACTIVE_RUN.has(run.state);
 
 const SETTLED: ReadonlySet<CardStatus> = new Set(['completed', 'skipped', 'cancelled']);
@@ -176,7 +176,7 @@ function planFromCards(cards: Card[]): { plans: Record<string, PlanGroup>; planO
 const actionOrder = (a: ChatAction, b: ChatAction) => a.created_at - b.created_at || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
 /** An action in the shape the card reads, or null when it isn't one (an older or newer server). */
-export function actionOf(raw: unknown): ChatAction | null {
+function actionOf(raw: unknown): ChatAction | null {
   if (!raw || typeof raw !== 'object') return null;
   const found = raw as Partial<ChatAction>;
   if (typeof found.id !== 'string' || !found.id || typeof found.status !== 'string') return null;
@@ -204,7 +204,7 @@ export function actionOf(raw: unknown): ChatAction | null {
 
 /** Puts one action in by its id. A copy older than the one already held (a late or repeated event,
  * or a reply that crossed one) never takes the card back to an earlier state. */
-export function upsertAction(actions: ChatAction[], next: ChatAction): ChatAction[] {
+function upsertAction(actions: ChatAction[], next: ChatAction): ChatAction[] {
   const at = actions.findIndex((action) => action.id === next.id);
   if (at < 0) return [...actions, next].sort(actionOrder);
   if (actions[at].updated_at > next.updated_at) return actions;

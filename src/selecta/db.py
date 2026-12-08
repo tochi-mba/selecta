@@ -198,7 +198,7 @@ class LibraryConnection(sqlite3.Connection):
     """A library connection `connect` opened. It keeps the file it reads and, once it is at the
     engine chain's head, the file's engine stamp (`engine_store.library.path_of` and
     `stamp_of`), so a store call does not ask the file again for either: one ask per
-    connection, where every store call asked twice (T-20261126-3582). A plain `sqlite3`
+    connection, where every store call asked twice. A plain `sqlite3`
     connection keeps nothing and is asked each time."""
 
     library_path: Path | None = None
@@ -335,7 +335,8 @@ def upsert_song(conn: sqlite3.Connection, song: dict[str, Any]) -> None:
             f"OR songs.mtime IS NOT excluded.mtime THEN NULL ELSE songs.{column} END"
         )
     conn.execute(
-        f"INSERT INTO songs ({', '.join(columns)}) VALUES ({placeholders}) "
+        # column names come from the code; values are bound
+        f"INSERT INTO songs ({', '.join(columns)}) VALUES ({placeholders}) "  # noqa: S608
         f"ON CONFLICT(path) DO UPDATE SET {updates}",
         song,
     )
@@ -343,13 +344,6 @@ def upsert_song(conn: sqlite3.Connection, song: dict[str, Any]) -> None:
 
 def _song_columns(conn: sqlite3.Connection) -> set[str]:
     return {row[1] for row in conn.execute("PRAGMA table_info(songs)")}
-
-
-def _hash_columns(conn: sqlite3.Connection) -> set[str]:
-    """Which of the engine store's per-file hashes this library has (`lib0003songs`,
-    `lib0004audioid`): each describes the bytes, so each goes when the file changes."""
-    names = {row[1] for row in conn.execute("PRAGMA table_info(songs)")}
-    return names & {"content_hash", "audio_id"}
 
 
 def known_files(conn: sqlite3.Connection) -> dict[str, tuple[int, float]]:
@@ -373,7 +367,8 @@ def save_analysis(conn: sqlite3.Connection, song_id: int, values: dict[str, Any]
     placeholders = ", ".join(f":{c}" for c in columns)
     updates = ", ".join(f"{c}=excluded.{c}" for c in columns if c != "song_id")
     conn.execute(
-        f"INSERT INTO analysis ({', '.join(columns)}) VALUES ({placeholders}) "
+        # column names come from the code; values are bound
+        f"INSERT INTO analysis ({', '.join(columns)}) VALUES ({placeholders}) "  # noqa: S608
         f"ON CONFLICT(song_id) DO UPDATE SET {updates}",
         record,
     )

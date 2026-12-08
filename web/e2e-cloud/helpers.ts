@@ -17,6 +17,10 @@ export async function slowPhone(browser: Browser): Promise<{ context: BrowserCon
   return { context, page };
 }
 
+/** The room code as a screen reader hears it. While it arrives with motion on, the characters on
+ * screen are a second copy hidden from speech (RoomShare.tsx), so the element's text holds it twice. */
+export const roomCodeOf = (host: Page) => host.getByTestId('room-code').evaluate((node) => (node.querySelector('.visually-hidden') ?? node).textContent?.trim() ?? '');
+
 /** Open the host's harness page for a test person and open a room if none is open. */
 export async function hostWithRoom(browser: Browser, as = 'alice', name = 'Garden party'): Promise<{ context: BrowserContext; host: Page; code: string; joinPath: string }> {
   const context = await browser.newContext();
@@ -27,8 +31,8 @@ export async function hostWithRoom(browser: Browser, as = 'alice', name = 'Garde
     await host.getByLabel('Room name', { exact: true }).fill(name);
     await host.getByRole('button', { name: 'Open room' }).click();
   }
-  await expect(host.getByTestId('room-code')).toHaveText(/^[2-9A-Z]{4}-[2-9A-Z]{4}$/);
-  const code = (await host.getByTestId('room-code').textContent()) ?? '';
+  await expect.poll(() => roomCodeOf(host)).toMatch(/^[2-9A-Z]{4}-[2-9A-Z]{4}$/);
+  const code = await roomCodeOf(host);
   return { context, host, code, joinPath: `/r/${code.replace('-', '')}` };
 }
 

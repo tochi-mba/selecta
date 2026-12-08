@@ -4,7 +4,7 @@ import { capabilities } from '../state/capabilities';
 import { availabilityFacts } from '../state/availability';
 import { asLibrarySong, availabilityOf, libraryPage, deviceMusicRequest, type CatalogueSong } from './deviceMusicRequest';
 
-// BF-0462-04: the shared Library in local-first Cloud says where each catalogue song can play
+// The shared Library in local-first Cloud says where each catalogue song can play
 // from: here, needing permission again, a hosted copy, another device, or nowhere.
 
 const song = (id: number, title: string, available_on = 1): CatalogueSong => ({ id, title, artist: 'Artist', available_on, content_sha256: `${id}`.padStart(64, '0') });
@@ -76,7 +76,7 @@ describe('one answer for the row and the Play capability', () => {
   it('names every state in words a member understands', () => {
     for (const state of ['here', 'reauth', 'hosted', 'elsewhere', 'nowhere'] as const) {
       expect(availabilityFacts(state)?.words).toBeTruthy();
-      expect(availabilityFacts(state)?.reason).not.toMatch(/—/);
+      expect(availabilityFacts(state)?.reason).toBeTruthy();
     }
     expect(availabilityFacts('reauth')?.kind).toBe('needs-action');
   });

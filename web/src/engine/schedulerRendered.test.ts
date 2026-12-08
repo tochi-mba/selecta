@@ -4,7 +4,7 @@ import { buildGraph } from './graph';
 import { joinSamples } from './renderedSeam';
 import { createScheduler, type LoadedTrack, type SeamProvider } from './scheduler';
 import { createEngineStore } from './state';
-import { FakeAudioBuffer, FakeAudioContext, manualTimers, settle } from './testAudio';
+import { FakeAudioBuffer, FakeAudioContext, manualTimers, settle } from '../test/audio';
 
 // The scheduler's third seam kind: native A, a clip rendered ahead, native B, joined on whole
 // samples from A's origin with in_context's 30 ms linear crossfades, at the levels the songs play.

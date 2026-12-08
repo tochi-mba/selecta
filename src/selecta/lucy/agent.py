@@ -212,9 +212,7 @@ def _include(config: dict):
         if not policy.offered(operation):
             return False
         tier = tools.bundle().tier_of(operation.name)
-        if tier == "propose" and not config["phases"]["proposals"]:
-            return False
-        return True
+        return tier != "propose" or bool(config["phases"]["proposals"])
 
     return include
 
@@ -303,8 +301,8 @@ async def _run(app: Any, active: Active) -> None:
             {
                 "id": s.get("id"),
                 "op": s.get("op"),
-                "family": tools.family_of(str(s.get("op"))),
-                "title": tools.title_of(str(s.get("op"))),
+                "family": tools.bundle().family_of(str(s.get("op"))),
+                "title": tools.bundle().title_of(str(s.get("op"))),
                 "note": s.get("note"),
             }
             for s in steps

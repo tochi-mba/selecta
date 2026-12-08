@@ -18,7 +18,7 @@ import { planningCalls } from './studioWiring';
 import { forgetVerdicts } from './pairVerdicts';
 import type { MadeSeam } from '../dsp/render/seamMaker';
 import { BETWEEN_SONGS_MS, startFactsUploader } from './factsUploader';
-import { heldSong, measuredSong, PRIVATE_WORDS, shaOf } from './testAccountFacts';
+import { heldSong, measuredSong, PRIVATE_WORDS, shaOf } from '../test/accountFacts';
 import { beatModelManager } from '../dsp/analysis/beatThis/model';
 
 // The privacy contract for the device-to-account requests (docs/engineering/device-to-account.md,

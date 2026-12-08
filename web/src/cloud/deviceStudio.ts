@@ -1,3 +1,5 @@
+import { pairKey } from '../ids';
+import { errorText } from '../errors';
 import { makeSeam, type HeardSpans, type MadeSeam, type MakerRender, type MakerStems, type NoSeam, type RankedOption } from '../dsp/render/seamMaker';
 import { POCKET_REACH, POCKET_REACH_WIDE, rendererId, SIGNALSMITH_WARP_ID } from '../dsp/render/ids';
 import { SAMPLE_RATE } from '../dsp/render/script';
@@ -6,7 +8,7 @@ import { optionFromJson, MAX_REPAIRS } from '../dsp/render/repair';
 import { seamWorkStarted } from '../dsp/seamWork';
 import { STRETCH_IMPLEMENTATION } from '../dsp/stretchLimits';
 import { namedWindowsInJson, type NamedWindow, type Voice } from '../dsp/stems/named';
-import { observable, type Observable } from '../dsp/stems/observable';
+import { observable, type Observable } from '../store';
 import { flagListed } from '../flags';
 import { planningOn } from './accountFacts';
 import type { ClipKey, ClipStore } from './clipStore';
@@ -48,19 +50,19 @@ import { keepable, mayRetry, nextFailure, retryable, type Failure } from './stud
  */
 
 /** The studio's options whose stem windows start splitting when the planner answers. */
-export const SPLIT_AHEAD_OPTIONS = 3;
+const SPLIT_AHEAD_OPTIONS = 3;
 
 /** Seams prepared ahead of the playing song: the next one, then the one after. */
 export const SEAMS_AHEAD = 2;
 /** One seam's whole loop (every take, the cut) may take at most this long. */
 export const SEAM_BUDGET_MS = 120_000;
-/** Seams a waiting request needs (T-20261126-a246), prepared after the play order's own. */
-export const REQUEST_SEAMS = 4;
-/** Clips made in this visit kept to be inspected (T-20261126-827e), newest last; their audio is
+/** Seams a waiting request needs, prepared after the play order's own. */
+const REQUEST_SEAMS = 4;
+/** Clips made in this visit kept to be inspected, newest last; their audio is
  * bounded by bytes besides (studioBook.ts). */
-export const BOOK_KEPT = 16;
+const BOOK_KEPT = 16;
 /** A clip's length when a seam's own is not known yet, for whether one take fits a wait. */
-export const TYPICAL_CLIP_SECONDS = 30;
+const TYPICAL_CLIP_SECONDS = 30;
 
 /** A clip this device holds, with the planner's answer it was made from, for the Seam Inspector. */
 export type Booked = { made: MadeSeam; answer: CandidatesAnswer };
@@ -73,7 +75,7 @@ export const deviceRenderOn = (): boolean => flagListed('cloud.device_render') &
 /** The same with the warp stretcher in use now: Signalsmith Stretch's id with
  * `render.device_stretch` named on (warpSignalsmith.ts), so a clip kept with one stretcher is never
  * served as the other's. */
-export const studioImplementation = (): string => {
+const studioImplementation = (): string => {
   // the wider pocket nudge (`render.pocket_reach`) names itself after the renderer, as the worker does
   const renderer = rendererId(flagListed('render.pocket_reach') ? POCKET_REACH_WIDE : POCKET_REACH);
   return `${renderer}+${flagListed('render.device_stretch') ? SIGNALSMITH_WARP_ID : STRETCH_IMPLEMENTATION}`;
@@ -89,7 +91,7 @@ export type CandidatesAnswer = { max_repairs?: number; fingerprint?: string; opt
 export type StudioSong = { songId: number; sha: string };
 type Audio = AudioBuffer;
 /** What `clipFor` is handed by the seam provider: the pair, decoded, and the levels it plays at. */
-export type ClipAsk = {
+type ClipAsk = {
   a: StudioSong; b: StudioSong; from: Audio; to: Audio; levels: { a: number; b: number };
   /** Where native A takes over from the clip before this one, in A's seconds, when the asker knows
    * it (the export joins its own clips); otherwise the studio reads it from the play order. */
@@ -169,18 +171,18 @@ type Job = {
   enteredUntil?: number | null;
 };
 
-/** What the studio is doing, for the Activity drawer (T-20261126-36c7): the seam in hand, how many
+/** What the studio is doing, for the Activity drawer: the seam in hand, how many
  * more are wanted, and how many this visit has made. */
 export type StudioActivity = { making: { a: number; b: number; forRequest: boolean } | null; waiting: number; made: number };
 
 type Wanted = { key: string; a: StudioSong; b: StudioSong; fromIndex?: number; toIndex?: number; forRequest?: boolean };
 
-const pairKey = (a: StudioSong, b: StudioSong) => `${a.sha}>${b.sha}`;
+const shaPair = (a: StudioSong, b: StudioSong) => pairKey(a.sha, b.sha);
 const sameLevels = (one: { a: number; b: number }, two: { a: number; b: number }) => Math.fround(one.a) === Math.fround(two.a) && Math.fround(one.b) === Math.fround(two.b);
 const wait = (ms: number) => new Promise<null>((done) => setTimeout(() => done(null), Math.max(0, ms)));
 
 /** The answer's options as the seam maker takes them, scripts as JSON text. */
-export function rankedFrom(answer: CandidatesAnswer): { options: RankedOption[]; fallback: { option: ReturnType<typeof optionFromJson>; script: string | null } | null } {
+function rankedFrom(answer: CandidatesAnswer): { options: RankedOption[]; fallback: { option: ReturnType<typeof optionFromJson>; script: string | null } | null } {
   const text = (entry: Entry): string | null | undefined => {
     if (entry.has_script === false) return null;
     if (entry.script && typeof entry.script === 'object') return JSON.stringify(entry.script);
@@ -297,7 +299,7 @@ export class DeviceStudio {
     if (!seam || seam.fromIndex === undefined || seam.fromIndex < 1) return null;
     const before = this.order[seam.fromIndex - 1];
     if (!before) return null;
-    const job = this.jobs.get(pairKey(before, seam.a))?.done;
+    const job = this.jobs.get(shaPair(before, seam.a))?.done;
     const made = job?.status === 'clip' ? job : this.book.get(`${before.songId}>${a}`)?.made;
     if (!made) return null;
     const until = made.rendered.bEndSample / made.rendered.sampleRate;
@@ -314,22 +316,22 @@ export class DeviceStudio {
       for (let step = 0; step < SEAMS_AHEAD; step += 1) {
         const a = order[playing + step];
         const b = order[playing + step + 1];
-        if (a && b && a.sha !== b.sha) wanted.push({ key: pairKey(a, b), fromIndex: playing + step, toIndex: playing + step + 1, a, b });
+        if (a && b && a.sha !== b.sha) wanted.push({ key: shaPair(a, b), fromIndex: playing + step, toIndex: playing + step + 1, a, b });
       }
     }
     this.ordered = wanted;
     this.settle();
   }
 
-  /** The seams the waiting requests' placements need (T-20261126-a246), made after the play
+  /** The seams the waiting requests' placements need, made after the play
    * order's own so the music in hand always comes first. Replaces the last list given. */
   prepareFor(pairs: readonly { a: StudioSong; b: StudioSong }[], asker: Asker = 'requests'): void {
     if (this.disposed) return;
     const wanted: Wanted[] = [];
     if (deviceRenderOn() && this.deps.songAudio && !this.refusal()) {
       for (const { a, b } of pairs) {
-        if (a.sha === b.sha || wanted.some((one) => one.key === pairKey(a, b))) continue;
-        wanted.push({ key: pairKey(a, b), a, b, forRequest: true });
+        if (a.sha === b.sha || wanted.some((one) => one.key === shaPair(a, b))) continue;
+        wanted.push({ key: shaPair(a, b), a, b, forRequest: true });
         if (wanted.length >= REQUEST_SEAMS) break;
       }
     }
@@ -401,7 +403,7 @@ export class DeviceStudio {
 
   /** Whether this device holds a finished clip for the pair, made in this visit. */
   holds(a: StudioSong, b: StudioSong): boolean {
-    const job = this.jobs.get(pairKey(a, b));
+    const job = this.jobs.get(shaPair(a, b));
     return job?.done?.status === 'clip' && !job.evicted;
   }
 
@@ -445,7 +447,7 @@ export class DeviceStudio {
     if (this.disposed || !deviceRenderOn()) return null;
     const slow = this.refusal();
     if (slow) return { status: 'none', reason: slow, attempts: [], tookMs: 0, implementation: studioImplementation() };
-    const key = pairKey(ask.a, ask.b);
+    const key = shaPair(ask.a, ask.b);
     let job = this.jobs.get(key);
     if (job?.done?.status === 'clip' && !sameLevels(job.done.rendered.levels, ask.levels)) job = undefined;
     if (job && job.levels && !sameLevels(job.levels, ask.levels)) job = undefined;
@@ -667,7 +669,7 @@ export class DeviceStudio {
       }
       return outcome;
     } catch (problem) {
-      return none(problem instanceof Error ? problem.message : String(problem));
+      return none(errorText(problem));
     } finally {
       done();
     }

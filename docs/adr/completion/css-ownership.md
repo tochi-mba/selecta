@@ -1,86 +1,171 @@
-# CSS ownership, collisions and breakpoints
+# CSS ownership, cascade and breakpoints
 
-Guarded by `web/src/styles/mp-css-register.test.ts` (ADR-278): every stylesheet, every repeated
-selector and every width or height breakpoint below must match the source, so a new file, a new
-overlap or a new breakpoint fails the test until it is given an owner here.
+The one page for who owns which rules in the app's stylesheets: the order the shared sheets load in,
+every other sheet and what loads it, the rules for a new rule, the `!important` exceptions, the
+repeated selectors, the breakpoints and the review rules for a CSS change. Owners: ADR-0278
+(MP-0278-01, -02, -06, -08) and ADR-0368 (UF-0368-01, -02, -07). The design system's entry page is
+[design-system.md](../../engineering/design-system.md).
 
-## Files and owners
+Tests read the sections below by their headings, so the page cannot drift from the source:
+
+- `web/src/styles/css-ownership.test.ts` (ADR-0278): every stylesheet in `web/src` has a row in
+  [Load order](#load-order) or [Sheets loaded by their components](#sheets-loaded-by-their-components),
+  and its loader really loads it; every sheet that styles one of the seven shared class names is in
+  [Repeated selectors](#repeated-selectors-mp-0278-01); every width and height breakpoint is in
+  [Breakpoints](#breakpoints-mp-0278-06); and the review rules match the pull request template.
+- `web/src/styles/uf-cascade.test.ts` (ADR-0368): `web/src/main.tsx` loads the shared sheets in the
+  [Load order](#load-order) table's order, every `!important` is in
+  [the exceptions table](#important-exceptions) with its exact count, raw colours appear only in
+  `tokens.css`, and no other sheet defines a semantic token.
+- `web/src/styles/sfCascadeRatchet.test.ts`: the [Consolidation plan](#consolidation-plan-sf-0236-04)
+  ceilings.
+- `web/src/styles/scope-collisions.test.ts` and `web/src/styles/layoutRules.test.ts`:
+  [Scope collisions](#scope-collisions) and [Layout rules](#layout-rules).
+
+A new stylesheet, breakpoint, overlap on one of the seven shared class names, or `!important` fails
+these tests until it is given a row here.
+
+## Load order
+
+The sheets `web/src/main.tsx` imports, in its order. Later sheets win ties of equal specificity. A
+sheet only refines what an earlier sheet set; it never redefines a token. New work goes into the
+sheet that owns the feature; `style.css` only shrinks.
+
+| Order | Sheet | Owns |
+| --- | --- | --- |
+| 1 | `styles/tokens.css` | Every value: palette, semantic roles (text, surface, focus, selection, status, border, edge), spacing, type, motion, layers, shell geometry, density and theme overrides. The only place a raw colour may appear. |
+| 2 | `styles/boot.css` | What shows before an app has a frame: the runtime and sign-in messages (`.cloud-runtime-message`, drawn by `RuntimeApp.tsx`, `CloudRoot`, `CloudApp` and `CloudStates`) and the brand mark (`.brand-mark-badge` from `ui/BrandMark.tsx`, and `.cloud-mark` on the older screens). Loaded right after the tokens, so these screens are styled on Desktop and in the Cloud before any page sheet arrives (moved out of `cloud.css` in `1d41a445`). |
+| 3 | `style.css` | Element defaults and the legacy page layouts that came before the split sheets: base controls, Listen strip, lyrics and hand-off, timeline rows, Library rows, Links cards, Workspace metrics. |
+| 4 | `styles/shell.css` | The frame around every page: rail, phone tab bar, context bar, mini-player, toasts, overlays, menus, tooltips, notifications, skeletons and the inspector resize. |
+| 5 | `styles/polish.css` | Shared finish over legacy layouts: hit targets, focus that never moves, card disclosure, reveal and pop-in motion, the exit protocol's `[data-closing]` animations and their reduced-motion fade, reduced-motion overrides. |
+| 6 | `styles/foundation.css` | Small building blocks every page uses: primary action, popovers, word highlight, Activity, command palette parts, and the shared primitives Meter, ConfirmDialog, Truncate and DataTable. |
+| 7 | `styles/cloud-ui.css` | The Cloud look for the shared primitives, scoped to `:root[data-cloud='on']` so Desktop is untouched: buttons, fields, page headers, cards, card grids, badges, empty states and the page arriving. |
+| 8 | `styles/cloud-shell.css` | The Cloud shell, scoped to `.shell[data-mode='cloud']`: the rail and its account foot, the top bar and room pill, the phone tab bar and the mini player. It refines `styles/shell.css` and never restates one of its Cloud-scoped rules. |
+| 9 | `styles/listening.css` | Onboarding, Explore (Make a Mix), Listen (layout, Stage, seek ghost, energy arc inputs), My Mixes and Requests, and forced-colour fallbacks for music graphics. |
+| 10 | `styles/creation.css` | The editor (scope bar, Story view, energy overview), the transition inspector and the Studio. |
+| 11 | `styles/operations.css` | Discovery, Library columns, Workspace panels, export jobs and listening studies. |
+| 12 | `styles/music-objects.css` | Cross-scene musical objects: motifs, seam and route diagrams, verified transition, energy horizon, request path, Library selection and cards. |
+| 13 | `styles/glossary.css` | The glossary dialog and inline term hints. |
+| 14 | `styles/palette.css` | Search and command palette result groups. |
+| 15 | `styles/icons.css` | Icon slots, icon-to-label gaps, badge baselines and icon-only control geometry (ADR-0277). |
+| 16 | `styles/depth.css` | Surface depth, borders, separators, shadows, forced-colour state edges and accent hierarchy beyond a token (ADR-0276). |
+| 17 | `styles/feel.css` | The feel system's core (ADR-0477), scoped to `<html data-feel>`: press and release, hover lift and light, moving skins for cards and rows, pointer light and arrivals. Off, nothing in it matches. |
+| 18 | `styles/feel-scene.css` | Page and shared-element transitions (`::view-transition-*`), and the frame that stays still while a page moves (ADR-0477). |
+| 19 | `styles/feel-music.css` | The beat ring, live bars, the playing row and the ambient layer the beat bus acts on; forced colours hide them (ADR-0477). |
+| 20 | `styles/feel-parts.css` | The small engines' looks: the sliding indicator, number roll, the tick on a finished Action, the celebration and the first-paint splash (ADR-0477). |
+| 21 | `styles/feel-components.css` | The feel applied to the shared components: fields, checks, switches, menus, tooltips, tabs, dialogs, sheets, toasts, skeletons, meters, lists and empty states (ADR-0477). |
+| 22 | `styles/feel-shell.css` | The feel applied to the Shell: rail, phone tab bar, context bar, mini player, command palette and banners (ADR-0477). |
+| 23 | `styles/feel-entry.css` | The feel applied to boot, Welcome, the sign-in screens and onboarding (ADR-0477). |
+| 24 | `styles/typography.css` | Type roles applied where an earlier rule left a gap, wrapping and tabular numbers; loaded last so it owns type (ADR-0275). |
+
+## Sheets loaded by their components
+
+Every other sheet loads with the component or entry that uses it and styles nothing else.
 
 | File | Owns | Loaded by |
 |---|---|---|
-| `styles/tokens.css` | palette, meanings, type, space, motion, layers, shell geometry, density, theme switching | `main.tsx` |
-| `styles/boot.css` | runtime and sign-in messages before an app frame exists, the brand mark badge | `main.tsx` |
-| `style.css` | legacy global sheet: base controls, Listen strip/lyrics/handoff, timeline rows, Library rows, Links cards, Workspace metrics | `main.tsx` |
-| `styles/shell.css` | rail/bottom bar, context bar, mini-player, toasts, overlays, menus, tooltips, skeletons, inspector resize | `main.tsx` |
-| `styles/polish.css` | interaction feedback, card disclosure, skeleton reveal, reduced-motion overrides | `main.tsx` |
-| `styles/foundation.css` | base element meanings: primary fill, popovers, word highlight; the shared primitives Meter, ConfirmDialog, Truncate and DataTable (moved here from admin.css and business/console.css) | `main.tsx` |
-| `styles/cloud-ui.css` | the Cloud look for shared primitives, scoped to `:root[data-cloud='on']`: buttons, fields, page headers, cards, card grids, empty states and the page arriving | `main.tsx` |
-| `styles/cloud-shell.css` | the Cloud shell, scoped to `.shell[data-mode='cloud']`: the rail and its account foot, the top bar and its room pill, the phone tab bar and mini player | `main.tsx` |
-| `styles/listening.css` | Listen layout, Stage, seek ghost, energy arc inputs, forced-colour fallbacks for music graphics | `main.tsx` |
-| `styles/creation.css` | editor scope bar, inspector, Studio, Story view, energy overview and thumb | `main.tsx` |
-| `styles/operations.css` | Library columns, Workspace panels, export jobs | `main.tsx` |
-| `styles/music-objects.css` | motifs, seam/route diagrams, energy horizon, Library selection and cards | `main.tsx` |
-| `styles/glossary.css` | glossary dialog and term hints | `main.tsx` |
-| `styles/palette.css` | command palette song results | `main.tsx` |
-| `styles/icons.css` | icon size slots, icon-to-label gaps, badge baselines (ADR-277) | `main.tsx` |
-| `styles/depth.css` | surface depth, separators and forced-colour state edges (ADR-276) | `main.tsx` |
-| `styles/feel.css` | the feel system (ADR-0477), scoped to `<html data-feel>`: press and release, hover lift and light, moving skins for cards and rows, pointer light, sliding indicators, arrivals | `main.tsx` |
-| `styles/feel-scene.css` | the feel system (ADR-0477): page and shared-element transitions, the frame that stays while a page moves | `main.tsx` |
-| `styles/feel-music.css` | the feel system (ADR-0477): the beat ring, live bars, the playing row and the ambient layer the beat bus acts on | `main.tsx` |
-| `styles/feel-parts.css` | the feel system (ADR-0477): the sliding indicator, number roll, the tick on a finished Action, the celebration and the first-paint splash | `main.tsx` |
-| `styles/feel-components.css` | the feel system applied to the shared components: fields, checks, switches, menus, tooltips, tabs, dialogs, sheets, toasts, skeletons, meters, lists and empty states (ADR-0477) | `main.tsx` |
-| `styles/feel-shell.css` | the feel system applied to the Shell: rail, phone tab bar, context bar, mini player, command palette, banners (ADR-0477) | `main.tsx` |
-| `styles/feel-entry.css` | the feel system applied to boot, Welcome, the sign-in screens and onboarding (ADR-0477) | `main.tsx` |
-| `styles/feel-listen.css` | the feel system applied to Make a Mix and Listen: build moment, hero, transport, strip, live blend, queue, Stage (ADR-0477) | `styles/pageFeel.ts` |
-| `styles/feel-library.css` | the feel system applied to My Mixes, Library, import, song details, the editor and Studio (ADR-0477) | `styles/pageFeel.ts` |
-| `styles/feel-rooms.css` | the feel system applied to hosting a room, requests, the devices list and the remote (ADR-0477) | `styles/pageFeel.ts` |
-| `styles/feel-account.css` | the feel system applied to Workspace, Account, Plan and billing, Discover and the hosted pages (ADR-0477) | `styles/pageFeel.ts` |
-| `styles/feel-local.css` | the feel system applied to the local app only: first scan, export, Workspace jobs, errors and the not-found page (ADR-0477) | `styles/pageFeel.ts` |
-| `styles/typography.css` | type roles applied where an earlier rule left a gap, wrapping, tabular numbers (ADR-275) | `main.tsx`, last |
-| `styles/lucy.css` | Lucy conversation, proposals, approval and history | `views/Lucy.tsx` (loaded with the Lucy page) |
-| `styles/match-deck.css` | the Match Deck card on Harmonic matches: covers, titles, keys and tempos, the shared bars, chord pills, Hear blend and the Yes, Skip and No bar | `views/MatchDeck.tsx` |
-| `styles/lucy-surfaces.css` | Lucy on every page: the header entry and its running note, the drawer, the quick ask, the inline "Ask Lucy" buttons and the DJ Booth (lucy.everywhere) | `views/LucyHeaderPill.tsx`, `views/LucyDrawer.tsx`, `views/LucySpotlight.tsx`, `views/LucyBooth.tsx`, `views/LucyHookButton.tsx`, `views/Lucy.tsx` |
-| `styles/lucy-actions.css` | Lucy's one-click action cards in her chat, the drawer and the Booth: the waiting edge, the change in one line, the option buttons and the settled, quiet and out-of-date states (lucy.actions) | `views/LucyActionCard.tsx` |
-
-Feature-local sheets live beside the one component that imports them and style nothing else:
-
-| File | Owns | Loaded by |
-|---|---|---|
-| `admin/admin.css` | the admin area | `admin/AdminArea.tsx` |
-| `cloud/cloud.css` | the cloud app | `cloud/CloudApp.tsx` |
-| `business/business.css` | business console shared surfaces, notices, statuses and controls | `cloud/CloudApp.tsx` |
-| `devices/devices.css` | device list, playing bar and the remote on Listen | `devices/DevicesPanel.tsx`, `devices/PlayingBar.tsx`, `devices/RemoteListen.tsx` |
+| `styles/feel-listen.css` | the feel applied to Make a Mix and Listen: the build moment, hero, transport, strip, live blend, queue and Stage (ADR-0477) | `styles/pageFeel.ts` |
+| `styles/feel-library.css` | the feel applied to My Mixes, Library, import, song details, the editor and the Studio (ADR-0477) | `styles/pageFeel.ts` |
+| `styles/feel-rooms.css` | the feel applied to hosting a room, requests, the devices list and the remote (ADR-0477) | `styles/pageFeel.ts` |
+| `styles/feel-account.css` | the feel applied to Workspace, Account, Plan and billing, Discover and the hosted pages (ADR-0477) | `styles/pageFeel.ts` |
+| `styles/feel-local.css` | the feel applied to the local app only: first scan, export, Workspace jobs, errors and the not-found page (ADR-0477) | `styles/pageFeel.ts` |
+| `styles/lucy.css` | the Lucy page: conversation, proposals, approval and history, on meanings from `tokens.css` only | `views/Lucy.tsx`, `views/LucyCloudSettings.tsx` |
+| `styles/lucy-surfaces.css` | Lucy away from her page: the header pill and its running note, the background chip, Spotlight, the side drawer, the page hooks and the Booth (lucy.everywhere); loaded after `styles/lucy.css`, with no `!important` | `views/LucyHeaderPill.tsx`, `views/LucyDrawer.tsx`, `views/LucySpotlight.tsx`, `views/LucyBooth.tsx`, `views/LucyHookButton.tsx`, `views/Lucy.tsx` |
+| `styles/lucy-actions.css` | Lucy's one-click action cards in her chat, the drawer and the Booth: the waiting edge, the change in one line, the option buttons and the settled, quiet and out-of-date states (lucy.actions); no `!important` and no breakpoint of its own | `views/LucyActionCard.tsx` |
+| `styles/match-deck.css` | the Match Deck card on Harmonic matches (local and Cloud): covers, titles, keys and tempos, the shared chord bars, Hear blend and the Yes, Skip and No bar; no `!important` | `views/MatchDeck.tsx` |
+| `admin/admin.css` | the staff console's layout and tables, on token meanings only (`3c9cfa00`); one `!important`: `.admin-check` keeps its flex row against the generic label rule | `admin/AdminArea.tsx` |
+| `cloud/cloud.css` | the legacy Cloud rail (`.cloud-shell`, kept for `cloud.hosted_shell` off), the words and actions every Cloud page shares (in either shell), the home hero and cards, account, billing, plan cards and meters, uploads, the cloud library, the onboarding spine for music on the device, the cutover notice and the reconciliation report (meaning, type and radius roles since `99d7acc8`) | `cloud/CloudApp.tsx` |
+| `business/business.css` | SelectaDJ for Business shared surfaces, notices, statuses and controls; its reduced-motion and Still resets use `!important` (meaning roles since `9872fbb7`) | `cloud/CloudApp.tsx` |
+| `devices/devices.css` | the devices list, the "playing on" bar (radius, surface and line roles since `cdefdf1d`) and the remote on Listen (`.remote-*`, its own block at the end of the sheet) | `devices/DevicesPanel.tsx`, `devices/PlayingBar.tsx`, `devices/RemoteListen.tsx` |
 | `cloud/statusLine.css` | notices that never move the page (cloud.status_line): work chips and the waiting-notes count in the top bar, the one floating notice line | `cloud/StatusNotes.tsx` |
 | `devices/speakerSwitch.css` | where the music plays (devices.speaker_picker): the control on Listen and in the mini player, and the Play on list | `devices/SpeakerChip.tsx`, `devices/PlayOnSheet.tsx` |
-| `display/display.css` | the display page | `display/main.ts` |
-| `kiosk/kiosk.css` | Dedicated kiosk screens and staff panel, shared tokens, fitted room-scale type | `kiosk/main.ts` |
-| `guest/guest.css` | the guest request page | `guest/main.ts` |
-| `rooms/rooms.css` | the rooms panel | `rooms/RoomPanel.tsx` |
-| `business/console/console.css` | headquarters venue management, status grids and dashboards | `business/console/HqConsole.tsx` |
-| `business/forms/forms.css` | labelled business onboarding and management form controls | `business/forms/LicenceAttestationForm.tsx` |
+| `display/display.css` | the big-screen Room display, with a token block copied from `tokens.css`; sizes are em of a body size fitted to the screen, as the Stage's are; its reduced-motion reset uses `!important` | `display/main.ts` |
+| `kiosk/kiosk.css` | dedicated kiosk screens and staff panel, shared tokens, fitted room-scale type | `kiosk/main.ts` |
+| `guest/guest.css` | the Rooms guest request page; it loads without `tokens.css` for its bundle budget, so it keeps a token block whose every value is copied from the `tokens.css` token of the same name (`22f6881a`); its reduced-motion reset uses `!important` | `guest/main.ts` |
+| `rooms/rooms.css` | Rooms hosting: the room panel, its share code and QR, settings, guests and presence (radius, surface and type roles since `0f8c0ba7`) | `rooms/RoomPanel.tsx` |
+| `business/console/console.css` | the HQ console: venue management, venue health, status grids and dashboards | `business/console/HqConsole.tsx` |
+| `business/forms/forms.css` | labelled business onboarding and management forms: venue, opening hours, dayparts, zones and pairing | `business/forms/LicenceAttestationForm.tsx` |
 | `business/shell/shell.css` | business shell navigation, page layouts and headers | `business/shell/BusinessShell.tsx` |
-| `business/staff/staff.css` | venue staff playback controls and zone selection | `business/staff/StaffControlDeck.tsx` |
-| `business/switcher/switcher.css` | workspace switcher menu and context display band | `business/switcher/WorkspaceSwitcher.tsx` |
+| `business/staff/staff.css` | the staff control deck, PIN keypad, zone selection and approvals; reduced-motion and Still resets use `!important` | `business/staff/StaffControlDeck.tsx` |
+| `business/switcher/switcher.css` | the workspace switcher menu and context display band | `business/switcher/WorkspaceSwitcher.tsx` |
 | `cloud/account.css` | the settings area: the section list, titled cards, plan and usage rows | `cloud/AccountLayout.tsx` |
 | `cloud/dataSaver.css` | the Data saver card's three choices in Settings (cloud.data_saver) | `cloud/DataSaverSetting.tsx` |
 | `cloud/cloudMusic.css` | the Cloud shell's music pages: Make a Mix, Listen, My Mixes and their guided empty pages | `cloud/DeviceMusicEmpty.tsx`, `cloud/QuickMix.tsx`, `cloud/SavedBrowserMixes.tsx`, `cloud/SoundCheck.tsx` |
-| `cloud/libraryWorkspace.css` | the Cloud Library and Workspace: connect music, import progress, the song list toolbar and the storage card | `cloud/CloudLibrary.tsx`, `cloud/CloudWorkspace.tsx`, `cloud/ConnectMusic.tsx`, `cloud/ImportChip.tsx`, `cloud/MusicFolders.tsx`, `cloud/StorageCard.tsx` |
+| `cloud/libraryWorkspace.css` | the Cloud Library for music on the device (toolbar, rows, selection bar, the banner for a browser without the music, connect music, the import card and progress) and Workspace (tiles, attention list, sources, storage card, grouped diagnostics) | `cloud/CloudLibrary.tsx`, `cloud/CloudWorkspace.tsx`, `cloud/ConnectMusic.tsx`, `cloud/ImportChip.tsx`, `cloud/MusicFolders.tsx`, `cloud/StorageCard.tsx` |
 | `cloud/uploadToCloud.css` | The "Upload to your cloud library" sheet: what a batch would do, the rights statement (also on Add music) and the choice once uploaded (cloud.move_to_cloud) | `cloud/UploadToCloudSheet.tsx`, `cloud/RightsStatement.tsx` |
 | `cloud/uploadPage/uploadPage.css` | Upload music: the way to add songs, the list of chosen songs with one bar for the batch, Cloud storage beside it, and the line above every page while a run goes on (cloud.upload_page) | `cloud/uploadPage/UploadPage.tsx`, `cloud/uploadPage/PageUploadChip.tsx` |
 | `cloud/taste.css` | the member's taste: the favourite heart on Listen and Library rows, the Favourites chip, "You often skip this", and the listening and Lucy memory cards in Settings | `cloud/FavouriteHeart.tsx`, `cloud/TasteSettings.tsx` |
 | `lucy/face/lucyFace.css` | Lucy's face: its sizes from the header entry to the Booth stage, the beat halo, and the still drawing at rest (lucy.character) | `lucy/face/LucyFace.tsx` |
 | `cloud/connection.css` | the connection banner and the buttons that wait for the server while offline | `cloud/ConnectionBanner.tsx`, `rooms/RoomPanel.tsx` |
-| `views/mixIntent.css` | mix intent and setting-scope explanatory surfaces | `views/MixIntent.tsx` |
+| `views/mixIntent.css` | the two mix intents, setting scopes and what plays next on Make a Mix (surface, edge and type roles since `33e85a48`) | `views/MixIntent.tsx` |
 | `views/phoneEditor.css` | the editor for every screen: its header, the mix strip, the list of songs and transitions, the side pane and its sheets | `views/PhoneEditor.tsx` |
 | `listening-room/listeningRoom.css` | the Listening Room (tools.listening_room): its start screen, the A and B buttons with their progress, the verdicts and the reveal | `listening-room/ListeningRoom.tsx` |
 | `ui/dotMatrix.css` | the dot matrix primitive: the canvas box and the three tones (`--dot-rest`, `--dot-warm`, `--dot-lit`) its script reads when it draws, and the forced-colours text colour | `ui/DotMatrix.tsx` |
 | `cloud/welcome/landing.css` | the landing page's newer parts: the dot matrix behind the hero and the words under the drawing (cloud.welcome_stage), Meet Lucy (cloud.welcome_lucy) and the dual-track plans (cloud.welcome_plans_dual); its own widths are 769px and 901px, the canonical tablet and narrow lines | `cloud/welcome/DotMatrixStage.tsx`, `cloud/welcome/LucySandbox.tsx`, `cloud/welcome/sections.tsx` |
 | `views/mixRecap.css` | the recap after a set or a room (listen.mix_recap): the still band of dots, the title and the facts | `views/MixRecapCard.tsx` |
 
-Load order (`web/src/main.tsx`): tokens, boot, style.css, shell, polish, foundation, cloud-ui, cloud-shell, listening, creation,
-operations, music-objects, glossary, palette, icons, depth, feel, feel-scene, feel-music, feel-parts, feel-components, feel-shell, feel-entry, typography. Later files refine earlier
-ones; feature files come after the legacy sheet so they win at equal specificity. New work goes into
-the file that owns the feature; `style.css` only shrinks.
+The feel system's page sheets are not loaded by `main.tsx` (T-20261130-0241): they style pages a
+visitor who is not signed in never opens, so `styles/pageFeel.ts` imports them in the order above and
+`ui/pageFeelLoad.ts` loads it ahead of each root that draws pages (`App.tsx` from `RuntimeApp.tsx`,
+`cloud/CloudSignedIn.tsx` and `cloud/CloudShell.tsx` from `cloud/CloudApp.tsx`): a build adds a lazy
+chunk's stylesheet links the moment its import starts, so the sheets' link goes in first. They still
+come before every component sheet those pages bring, and after `styles/typography.css` and the Cloud
+root's own sheets (`cloud/connection.css`, `cloud/cloud.css`, `business/business.css`), whose
+selectors none of them restates (`web/src/styles/page-feel-load.test.ts`).
+
+What checks these sheets' values today:
+
+- `cloud/cloud.css`, `rooms/rooms.css` and `devices/devices.css` come under the tokens (ADR-0462,
+  BF-0462-07): `uf-cascade.test.ts` checks them for raw colours, role definitions and `!important`;
+  `spacing-tokens.test.ts` and `motion-tokens.test.ts` check their spacing and durations. The QR
+  code's white quiet zone is the one colour they needed that had no meaning yet; it is
+  `--surface-scan` (palette `--scan-white`), white in both themes on purpose.
+- The type, radius, surface and icon guards (`typography.test.ts`, `surface-depth.test.ts`,
+  `optical-alignment.test.ts`, `icon-geometry.test.ts`) still scan only `style.css` and
+  `styles/*.css`; widening them is ADR-0468 BF-0468-08.
+- The rest take their values from `tokens.css` except `guest/guest.css` and `display/display.css`,
+  which keep a copied token block for their bundle budget. Raw colours in all of them are checked by
+  `web/src/styles/s4-colour-consumers.test.ts`; a drift guard that compares the copied blocks with
+  `tokens.css` is ADR-0468 BF-0468-02.
+
+## Rules for a new rule
+
+- **Values come from tokens.** A colour, space, radius, shadow, duration or font size is a `var(--...)` from `tokens.css`. A new meaning gets a new token there first (spacing roles: `spacing-token-map.md`).
+- **Shared selectors live in the sheet that owns the part.** A rule for a part every page uses goes in `shell.css` or `foundation.css`; a page-local rule goes in that page's sheet above and is scoped by the page class (`.page.library`, `.now`, `.page.mix`).
+- **No new specificity fights.** Win by order or by a scoped class, not by `#id` or `!important`.
+- **Exceptions are listed.** A `!important` is allowed only where the cascade cannot express the intent (a user or OS preference that must beat every component, or the HTML `hidden` attribute). Each one is in the table below with its reason; the test fails on any that is not.
+
+## Layout rules
+
+Nothing may push a page sideways on a phone. These hold for every sheet:
+
+- **Children of flex and grid containers get `min-width: 0`** when they hold text, so a long word shrinks the child instead of widening the row.
+- **Phone grids use `minmax(0, 1fr)`**, never a bare `1fr`: a bare `1fr` track will not shrink below its content.
+- **No fixed width of 200px or more outside a min-width query.** Use `min(Npx, 100%)`, or put the width in a `@media (min-width: ...)` block.
+- **Member strings wrap or truncate.** Titles, file names, device names and emails get `overflow-wrap: anywhere` or the `Truncate` component.
+- **Wide content scrolls inside its own box** (`.studio-grid` in `styles/polish.css` is the model). Never clip or hide overflow on the page itself.
+
+`web/src/styles/layoutRules.test.ts` holds the second and third rules as a ratchet: the rules that broke them when it was written are in `layoutRules.allow.json`, a new one fails, and a fixed one must leave that list. Three are left (2026-11-26, down from 30): the schedule board and the Studio's lanes, which are wide on purpose and scroll inside their own boxes.
+
+The layout sweeps draw every route and Cloud surface at 320, 390, 768, 1280 and 1920px, a phone on its side (844x390) and a laptop with its text at 200% (the root font size doubled), and name whatever pokes past the window:
+
+- `web/e2e/layout-sweep.e2e.ts` and `web/e2e-cloud/layout-sweep.cloud.ts`: every route and Cloud surface as it opens.
+- `web/e2e/layout-sweep-states.e2e.ts` and `web/e2e-cloud/layout-sweep-states.cloud.ts`: what a route alone does not reach, such as the bars' drawers, sheets and menus, a song's details, the strip's lens, a hand-off, the Seam Inspector and the Studio, a long Lucy conversation, many notices, and empty, loading, failing and offline pages.
+- `web/e2e-cloud/layout-sweep-sites.cloud.ts`: the staff console, SelectaDJ for Business, a joined guest and a paired display; `web/e2e-cloud/layout-sweep.kiosk.ts` (kiosk config, not in CI): the kiosk.
+
+`web/e2e/layoutSweep.ts` holds what they share (`sweep`, `sweepStates`, `barStates`). `web/src/shell/layoutSweepCoverage.test.ts` fails when a route or surface has no sweep entry or written reason.
+
+## `!important` exceptions
+
+| Sheet | Count | Why |
+| --- | --- | --- |
+| `styles/tokens.css` | 6 | Still motion and OS reduced motion stop every animation, transition and smooth scroll, whatever a component asked for. |
+| `styles/polish.css` | 5 | Reduced motion: smooth scrolling and any remaining animation or transition are cut to nothing, except leaving, which is swapped for a short fade that must outrank those resets. |
+| `styles/creation.css` | 2 | Inspector scope and state lines keep their 4px top margin against the generic heading-to-content rhythm. |
+| `styles/shell.css` | 1 | The desktop More menu is removed on phones, where the tab bar has its own. |
+| `styles/music-objects.css` | 1 | Forced colours: motifs use the system text colour so they stay visible. |
+| `styles/feel-music.css` | 1 | Forced colours: the beat ring, live bars and ambient layer are decoration that a forced palette would turn into solid blocks, so they are removed whatever a component set. |
+| `styles/lucy.css` | 1 | The `hidden` attribute always hides, even on a Lucy element that sets its own `display`. |
 
 ## Repeated selectors (MP-0278-01)
 
@@ -196,6 +281,55 @@ Values outside the `--space-*` scale that remain on purpose: 1-3 px hairline gap
 (energy overview, seam bars), 6 px pills, and the 24 px add-gap targets in the timeline (WCAG 2.5.8
 minimum, with spacing). Everything else uses tokens, enforced by `web/src/styles/spacing-tokens.test.ts`.
 
+## Scope collisions
+
+Audit for Selecta 2.0 T0023 and T0026, re-run 2026-11-11. `web/src/styles/scope-collisions.test.ts` keeps it true:
+
+- **`.handoff`.** The Listen hand-off card (`.handoff`, `.handoff-next`, `.handoff-progress`, `.handoff-pair`, `.handoff-phrase` and friends) is rendered only by `views/Now.tsx`. Its rules live in `style.css` (base card), `styles/listening.css` (Listen and stage placement, all scoped by `.now` or `.stage`) and `styles/music-objects.css` (the shared pair and phrase text). Discovery's `.link-handoff` is a different class, and Export's "handoff" is only words in a sentence.
+- **Page sheets.** No bare class is styled by two of `listening.css`, `creation.css`, `operations.css` and `lucy.css`, apart from two shared on purpose: `.page`, always compounded with the page's own class (`.page.mix`, `.page.lucy`), and `.draft-list`, My Mixes' list, where `creation.css` adds only the `.long` modifier for long lists.
+- **Elements.** No page sheet restyles a bare element (`button`, `input`, `p`, `section` and so on) for the whole app; element defaults belong to `style.css`.
+- **What remains global on purpose.** `style.css` still holds element defaults and legacy layouts, and the shared parts in `shell.css` and `foundation.css` are global by design. The app keeps plain stylesheets scoped by page class rather than CSS modules.
+
+## Consolidation plan (SF-0236-04)
+
+Measured 2026-11-11 on `feat/finish-checklists`. A selector written the same way in more than one sheet
+is a place where one sheet overrides another by load order. Some are layers by design (`depth.css` and
+`typography.css` own their role across every page, and `tokens.css` owns motion). The rest are the
+brittle part: a later sheet patching an earlier rule instead of the rule being right where it lives.
+`web/src/styles/sfCascadeRatchet.test.ts` recounts them from the real sheets and fails if the total
+rises above the ceiling below, so consolidation can only move one way. Lower the ceiling when a step lands.
+
+| Measure | Baseline 2026-11-11 | Ceiling |
+| --- | --- | --- |
+| Selectors styled in more than one sheet | 163 | 165 |
+| `!important` declarations outside motion, `hidden` and forced colours | 3 | 3 |
+
+Recounted 2026-11-25 (ADR-0477): a selector list is now split only at its top-level commas, so
+`:is(button, a.button)` is one selector and not two fragments that falsely match other sheets. The old
+count of 170 (180 just before the feel sheets) fell to 163 on the same sheets, and the twelve feel sheets
+add no real restatement; the ceiling moved down with it. `!important` rules inside
+`@media (forced-colors: active)` count as forced colours.
+
+Sheets taking part in those overlaps at the first baseline: `style.css` 95, `polish.css` 85, `shell.css` 68,
+`listening.css` 30, `creation.css` 23, `typography.css` 14, `depth.css` 12, `operations.css` 11, the rest under 7.
+
+Steps, each small enough to land on its own with the visual and cascade tests green:
+
+1. **`polish.css` over `style.css`.** Where `polish.css` restates an element default or a legacy layout
+   rule (`button`, `input`, `.hint`, `.panel`, `.card`, `.studio-cell` and the rest), fold the finished value
+   into the owning rule and delete the patch. Biggest single source of overlap.
+2. **Legacy page layouts out of `style.css`.** When a page is next touched, move its rules (`.timeline`,
+   `.song`, `.seam`, `.studio`, `.lyrics`, `.request-*`, `.discovery`) into that page's sheet, scoped by the
+   page class, and delete the `style.css` copy, so the page sheet stops overriding it.
+3. **Shell parts in one place.** `.overlay-*`, `.toast*`, `.tabs`, `.mini-song` and `.nav a` are restated
+   in `polish.css`; their final values move into `shell.css`.
+4. **Brittle `!important`.** The two inspector margins in `creation.css` go once the heading rhythm rule
+   they beat is scoped away from the inspector; `.nav-more-desktop` goes once the phone tab bar owns the
+   More entry through its own selector. Motion, `hidden` and forced-colour exceptions stay (listed above).
+5. **Values through tokens.** Any value a step moves keeps using `tokens.css` (`spacing-token-map.md`),
+   and no step changes how a page looks: `web/e2e/paired-theme.e2e.ts` and `web/e2e/visual.e2e.ts`
+   candidates are compared before and after.
+
 ## Review rules for CSS changes (MP-0278-08)
 
 Every pull request that changes a stylesheet fills in the "CSS changes" section of
@@ -208,4 +342,4 @@ Every pull request that changes a stylesheet fills in the "CSS changes" section 
 3. **Visual evidence:** the geometry test, screenshot or measurement file that shows it, named by path.
 
 A new breakpoint, a new stylesheet or a new overlap on one of the seven tokens above also updates this
-file, which `mp-css-register.test.ts` enforces.
+page, which `css-ownership.test.ts` enforces.

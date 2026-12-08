@@ -117,7 +117,7 @@ describe('golden comparison harness', () => {
 });
 
 /**
- * BF-0459-05: the browser's WSOLA stretch against the Python engine's (pedalboard 0.9.26 Rubber
+ * The browser's WSOLA stretch against the Python engine's (pedalboard 0.9.26 Rubber
  * Band, `time_stretch(stereo, 44100, stretch_factor=ratio, high_quality=True,
  * transient_mode="crisp")` as src/selecta/render/dsp.py stretch_to_warp calls it), over the
  * shared synth of tools/bf_golden.py. The reference rows were measured in Python with the same

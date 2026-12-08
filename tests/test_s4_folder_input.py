@@ -8,10 +8,9 @@ exactly as typed so the box can keep it.
 from __future__ import annotations
 
 import pytest
-from fastapi.testclient import TestClient
+from support.desktop_api import desktop_client
 
 from selecta import db
-from selecta.api import create_app
 from selecta.config import Settings
 from selecta.library.folder_check import check_folder
 
@@ -94,7 +93,7 @@ def test_a_webpage_from_elsewhere_cannot_inspect_local_folders(tmp_path, headers
     music = tmp_path / "Private music"
     music.mkdir()
     (music / "recording.flac").write_bytes(b"some audio")
-    client = TestClient(create_app(Settings(tmp_path), tmp_path / "no-web"))
+    client = desktop_client(Settings(tmp_path))
     response = client.get("/api/folders/check", params={"path": str(music)}, headers=headers)
     assert response.status_code == 403
 
@@ -103,7 +102,7 @@ def test_the_local_browser_can_explicitly_preview_a_folder(tmp_path):
     music = tmp_path / "Selected music"
     music.mkdir()
     (music / "recording.flac").write_bytes(b"some audio")
-    client = TestClient(create_app(Settings(tmp_path), tmp_path / "no-web"))
+    client = desktop_client(Settings(tmp_path))
     response = client.get("/api/folders/check", params={"path": str(music)})
     assert response.status_code == 200
     assert response.json()["kind"] == "ok"

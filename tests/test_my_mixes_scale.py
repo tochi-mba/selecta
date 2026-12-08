@@ -11,13 +11,12 @@ import statistics
 import time
 
 import pytest
-from fastapi.testclient import TestClient
 from mix_scale import MIXES, REVISIONS, make_mixes
 from sqlalchemy import event
 from sqlalchemy.engine import Engine
+from support.desktop_api import desktop_client
 
 from selecta import db, mix
-from selecta.api import create_app
 from selecta.config import Settings
 from selecta.eta import JobClock, time_ahead
 from selecta.seams import SeamStore
@@ -43,7 +42,7 @@ def home(tmp_path_factory):
 @pytest.fixture(scope="module")
 def client(home):
     path, _ids = home
-    app = TestClient(create_app(Settings(path), path / "no-web"))
+    app = desktop_client(Settings(path))
     # the first look settles each draft's seams once, which writes;
     # what's measured comes after
     assert app.get("/api/drafts").status_code == 200
@@ -89,10 +88,10 @@ def _plan(conn, sql, params=()):
 def test_the_list_walks_its_index_and_the_line_reads_only_drafts_in_it(home):
     path, ids = home
     conn = db.connect(Settings(path).db_path)
-    listed = _plan(conn, f"SELECT {mix.LISTED} FROM drafts {mix.LISTED_ORDER}")  # noqa: S608
+    listed = _plan(conn, f"SELECT {mix.LISTED} FROM drafts {mix.LISTED_ORDER}")
     assert "SCAN drafts USING INDEX drafts_listed" in listed, listed
     assert "TEMP B-TREE" not in listed, listed
-    names = _plan(conn, f"SELECT id, name FROM drafts {mix.LISTED_ORDER}")  # noqa: S608
+    names = _plan(conn, f"SELECT id, name FROM drafts {mix.LISTED_ORDER}")
     assert "drafts_listed" in names and "TEMP B-TREE" not in names, names
     line = _plan(conn, "SELECT id FROM drafts WHERE line IS NOT NULL ORDER BY line, id")
     assert "drafts_in_line" in line and "TEMP B-TREE" not in line, line

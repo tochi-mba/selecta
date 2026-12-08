@@ -45,7 +45,7 @@ def evaluate(
 ) -> list[Report]:
     """Evaluate each deployment (every tier's first choice when None) and record passes."""
     with transaction(engine) as conn:
-        ids = deployment_ids if deployment_ids else evaluation.first_choices(conn)
+        ids = deployment_ids or evaluation.first_choices(conn)
         deployments = registry.load_deployments(conn)
     reports = []
     for deployment_id in ids:

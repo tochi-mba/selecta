@@ -1,9 +1,11 @@
+import type { Request } from '../api';
 import type { Suggestion } from '../api';
-import { askWithin, planningOn, type Request } from './accountFacts';
+import { warnFailed } from '../errors';
+import { askWithin, planningOn } from './accountFacts';
 
-export const SUGGEST_WITHIN_MS = 8_000;
+const SUGGEST_WITHIN_MS = 8_000;
 
-export type SuggestQuery = {
+type SuggestQuery = {
   before: number | null;
   after: number | null;
   inMix: readonly number[];
@@ -39,7 +41,8 @@ export function accountSuggester(request: Request, within = SUGGEST_WITHIN_MS): 
         body: JSON.stringify(body),
       }, within);
       return Array.isArray(answer?.songs) ? answer.songs : null;
-    } catch {
+    } catch (error) {
+      warnFailed('song suggestions', error);
       return null;
     }
   };

@@ -12,11 +12,11 @@ import { lazyPage as lazy } from './ui/staleBuild';
  *
  * The editor, My Mixes, Discover and Workspace are fetched once the first page has painted, while
  * the browser is idle, so moving to them is as quick as before and only the first load gets lighter.
- * The Cloud shell draws the same editor, My Mixes and Discover (T-20261130-78ca), so a page
+ * The Cloud shell draws the same editor, My Mixes and Discover, so a page
  * transition there waits on the same code, and it warms only the editor and My Mixes.
  */
 
-export const ROUTE_CHUNKS = {
+const ROUTE_CHUNKS = {
   mix: () => import('./views/Mix'),
   myMixes: () => import('./views/MyMixes'),
   links: () => import('./views/Links'),

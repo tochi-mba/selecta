@@ -1,4 +1,4 @@
-"""How long a song or a mix hosted processing takes on, said before any job runs (T-20261125-4c09).
+"""How long a song or a mix hosted processing takes on, said before any job runs.
 
 Premium stores uploads of up to 2 hours and Standard up to 1 hour (`Plan.max_upload_seconds`),
 but the server's jobs have runtime limits: analysis may run 1,200 s, a playback file 180 s, an

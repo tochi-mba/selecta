@@ -1,3 +1,4 @@
+import { changes } from '../store';
 import { bytesSha256 } from './identity';
 import { cacheRead, MediaStore, readSongBytes } from './store';
 import { TAGS_READ } from './tags';
@@ -35,7 +36,7 @@ export type MediaResolver = (songId: number) => Promise<ResolvedTrack | null>;
 
 /** Told whether a song's exact registered bytes could be read here (true) or not (false), so the
  * shell can keep the catalogue's device availability honest without a separate sweep. */
-export type AvailabilityObserver = (songId: number, present: boolean, why?: 'changed' | 'permission' | 'missing') => void;
+type AvailabilityObserver = (songId: number, present: boolean, why?: 'changed' | 'permission' | 'missing') => void;
 
 const VERIFIED_HANDLES = new Set<string>();
 const MAX_VERIFIED_HANDLES = 2000;
@@ -143,7 +144,7 @@ export async function resolveByIndex(resolve: MediaResolver, programme: number[]
   return songId === undefined ? null : resolve(songId);
 }
 
-// Coexistence precedence (ADR-0465, BF-0465-03).
+// Coexistence precedence (ADR-0465).
 //
 // A grandfathered account holds both kinds of music. Each track in a programme resolves on the
 // playing device first (the device resolver above), and only where the device lacks the file
@@ -167,19 +168,18 @@ export type SourceBook = {
 
 export function makeSourceBook(): SourceBook {
   const entries = new Map<number, SourceEntry>();
-  const watchers = new Set<() => void>();
+  const watchers = changes();
   return {
     get: (songId) => entries.get(songId),
     set(songId, entry) {
       const before = entries.get(songId);
       if (before && JSON.stringify(before) === JSON.stringify(entry)) return;
       entries.set(songId, entry);
-      for (const watch of watchers) watch();
+      watchers.emit();
     },
     all: () => entries,
     subscribe(watch) {
-      watchers.add(watch);
-      return () => { watchers.delete(watch); };
+      return watchers.subscribe(watch);
     },
   };
 }

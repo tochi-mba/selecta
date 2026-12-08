@@ -111,7 +111,7 @@ ENVIRONMENTS = ("staging", "production")
 def max_workers(raw: Any, environment: str | None = None) -> int:
     """A pool's `max_workers`: one number, or one per environment (`{"staging": 4,
     "production": 20}`), which the Modal app also deploys as each function's `max_containers`,
-    so the autoscaler's limit is the real one (T-20261129-6848). No environment (or an unknown
+    so the autoscaler's limit is the real one. No environment (or an unknown
     one) reads production's, the larger; Modal's own limit still holds."""
     if isinstance(raw, Mapping):
         missing = [name for name in ENVIRONMENTS if name not in raw]

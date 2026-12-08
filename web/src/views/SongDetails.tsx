@@ -1,3 +1,5 @@
+import { countOf } from '../ui/format';
+import { errorText } from '../errors';
 import { flagOn } from '../flags';
 import { copyPlace } from '../copy';
 import { SongPlaces } from './SongPlaces';
@@ -24,26 +26,26 @@ const KEY_SHAPE = /^(1[0-2]|[1-9])[AB]$/;
 /** S4-0106-03: a tempo as typed, in either decimal separator: "120,5" in a German browser and "120.5"
  * in an English one are both 120.5. Anything else (letters, two separators, thousands groups) is NaN, so
  * it is refused rather than read as something else: "120,5" must never become 1205. */
-export function parseDecimal(text: string): number {
+function parseDecimal(text: string): number {
   const plain = text.trim().replace(/\s/g, '');
   if (!/^\d+(?:[.,]\d+)?$/.test(plain)) return Number.NaN;
   return Number(plain.replace(',', '.'));
 }
 
 /** A number shown the way this browser's language writes it: 120,5 in German, 120.5 in English. */
-export function localDecimal(value: number): string {
+function localDecimal(value: number): string {
   return new Intl.NumberFormat(undefined, { maximumFractionDigits: 1, useGrouping: false }).format(value);
 }
 
 /** Is this tempo acceptable? Says what's wrong if not. The server checks too. */
-export function tempoProblem(text: string): string {
+function tempoProblem(text: string): string {
   if (!text.trim()) return '';
   const value = parseDecimal(text);
   if (!Number.isFinite(value) || value < LOWEST_TEMPO || value > HIGHEST_TEMPO) return `Tempo has to be between ${LOWEST_TEMPO} and ${HIGHEST_TEMPO}.`;
   return '';
 }
 
-export function keyProblem(text: string): string {
+function keyProblem(text: string): string {
   if (!text.trim() || KEY_SHAPE.test(text.trim())) return '';
   return 'Key has to be like 8A or 11B.';
 }
@@ -120,10 +122,10 @@ export function SongDetails({ song, onClose, onChanged, notify, onPriority, onNe
     try {
       const answer = await post<{ redone: number }>(`/songs/${song.id}/correct`, body);
       onChanged();
-      notify(answer.redone ? `${said} ${answer.redone} transition${answer.redone === 1 ? '' : 's'} with this song will be made again.` : said);
+      notify(answer.redone ? `${said} ${countOf(answer.redone, 'transition')} with this song will be made again.` : said);
       return true;
     } catch (error) {
-      setProblem((error as Error).message || 'That didn’t save. What you typed is still here.');
+      setProblem(errorText(error) || 'That didn’t save. What you typed is still here.');
       return false;
     }
   };
@@ -270,7 +272,7 @@ export function SongDetails({ song, onClose, onChanged, notify, onPriority, onNe
         </div>
       </section>
       )}
-      {/* in a browser library the mark is the member's alone, kept by the account (T-20261126-3f92) */}
+      {/* in a browser library the mark is the member's alone, kept by the account */}
       {flagOn('library.corrections') && (
       <section className="stack">
         <h3>Is it music?</h3>

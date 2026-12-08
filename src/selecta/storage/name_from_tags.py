@@ -1,4 +1,4 @@
-"""Name songs uploaded before their tags were read (`storage.name_from_tags`, T-20261129-9f92).
+"""Name songs uploaded before their tags were read (`storage.name_from_tags`).
 
 Until 2026-11-29 an upload was named from its file name alone ("013 Victony FRE$H" by "Unknown
 artist"), with no album or genre; uploads since read the file's own tags (`catalogue_link`). This
@@ -152,7 +152,7 @@ def applier(engine: Engine):
         def named() -> None:
             try:
                 name(engine, workspace_id, song_id, sha256, tags)
-            except Exception:  # noqa: BLE001 - a name is never worth a failed job
+            except Exception:  # a name is never worth a failed job
                 log.exception("song.tags could not name song %s", song_id)
 
         after_commit(conn, named)

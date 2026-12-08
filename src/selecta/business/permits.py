@@ -1,4 +1,4 @@
-"""The kiosk's signed offline bundle and permit (ADR-0446 BZ-0446-05, BZ-0446-06).
+"""The kiosk's signed offline bundle and permit (ADR-0446).
 
 With every horizon the kiosk gets a bundle signed with Ed25519: the venue's opening periods for
 the next 7 days with its time zone, the zone's programme version, its volume, and the **offline

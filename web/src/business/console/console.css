@@ -42,7 +42,7 @@
 .hq-card-head { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
 .hq-card-zones { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); }
 
-@media (max-width: 1023px) { .hq-layout { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 1024px) { .hq-layout { grid-template-columns: minmax(0, 1fr); } }
 
 /* Wall mode: one type step up, 7:1 primary text (ink on bg), nothing within 5% of the edges. */
 .hq-wall { max-width: none; padding: 5dvh 5vw; color: var(--text); background: var(--surface-base); }

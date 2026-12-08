@@ -31,7 +31,7 @@ export function otherTabNote(playback: Playback, onPlayHere: () => void): ReactN
  * shell stays under the file-length cap. With cloud.page_layout on they are one stack, most
  * pressing first, with one open at a time (NoticeStack.tsx). */
 /** See progress: the chip grows into the import card on More > This device where page transitions
- * run (T-20261125-7a7a); anywhere else the page simply changes. */
+ * run; anywhere else the page simply changes. */
 export function openImportCard(chip?: Element) {
   if (chip?.isConnected && sceneTransitionsSupported() && sceneTransitionsWanted()) navigate('/workshop', { share: [[chip, 'import-card']] });
   else navigate('/workshop');

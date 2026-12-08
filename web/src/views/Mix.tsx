@@ -1,3 +1,6 @@
+import { pairKey } from '../ids';
+import { countOf } from '../ui/format';
+import { errorText } from '../errors';
 import { flagOn } from '../flags';
 import { DragEvent, FormEvent, KeyboardEvent, memo, PointerEvent, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ApiError, DraftList, MixData, MixItem, Suggestion } from '../api';
@@ -142,7 +145,7 @@ function MixView(props: ViewProps) {
   const [name, setName] = useState(mixName);
   const [dragOver, setDragOver] = useState<string | null>(null);
   const [dragFrom, setDragFrom] = useState<string | null>(null);
-  // SF-0243-02: the song whose move is on its way to the server (shown as moving, not yet moved)
+  // The song whose move is on its way to the server (shown as moving, not yet moved)
   const [movingKey, setMovingKey] = useState<string | null>(null);
   // CI-0173-02: while a song is carried over another, mark the transitions that drop would replace
   const dropPreview = useMemo(() => {
@@ -365,7 +368,7 @@ function MixView(props: ViewProps) {
       setMixData(await post<MixData>(at('/mix/songs'), { song_id: song.song_id, position }, guard));
     } catch (error) {
       if (error instanceof ApiError && error.code === 'mix_changed') refreshMix();
-      setProblem((error as Error).message);
+      setProblem(errorText(error));
       return;
     }
     setAdding(null);
@@ -430,7 +433,7 @@ function MixView(props: ViewProps) {
       if (error instanceof ApiError && error.code === 'mix_changed') refreshMix();
       throw error;
     }
-    setProblem((error as Error).message);
+    setProblem(errorText(error));
     refreshMix();
   };
 
@@ -453,7 +456,7 @@ function MixView(props: ViewProps) {
       focusAfter.current = null;
       if (how === 'up' || how === 'down') throw error;
       // the row goes back where it was, because nothing actually moved
-      setProblem((error as Error).message);
+      setProblem(errorText(error));
       refreshMix();
     } finally {
       moving.current = false;
@@ -527,7 +530,7 @@ function MixView(props: ViewProps) {
 
   const renderAll = async () => {
     setMixData(await post<MixData>(at('/mix/render'), undefined, guard));
-    notify(`Rendering ${waiting} seam${waiting === 1 ? '' : 's'}, in order, ahead of everything else.`);
+    notify(`Rendering ${countOf(waiting, 'seam')}, in order, ahead of everything else.`);
   };
 
   // MI-0138-08: Save copy says Saving at once, and the form only closes once the draft exists
@@ -545,7 +548,7 @@ function MixView(props: ViewProps) {
       setNaming(false);
       notify(analysisAvailable ? `Saved a copy as a draft: ${made.name}. It’s in My Mixes.` : `Saved a copy: ${made.name}. It’s in My Mixes.`);
     } catch (error) {
-      setProblem((error as Error).message);
+      setProblem(errorText(error));
     } finally {
       savingCopyNow.current = false;
       setSavingCopy(false);
@@ -792,8 +795,8 @@ function MixView(props: ViewProps) {
   const reviewNotice = (
     <RenderReviewNotice
       review={props.renderReview}
-      onPreviewAffected={(pairKey) => {
-        const idx = mix.findIndex((item, i) => i > 0 && `${mix[i - 1].song_id}>${item.song_id}` === pairKey);
+      onPreviewAffected={(affected) => {
+        const idx = mix.findIndex((item, i) => i > 0 && pairKey(mix[i - 1].song_id, item.song_id) === affected);
         if (idx > 0) { setInspectorTab('listen'); setHearNow(true); selectSeamAt(idx); }
       }}
       onDismiss={() => {

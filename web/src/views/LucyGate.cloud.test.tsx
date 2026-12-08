@@ -1,3 +1,4 @@
+import type { Request } from '../api';
 import { render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { setLucyTransport } from '../lucy/client';
@@ -8,7 +9,6 @@ import { ProviderNote } from './LucyGate';
 // Lucy is answering offers no "Change": there is nothing there to change. Local mode keeps it,
 // because a person on their own key really can change the AI service.
 
-type Request = <T>(path: string, init?: RequestInit) => Promise<T>;
 
 const status = (kind: 'builtin' | 'anthropic', label: string): LucyStatus => ({
   enabled: true,

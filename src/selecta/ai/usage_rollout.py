@@ -53,10 +53,6 @@ def next_month_start(now: float, time_zone: str | None, *, notice_days: int = NO
     return dt.datetime(year, month, 1, tzinfo=zone).timestamp()
 
 
-def _changed(conn: Connection, statement) -> bool:
-    return conn.execute(statement.returning(_state.c.id)).first() is not None
-
-
 def schedule(conn: Connection, rules: usage_mode.Rules | None, now: float, *,
              limit: int = 500) -> int:
     """Give granted workspaces with no switch time one. Returns how many were set."""
@@ -68,7 +64,7 @@ def schedule(conn: Connection, rules: usage_mode.Rules | None, now: float, *,
     for row in rows:
         if not usage_mode.granted(conn, row.workspace_id, rules, now):
             continue
-        done += _changed(conn, sa.update(_state).where(
+        done += usage_units.state_changed(conn, sa.update(_state).where(
             _state.c.workspace_id == row.workspace_id, _state.c.cutover_at.is_(None),
         ).values(
             cutover_at=next_month_start(now, row.time_zone),
@@ -84,7 +80,7 @@ def _open_fresh(conn: Connection, workspace_id: str, now: float) -> bool:
         return False
     anchor = windows.Anchor(row.time_zone, row.anchor_weekday, row.anchor_hour)
     _start, end = windows.week_bounds(anchor, now)
-    return _changed(conn, sa.update(_state).where(
+    return usage_units.state_changed(conn, sa.update(_state).where(
         _state.c.workspace_id == workspace_id, _state.c.enforced_since.is_(None),
     ).values(
         enforced_since=now, week_seq=_state.c.week_seq + 1, week_started_at=now,
@@ -122,7 +118,7 @@ def withdraw(conn: Connection, rules: usage_mode.Rules | None, now: float, *,
     for row in rows:
         if usage_mode.granted(conn, row.workspace_id, rules, now):
             continue
-        done += _changed(conn, sa.update(_state).where(
+        done += usage_units.state_changed(conn, sa.update(_state).where(
             _state.c.workspace_id == row.workspace_id, _state.c.cutover_at.is_not(None),
         ).values(cutover_at=None, enforced_since=None, notice_sent_at=None, updated_at=now))
     return done
@@ -143,7 +139,7 @@ def switch_now(conn: Connection, workspace_id: str, now: float) -> float:
 
 def cancel(conn: Connection, workspace_id: str, now: float) -> bool:
     """Take one workspace's switch away; it is back on turns with its month's counts."""
-    return _changed(conn, sa.update(_state).where(
+    return usage_units.state_changed(conn, sa.update(_state).where(
         _state.c.workspace_id == workspace_id, _state.c.cutover_at.is_not(None),
     ).values(cutover_at=None, enforced_since=None, notice_sent_at=None, updated_at=now))
 
@@ -191,7 +187,7 @@ def due_notices(conn: Connection, now: float, *, limit: int = 200) -> list[Notic
 def mark_noticed(conn: Connection, workspace_id: str, now: float) -> bool:
     """Record that the workspace was told of the switch ahead of it. True for the one caller
     that wins; False when it was already told or has no switch ahead."""
-    return _changed(conn, sa.update(_state).where(
+    return usage_units.state_changed(conn, sa.update(_state).where(
         _state.c.workspace_id == workspace_id, _state.c.notice_sent_at.is_(None),
         _state.c.cutover_at.is_not(None), _state.c.cutover_at > now,
     ).values(notice_sent_at=now))
@@ -200,7 +196,7 @@ def mark_noticed(conn: Connection, workspace_id: str, now: float) -> bool:
 def unmark_noticed(conn: Connection, workspace_id: str, marked_at: float) -> bool:
     """Take back the record made at `marked_at`, for a send the provider could not take yet, so
     the next run tries again. It never clears a record another run made."""
-    return _changed(conn, sa.update(_state).where(
+    return usage_units.state_changed(conn, sa.update(_state).where(
         _state.c.workspace_id == workspace_id, _state.c.notice_sent_at == marked_at,
     ).values(notice_sent_at=None))
 

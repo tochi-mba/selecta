@@ -35,11 +35,11 @@ const SAMPLE_MAX = 24;
 /** Gap between sample checks, so the background check never competes with the page. */
 const SAMPLE_GAP_MS = 400;
 
-export const FACTS_VERSION = 'facts-v1';
+const FACTS_VERSION = 'facts-v1';
 /** Waveform peaks as `dsp/waveform.ts` draws them (400 bins). */
 export const WAVEFORM_VERSION = 'waveform-v1-400';
 
-export type Identified = {
+type Identified = {
   sha: string; how: HashHow; ms: number; bytesRead: number;
   /** `library.audio_identity`: the file's audio id, null for a file that has none, absent when
    * it wasn't asked for or isn't known from bytes in hand. */
@@ -47,7 +47,7 @@ export type Identified = {
 };
 
 /** The audio id rules' version (docs/engineering/audio-identity.md); kept beside the file hash. */
-export const AUDIO_ID_VERSION = 'a1';
+const AUDIO_ID_VERSION = 'a1';
 type AudioRecord = { audio_id: string | null };
 
 export type ImportReuse = {

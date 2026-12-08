@@ -1,4 +1,4 @@
-"""Deferred delivery: presses made while the speaker is offline (ADR-0461, BF-0461-04).
+"""Deferred delivery: presses made while the speaker is offline (ADR-0461).
 
 A speaker whose lease has lapsed may still be playing from what it has, or may be dead. A press
 for it (play, pause, skip, seek, volume, programme) is no longer applied to the server session

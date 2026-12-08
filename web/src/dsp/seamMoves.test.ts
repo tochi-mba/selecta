@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buildGraph } from '../engine/graph';
 import { createScheduler, LoadedTrack, SeamProvider } from '../engine/scheduler';
 import { createEngineStore } from '../engine/state';
-import { bufferOfSeconds, FakeAudioContext, FakeAudioParam, FakeNode, manualTimers, settle } from '../engine/testAudio';
+import { bufferOfSeconds, FakeAudioContext, FakeAudioParam, FakeNode, manualTimers, settle } from '../test/audio';
 import { lowpassSection } from './render/filters';
 import {
   applyMoves, applyRate, biquadMagnitude, brakeSpeed, MIN_RATE, BUTTERWORTH_Q, BUTTERWORTH_Q_DB, canMakeMoves, HIGH_SPLIT_HZ, liveBandMagnitude, LOW_SPLIT_HZ, makeMovesChain,

@@ -1,3 +1,4 @@
+import { changes } from '../store';
 import { flagOn, onFlagsChange, type FlagId } from '../flags';
 import { onPrefsChange, prefs } from '../state/prefs';
 
@@ -106,14 +107,11 @@ export function feelParts(): FeelPart[] {
   return PARTS.filter(feelOn);
 }
 
-const listeners = new Set<() => void>();
+const listeners = changes();
 
 /** Told whenever the set of parts changes. Returns a way to stop being told. */
 export function onFeelChange(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
+  return listeners.subscribe(listener);
 }
 
 let written = '';
@@ -125,7 +123,7 @@ function write() {
   written = next;
   if (next) document.documentElement.dataset.feel = next;
   else delete document.documentElement.dataset.feel;
-  for (const listener of listeners) listener();
+  listeners.emit();
 }
 
 let started = 0;

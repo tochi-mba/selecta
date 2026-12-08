@@ -3,7 +3,7 @@
 Only SQLite (the dev stack's Cloud API) has one lock for the whole database: a write waits up to
 its busy timeout (`persistence.make_engine`, 30 s) for the writer ahead of it and then fails
 with `database is locked`. During a folder import with two browsers signed in that happened 66
-times in a few minutes (T-20261125-6696), each a 500 with a traceback. It is a wait, not a
+times in a few minutes, each a 500 with a traceback. It is a wait, not a
 fault: the answer is 503 with `Retry-After`, which the import's own retry (`web/src/media/
 journalledImport.ts`, any 5xx) and every other caller treat as "try again shortly", and the log
 says so in one line a minute. PostgreSQL locks rows, never the database, so it never raises this.

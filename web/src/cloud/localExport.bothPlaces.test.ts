@@ -9,7 +9,7 @@ import { NOT_IN_CLOUD, ownCloudCopies } from './cloudFileExport';
 import type { CatalogueSong } from './deviceMusicRequest';
 import { groupVersions } from './songVersions';
 
-// Phase 4, every account's since T-20261126-73f9: a mix with songs on this device and in the
+// For every account: a mix with songs on this device and in the
 // cloud library saves as a file here, reading the cloud songs to this device through the player's
 // resolver; a song only on another device is left out by name; and a mix whose every song is in
 // the cloud library is offered "Make the file in your cloud library".

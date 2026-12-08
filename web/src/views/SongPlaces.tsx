@@ -1,10 +1,12 @@
+import { sizeWords } from '../ui/amounts';
 import { useContext } from 'react';
 import type { LibrarySong } from '../api';
 import { cloudOnlyOpen } from '../cloud/musicHomes';
+import { clock } from '../lib';
 import { HolderContext, type MusicHolder } from '../devices/controller';
 import { Action } from '../ui/controls';
 import { relativeTime } from '../ui/format';
-import { isKeptNowhere, LibraryPlacesContext, RemoveFromCloud, RemoveFromLibrary, sizeWords, type LibraryPlacesChrome } from './LibraryPlaces';
+import { isKeptNowhere, LibraryPlacesContext, RemoveFromCloud, RemoveFromLibrary, type LibraryPlacesChrome } from './LibraryPlaces';
 
 // ADR-0475 I90: a song's details on a device that is one of several say where its file lives
 // (this device, each open device, each closed one and when it was last open), list its versions
@@ -64,7 +66,7 @@ function Versions({ song }: { song: LibrarySong }) {
       <h3>Versions</h3>
       <ul className="song-versions">
         {versions.map((version) => (
-          <li key={version.id}>{version.format?.toUpperCase() ?? 'File'}, {Math.floor(version.length / 60)}:{String(Math.round(version.length % 60)).padStart(2, '0')}{version.here ? ', on this device' : ''}{version.primary ? ' (the one mixes use)' : ''}</li>
+          <li key={version.id}>{version.format?.toUpperCase() ?? 'File'}, {clock(version.length)}{version.here ? ', on this device' : ''}{version.primary ? ' (the one mixes use)' : ''}</li>
         ))}
       </ul>
     </>
@@ -133,7 +135,7 @@ function KeptPlaces({ song, chrome, holder, onPlayNext, onChanged, notify }: {
           </div>
         </div>
       )}
-      {/* Phase 6 (cloud.move_to_cloud): uploading this song from this device goes here */}
+      {/* cloud.move_to_cloud: uploading this song from this device goes here */}
       {chrome.uploadActions?.(song)}
       <PlayNext song={song} holder={holder} places={places.other} onPlayNext={onPlayNext} />
     </section>

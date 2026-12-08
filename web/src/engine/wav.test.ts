@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FakeAudioBuffer } from './testAudio';
+import { FakeAudioBuffer } from '../test/audio';
 import { encodeWav, encodeWavSliced, flacSupported, validateWav, WavCancelled } from './wav';
 
 const filled = (seconds: number, value: number, channels = 2, sampleRate = 44100) => {

@@ -2,7 +2,7 @@ import { ReactNode, useEffect, useRef, useState } from 'react';
 import { pushHistoryMark } from '../router';
 import { Sheet } from '../ui/controls';
 
-export type Detent = 'half' | 'full' | 'fit';
+type Detent = 'half' | 'full' | 'fit';
 
 /** The sheets open now, newest last. One history entry stands for all of them, so Back closes them
  * and stays in the editor, and closing them any other way takes that entry back. The entry is only

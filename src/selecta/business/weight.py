@@ -1,4 +1,4 @@
-"""Opening-hours processing weight for business zones (ADR-0448 BZ-0448-04).
+"""Opening-hours processing weight for business zones (ADR-0448).
 
 The scheduler (ADR-0395) shares a lane by account weight, read from `PolicyConfig.tier_weights`
 by tier name. This module adds two tier names without touching the scheduler:

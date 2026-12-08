@@ -1,4 +1,4 @@
-/** Scripted seam windows: bounded ahead-of-time seam schedules (ADR-0459, BF-0459-04).
+/** Scripted seam windows: bounded ahead-of-time seam schedules (ADR-0459).
  *
  * Given two tracks' beat grids, tempo estimates and a seam spec, produce the timed event list
  * the engine's scheduler consumes. The honesty rules from the ADR are enforced here, not left
@@ -36,7 +36,7 @@ export const MAX_WINDOW_SECONDS = 32;
 /** Below this tempo confidence a beatmatched seam is refused in favour of a fade. */
 export const MIN_BEATMATCH_CONFIDENCE = 0.5;
 /** The default beatmatched crossfade length when the spec names none. */
-export const DEFAULT_WINDOW_SECONDS = 8;
+const DEFAULT_WINDOW_SECONDS = 8;
 /** How many gain points each deck's fade is described with in the schedule. */
 export const SCHEDULE_CURVE_STEPS = 48;
 
@@ -135,7 +135,7 @@ export interface SeamSchedule {
 
 /** The studio's loop for one seam (dsp/render/seamMaker.ts): the move it played, whether that
  * passed its checks, and each option it tried or stepped over, with the checks that failed. */
-export interface StudioNote {
+interface StudioNote {
   move: string;
   passed: boolean;
   nearMiss: boolean;

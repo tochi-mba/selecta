@@ -22,14 +22,14 @@ import type { ChordAudition } from './deviceMusicDiscoveries';
  *
  * Each step is made once into a short WAV and played by the page's one audio element. */
 
-export const AUDITION_RATE = 32_000;
+const AUDITION_RATE = 32_000;
 const NOTES = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
 const MAJOR = [0, 4, 7];
 const MINOR = [0, 3, 7];
 const GUIDE_UNDER_SONG = 0.28;
 const GUIDE_ALONE = 0.8;
 
-export type ChordStep = { key: 'chords' | 'a' | 'b' | 'both'; label: string };
+type ChordStep = { key: 'chords' | 'a' | 'b' | 'both'; label: string };
 
 /** The steps a chord match has, in order. "Both at once" only where the browser can make it, so
  * it is listed once the match's numbers have arrived (`plan`) and say it can. */
@@ -44,7 +44,7 @@ export function chordSteps(plan: ChordAudition | null, titles: { a: string; b: s
 }
 
 /** Whether both at once is made for a match in two keys, the second moved to the first's key. */
-export const bothKeysOn = (): boolean => flagListed('cloud.harmonic_both_keys');
+const bothKeysOn = (): boolean => flagListed('cloud.harmonic_both_keys');
 
 /** How much the second stretch is sped up to fit the first, when both at once can be made. */
 export function bothTempo(plan: ChordAudition): number | null {

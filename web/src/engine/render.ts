@@ -8,7 +8,7 @@ import { SEAM_FADE } from './scheduler';
 import { editBetween, editMemory, type EditsProvider } from './schedulerEdits';
 import type { PcmChunk } from './wav';
 
-/** Offline render for local export (ADR-0457, BF-0457-06; behind cloud.local_export at the
+/** Offline render for local export (ADR-0457; behind cloud.local_export at the
  * caller).
  *
  * The mix renders in chunks, each its own OfflineAudioContext, so a long set reports progress
@@ -20,12 +20,12 @@ import type { PcmChunk } from './wav';
  * Inside a chunk the limiter runs in blocks of about two seconds with the same overlap, yielding to
  * the page and checking for a cancel between blocks, so a long export never freezes the page.
  *
- * With `joins` and `level` (T-20261126-96d3), the mix is written the way the browser plays it: each
+ * With `joins` and `level`, the mix is written the way the browser plays it: each
  * song at its own level, and a boundary that has a transition made ahead plays native A, the clip
  * and native B, joined exactly as the scheduler joins them (renderedSeam.ts renderedJoins, checked
  * by renderedProblem first). A boundary without one, or whose clip does not fit, plays the fallback
  * fade playback plays there (scheduler.ts `fadeInto`): B from its first sample FALLBACK_FADE_SECONDS
- * before A ends, both equal-power (T-20261204-d395; it was the short crossfade, so the file ran
+ * before A ends, both equal-power (it was the short crossfade, so the file ran
  * three seconds longer at each such boundary than the mix as heard).
  *
  * With `edits` (planner.song_edits), each song with a way out plays the edit playback plays: asked
@@ -261,7 +261,7 @@ async function renderInside(options: RenderOptions): Promise<RenderResult> {
   };
 
   /** The clip from `from` into the next song, joined as the scheduler joins it (`clipFits` first). */
-  const joinWith = (from: Placed, buffer: AudioBuffer, level: number, clip: RenderedClip): { clip: Placed; next: Omit<Placed, 'end' | 'index' | 'buffer'> } => {
+  const joinWith = (from: Placed, level: number, clip: RenderedClip): { clip: Placed; next: Omit<Placed, 'end' | 'index' | 'buffer'> } => {
     const joins = renderedJoins(from.start - from.offset + (from.shift ?? 0), clip);
     const fromEnd = from.start + from.buffer.duration - from.offset;
     from.end = Math.min(fromEnd, joins.aStopAt);
@@ -293,7 +293,7 @@ async function renderInside(options: RenderOptions): Promise<RenderResult> {
     }
     const fits = from && clipFits(from, buffer, level, clip) ? clip : null;
     if (from) await editSong(from, fits);
-    const joined = from && fits ? joinWith(from, buffer, level, fits) : null;
+    const joined = from && fits ? joinWith(from, level, fits) : null;
     let placed: Placed;
     if (joined) {
       held.push(joined.clip);

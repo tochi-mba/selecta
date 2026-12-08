@@ -1,6 +1,6 @@
 /** A whole song's facts, measured in the browser the way the Desktop measures them
  * (`analysis/pipeline.py::analyse_audio` and what `analyse_song` stores). Device studio,
- * ADR-0479 phase 5; the recipe and its measured agreement are docs/engineering/device-analysis.md.
+ * ADR-0479; the recipe and its measured agreement are docs/engineering/device-analysis.md.
  *
  * The steps, as in Python: fold to mono, resample to 22,050 Hz, take the onset envelope, build
  * the beat grid from the beat source's beats, extract the bar features, key the averaged chroma,
@@ -23,11 +23,11 @@ import { pyloudnormIntegrated, samplePeakDecibels } from './songLoudness';
 
 export { DEVICE_ANALYSIS_IMPLEMENTATION, PYTHON_ANALYSIS_VERSION };
 /** Bins in the whole-song waveform strip (`features.PEAK_BINS`). */
-export const PEAK_BINS = 1600;
+const PEAK_BINS = 1600;
 
 /** The `analysis` row, as `pipeline.analyse_song` writes it, the key being the chroma key Python
  * falls back to (`key.chroma_key_edma`), with its confidence. */
-export interface AnalysisRow {
+interface AnalysisRow {
   bpm: number;
   constant_tempo: 0 | 1;
   grid_confidence: number;
@@ -45,7 +45,7 @@ export interface AnalysisRow {
 
 /** The named arrays. The planner reads the first seven (`song.SONG_ARRAYS`), in the account's
  * wire types; the raw beats and the waveform stay on this device. */
-export interface SongArrays {
+interface SongArrays {
   beats: Float64Array;
   bar_starts: Int32Array;
   energy_bars: Float32Array;
@@ -97,7 +97,7 @@ export interface SongDetail {
 }
 
 /** `audio.to_mono`: the channels' mean, summed in float32 as numpy sums them. */
-export function toMono(channels: Float32Array[]): Float32Array {
+function toMono(channels: Float32Array[]): Float32Array {
   if (channels.length === 1) return Float32Array.from(channels[0]);
   const length = channels[0].length;
   const mono = new Float32Array(length);
@@ -110,7 +110,7 @@ export function toMono(channels: Float32Array[]): Float32Array {
 }
 
 /** `features.waveform_peaks`: the RMS of 1600 equal slices, scaled to 0..255. */
-export function waveformPeaks(mono: Float32Array, bins = PEAK_BINS): Uint8Array {
+function waveformPeaks(mono: Float32Array, bins = PEAK_BINS): Uint8Array {
   const step = Math.max(1, Math.floor(mono.length / bins));
   const usable = mono.length >= step * bins ? step * bins : mono.length;
   const count = Math.floor(usable / step);

@@ -89,11 +89,10 @@ test('the local-first shell destinations pass WCAG AA at 320 px and desktop, bot
   expect(found).toEqual([]);
 });
 
-test('the local-first shell is usable by keyboard alone: visible focus, the account menu opens, the cutover note dismisses', async ({ page, request }) => {
+test('the local-first shell is usable by keyboard alone: visible focus, and the account menu opens', async ({ page, request }) => {
   await localFirst(page, request, listener('bf-keys'));
   await page.goto('/listen');
-  const note = page.getByRole('region', { name: 'Nothing has changed for you' });
-  await expect(note).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
   expect(await tabTo(page, /^Library$/)).toEqual([]);
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { level: 1, name: 'Library' })).toBeVisible();
@@ -107,11 +106,6 @@ test('the local-first shell is usable by keyboard alone: visible focus, the acco
   await page.keyboard.press('Escape');
   await expect(places).toHaveCount(0);
   await expect(opener).toBeFocused();
-
-  // The cutover note's buttons are named and it goes away from the keyboard.
-  await note.getByRole('button', { name: 'Got it' }).focus();
-  await page.keyboard.press('Enter');
-  await expect(note).toHaveCount(0);
 });
 
 test('the Library with the hosted media grant revoked passes WCAG AA, both themes, 320 px', async ({ page, request }) => {

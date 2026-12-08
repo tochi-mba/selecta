@@ -1,3 +1,4 @@
+import { errorText } from './errors';
 import { fetchBytes, MixItem, post, SeamState } from './api';
 import { mainPlayerTouched, stopPreviewsOnly } from './audio/focus';
 import { handoffWatcher, noteHandoffHeard, pageOnScreen } from './audio/handoffHeard';
@@ -54,7 +55,7 @@ const RESTART_WITHIN = 4;
 const SOUND_KEY = 'selecta.sound';
 const WAKE_WAIT_MS = 3000;
 /** Play waits this long for a song's audio before it says so and lets Play ask again. */
-export const FIRST_SONG_WAIT_MS = 45_000;
+const FIRST_SONG_WAIT_MS = 45_000;
 const SEAM_POLL_FIRST = 1000;
 const SEAM_POLL_MOST = 5000;
 const SEAM_POLL_NEAR_END = 30;
@@ -320,7 +321,7 @@ export class SetPlayer {
 
   private update(changes: Partial<NowState>) {
     this.state = { ...this.state, ...changes };
-    // read only: says a hand-over played to its end here, on screen, once it has (T-20261125-ebda)
+    // read only: says a hand-over played to its end here, on screen, once it has
     this.heardWatch({ phase: this.state.phase, position: this.state.position, inSeam: this.state.inSeam, songId: this.current?.songId, seamKey: this.state.lastSeamKey }, pageOnScreen());
     this.onChange(this.state);
   }
@@ -467,7 +468,7 @@ export class SetPlayer {
       })]);
     } catch (error) {
       if (generation !== this.playGeneration) return;
-      this.update({ phase: 'idle', notice: (error as Error).message });
+      this.update({ phase: 'idle', notice: errorText(error) });
       return;
     } finally {
       window.clearTimeout(slow);

@@ -8,19 +8,24 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
-import time
-from types import SimpleNamespace
 
 import pytest
 import sqlalchemy as sa
-from fastapi import FastAPI, Request
-from fastapi.testclient import TestClient
-from test_cloud_billing_fakes import (
+from support.cloud_billing_api import (
+    ACCEPTED,
+    CONSENT,
+    ORIGIN,
+    checkout,
+    fixture_client,  # noqa: F401
+    fixture_stripe,  # noqa: F401
+    portal,
+    post_event,
+    rows,
+    with_customer,
+)
+from support.cloud_billing_fakes import (
     PRICES_JSON,
-    WEBHOOK_SECRET,
-    FakeStripe,
     event,
-    sign,
     subscription,
 )
 
@@ -34,88 +39,8 @@ from selecta.billing.stripe_sync import (
 )
 from selecta.billing.stripe_sync import snapshot_from_subscription as decide
 from selecta.billing.webhooks import TOLERANCE_SECONDS
-from selecta.identity.tokens import Claims
 from selecta.persistence import transaction
 from selecta.usage.schema import quota_state
-
-ORIGIN = "https://app.test"
-CONSENT = "uk-terms-2026-11"
-ACCEPTED = {
-    "plan": "standard", "interval": "month", "consent_version": CONSENT,
-    "accepted_terms": True, "requested_immediate_access": True,
-    "acknowledged_cancellation_right": True,
-}
-
-
-class BillingStripe(FakeStripe):
-    """FakeStripe plus the session calls the routes make."""
-
-    def __init__(self) -> None:
-        super().__init__()
-        self.posts: list[tuple[str, dict]] = []
-        self.made_with: list[tuple[str, str | None]] = []
-
-    def __call__(self, key: str, api_version: str | None = None) -> BillingStripe:
-        self.made_with.append((key, api_version))
-        return self
-
-    def create_customer(self, **fields):
-        self._call("create_customer", fields["workspace_id"])
-        self.posts.append(("customer", fields))
-        return {"id": "cus_new", "object": "customer"}
-
-    def create_checkout_session(self, **fields):
-        self._call("create_checkout_session", fields["price_id"])
-        self.posts.append(("checkout", fields))
-        return {"id": "cs_new", "url": "https://checkout.stripe.com/c/pay/cs_new"}
-
-    def create_portal_session(self, **fields):
-        self._call("create_portal_session", fields["customer_id"])
-        self.posts.append(("portal", fields))
-        return {"id": "bps_new", "url": "https://billing.stripe.com/p/session/bps_new"}
-
-
-@pytest.fixture
-def stripe(monkeypatch) -> BillingStripe:
-    fake = BillingStripe()
-    monkeypatch.setattr(billing_api, "HttpStripeClient", fake)
-    monkeypatch.setenv("SELECTA_STRIPE_SECRET_KEY", "sk_test_routes")
-    monkeypatch.setenv("SELECTA_STRIPE_API_VERSION", "2026-10-01")
-    monkeypatch.setenv("SELECTA_STRIPE_PRICES", PRICES_JSON)
-    monkeypatch.setenv("SELECTA_STRIPE_WEBHOOK_SECRETS", f" whsec_old , {WEBHOOK_SECRET} ,")
-    monkeypatch.setenv("SELECTA_CHECKOUT_CONSENT_VERSION", CONSENT)
-    monkeypatch.setenv("SELECTA_IP_HASH_KEY", "pepper")
-    return fake
-
-
-@pytest.fixture
-def client(cloud_engine):
-    owner = SimpleNamespace(workspace=SimpleNamespace(id="w1"),
-                            user=SimpleNamespace(id="u1", email="owner@example.com"),
-                            can=lambda action: True)
-    app = FastAPI()
-
-    def current_claims(request: Request) -> Claims:
-        return Claims(subject="auth0|owner", issued_at=1, expires_at=2, email="owner@example.com",
-                      email_verified=True)
-
-    billing_api.install_routes(
-        app, engine=cloud_engine, allowed_origins=(ORIGIN,), current_claims=current_claims,
-        principal_for=lambda engine, claims, workspace_id: owner,
-    )
-    with TestClient(app) as test_client:
-        yield test_client
-
-
-def checkout(client, body=None, key="retry-1"):
-    sent = {"Origin": ORIGIN, "Idempotency-Key": key}
-    return client.post("/api/billing/checkout", json=body or ACCEPTED, headers=sent)
-
-
-def rows(engine, table):
-    with transaction(engine) as conn:
-        return [dict(row) for row in conn.execute(sa.select(table)).mappings()]
-
 
 # Checkout ---------------------------------------------------------------------------------
 
@@ -311,19 +236,6 @@ def test_checkout_needs_a_known_plan_and_an_idempotency_key(client, stripe):
 # Portal ----------------------------------------------------------------------------------
 
 
-def with_customer(engine):
-    with transaction(engine) as conn:
-        conn.execute(sa.insert(stripe_customers).values(
-            workspace_id="w1", stripe_customer_id="cus_w1", created_at=1.0))
-
-
-def portal(client, body=None, origin=ORIGIN):
-    headers = {"Idempotency-Key": "portal-1"}
-    if origin:
-        headers["Origin"] = origin
-    return client.post("/api/billing/portal", json=body or {}, headers=headers)
-
-
 def test_the_portal_opens_for_the_workspaces_customer(client, stripe, cloud_engine):
     with_customer(cloud_engine)
 
@@ -372,13 +284,6 @@ def test_a_stripe_outage_on_the_portal_is_a_temporary_failure(client, stripe, cl
 
 
 # The webhook endpoint --------------------------------------------------------------------------
-
-
-def post_event(client, evt, *, secret=WEBHOOK_SECRET, now=None):
-    raw = json.dumps(evt).encode()
-    timestamp = int(now if now is not None else time.time())
-    return client.post("/api/webhooks/stripe", content=raw,
-                       headers={"Stripe-Signature": sign(raw, secret, timestamp)})
 
 
 def test_a_signed_event_is_stored_once_and_processed_by_re_fetching(client, stripe,

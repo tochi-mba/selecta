@@ -1,3 +1,4 @@
+import { readLocal, writeLocal } from '../storage';
 import { PROMPT_WAIT_MS, withTimeout } from '../media/withTimeout';
 import { importSnapshot, subscribeImport } from './importSession';
 
@@ -15,7 +16,7 @@ import { importSnapshot, subscribeImport } from './importSession';
  * - `unsupported`: this browser has no way to ask. */
 export type PersistState = 'granted' | 'not_granted' | 'refused' | 'unsupported';
 
-export type PersistStorage = { persist?: () => Promise<boolean>; persisted?: () => Promise<boolean> } | undefined;
+type PersistStorage = { persist?: () => Promise<boolean>; persisted?: () => Promise<boolean> } | undefined;
 
 const ASKED_KEY = 'selecta.persist.asked';
 const listeners = new Set<(state: PersistState) => void>();
@@ -59,8 +60,8 @@ export function subscribePersist(listener: (state: PersistState) => void): () =>
 type Marker = { get(key: string): string | null; set(key: string, value: string): void };
 
 const localMarker: Marker = {
-  get: (key) => { try { return localStorage.getItem(key); } catch { return null; } },
-  set: (key, value) => { try { localStorage.setItem(key, value); } catch { /* no storage: it may ask again next visit */ } },
+  get: (key) => { return readLocal(key); },
+  set: (key, value) => { writeLocal(key, value); },
 };
 
 /** Asks once, when the first import that registered songs finishes. Firefox shows a question for

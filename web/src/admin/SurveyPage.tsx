@@ -1,3 +1,5 @@
+import { errorText } from '../errors';
+import type { Feeling } from '../cloud/survey/mustHave';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { countOf } from '../ui/format';
 import { AdminError } from './adminApi';
@@ -17,7 +19,6 @@ import { AdminTable, Badge, Empty, Problem, Section, Skeleton, Time, words } fro
 // one line saying why the words are not shown. No account is ever named here. Read only: nothing
 // on this page changes anything.
 
-export type Feeling = 'very_disappointed' | 'somewhat_disappointed' | 'not_disappointed' | 'no_longer_use';
 export type Summary = {
   answered: number; still_using: number; counts: Record<Feeling, number>;
   share_very: number | null; share_very_of_all: number | null; meets_bar: boolean; enough_answers: boolean; label?: string;
@@ -141,7 +142,7 @@ function Wrote({ group, plan, count, planName }: { group: (typeof GROUPS)[number
       setAnswers((had) => (offset === 0 ? page.answers : [...had, ...page.answers]));
       setTotal(page.total); setNext(page.next_offset);
     } catch (problem) {
-      if (mine === latest.current) setError(problem instanceof AdminError ? problem.message : (problem as Error).message);
+      if (mine === latest.current) setError(problem instanceof AdminError ? problem.message : errorText(problem));
     } finally { if (mine === latest.current) setBusy(false); }
   }, [api, group.id, plan]);
   useEffect(() => { if (open && total === null) void load(0); }, [open, total, load]);

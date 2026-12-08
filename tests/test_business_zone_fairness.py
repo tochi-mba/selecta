@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from test_cloud_jobs_support import make_store, worker
+from support.cloud_jobs import make_store, worker
 
 from selecta.scheduling import policy
 from selecta.work.enqueue import JobSpec

@@ -6,6 +6,7 @@ in `music_override` always wins and survives a rescan.
 
 from __future__ import annotations
 
+import logging
 import os
 import re
 import sqlite3
@@ -23,6 +24,8 @@ from selecta import db, longpaths
 from selecta.engine_store import library_rows, library_writes
 from selecta.library import moved
 from selecta.planner_core.names import ARTIST_SPLIT
+
+log = logging.getLogger(__name__)
 
 AUDIO_EXTENSIONS = {".mp3", ".flac", ".m4a", ".aac", ".ogg", ".opus", ".wav", ".aiff", ".aif"}
 LOSSLESS_EXTENSIONS = {".flac", ".wav", ".aiff", ".aif"}
@@ -100,7 +103,8 @@ def read_file(path: Path) -> dict | None:
     """Read tags and stream info, or return None if the file can't be read as audio."""
     try:
         audio = mutagen.File(longpaths.os_path(path), easy=True)
-    except Exception:
+    except Exception:  # noqa: BLE001 - mutagen raises many kinds on a broken file: skip it
+        log.warning("skipped a file that does not read as audio", exc_info=True)
         return None
     if audio is None or audio.info is None:
         return None
@@ -509,7 +513,7 @@ def _scan(
             moved.carry(song, move)
             if moved.repoint(conn, song["path"], move):
                 moved_from.add(move.old)
-    # a re-tagged or replaced file keeps the person's choice too (T-20261126-05d1)
+    # a re-tagged or replaced file keeps the person's choice too
     chosen = _music_choices(conn, [song["path"] for song in songs if "id" not in song])
 
     for song in songs:
@@ -588,18 +592,10 @@ UNCHANGED = "\x00unchanged"
 
 def _music_choices(conn: sqlite3.Connection, paths: list[str]) -> dict[str, int]:
     """The person's music choice for files read again (their rows already exist by path)."""
-    found: dict[str, int] = {}
-    for start in range(0, len(paths), 500):
-        part = paths[start : start + 500]
-        marks = ",".join("?" for _ in part)
-        # S608: only `?` placeholders go into the text; the paths are bound
-        rows = conn.execute(
-            f"SELECT path, music_override FROM songs WHERE path IN ({marks}) "  # noqa: S608
-            "AND music_override IS NOT NULL",
-            part,
-        )
-        found.update({row[0]: int(row[1]) for row in rows})
-    return found
+    rows = moved.rows_where_in(
+        conn, "SELECT path, music_override FROM songs WHERE path IN ({marks}) "
+        "AND music_override IS NOT NULL", paths)
+    return {row[0]: int(row[1]) for row in rows}
 
 
 def _finish_through_store(

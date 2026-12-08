@@ -13,7 +13,9 @@ import threading
 import pytest
 import sqlalchemy as sa
 from cloud_party import ALICE, BOB, CAROL, auth
-from test_lucy_cloud import lucy, songs  # noqa: F401
+from support.lucy_cloud import (
+    fixture_lucy,  # noqa: F401
+    )
 
 from selecta import flags
 from selecta.ai import usage_mode, usage_rollout
@@ -116,7 +118,6 @@ def test_the_email_names_the_date_in_the_owners_zone_and_says_the_price_does_not
     assert "five-hour session" in message.text and "each week" in message.text
     assert "Standard" in message.text
     assert "https://app.example/account" in message.text
-    assert chr(0x2014) not in message.text + message.subject
     assert message.idempotency_key == lucy_usage_mail.key_for(PAID, SWITCH)
 
 
@@ -276,7 +277,7 @@ def test_two_task_runs_racing_send_one_email(postgres_engine, monkeypatch):
 # In the product ----------------------------------------------------------------------------------
 
 
-def test_the_settings_route_tells_free_and_paid_alike_of_a_switch_ahead(lucy):  # noqa: F811
+def test_the_settings_route_tells_free_and_paid_alike_of_a_switch_ahead(lucy):
     flags.use("+cloud.local_media +lucy.cloud_conversation +lucy.usage_shadow")
     granted = [lucy.workspaces[ALICE], lucy.workspaces[CAROL]]  # Premium and Free
     rule = Rule(RuleKind.WORKSPACES, {"ids": granted, "on": True})

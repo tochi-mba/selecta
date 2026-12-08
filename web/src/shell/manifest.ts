@@ -6,23 +6,23 @@ import { pathOf, type Route, type WorkshopTab } from '../router';
  * navigation, page titles, breadcrumbs and the command palette all read this, so they can't disagree.
  * The older addresses stay the real ones. `router.ts` holds the friendlier aliases. */
 
-export type DestinationId = 'listen' | 'explore' | 'mine' | 'library' | 'workspace';
+type DestinationId = 'listen' | 'explore' | 'mine' | 'library' | 'workspace';
 export type MoreDestinationId = 'account' | 'billing' | 'devices' | 'rooms' | 'workspace' | 'uploads' | 'listening_room';
 
 export type ShellMode = 'local' | 'cloud';
 /** A Cloud-only page in More, by its address. Local addresses stay `Route`s, untouched. */
-export type MoreRoute = { page: 'more'; id: MoreDestinationId };
+type MoreRoute = { page: 'more'; id: MoreDestinationId };
 /** Hosted Cloud's overview, its first page (`cloud.hosted_shell`). Local addresses never make it. */
-export type HomeRoute = { page: 'home' };
+type HomeRoute = { page: 'home' };
 /** Every page the shell can be on, in either mode. */
 export type ShellRoute = Route | MoreRoute | HomeRoute;
 /** The two independent Cloud grants the server decides per account (`experience` on /api/account). */
 export type Experience = { local_first: boolean; hosted: boolean };
 
-/** What a destination needs to be there at all (ADR-0462, BF-0462-01). Every part must hold.
+/** What a destination needs to be there at all (ADR-0462). Every part must hold.
  * `flag` is a registry flag id, `experience` one of the account's Cloud grants, `capability` a
  * measured device capability (the ADR-0460 probe), never a guess from the user agent. */
-export type DestinationRequirements = {
+type DestinationRequirements = {
   modes?: readonly ShellMode[];
   flag?: FlagId;
   /** At least one of these flags (Cloud only): how one destination serves both Cloud shells. */
@@ -72,7 +72,7 @@ export const MORE_DESTINATIONS: readonly MoreDestination[] = [
   { id: 'account', label: 'Account', path: '/account', about: 'Your sign-in, data and Lucy settings', requires: { modes: ['cloud'] } },
   { id: 'billing', label: 'Plan & billing', path: '/account/billing', about: 'Your plan, usage and payments', requires: { modes: ['cloud'] } },
   { id: 'devices', label: 'Devices', path: '/account/devices', about: 'The browsers signed in to play, and which one is the speaker', requires: { modes: ['cloud'], flag: 'devices' } },
-  // a plan without Rooms keeps /rooms (T-20261129-2b49): its page has the plan that has them, a
+  // a plan without Rooms keeps /rooms: its page has the plan that has them, a
   // room still open after a downgrade and the totals of the rooms hosted before
   { id: 'rooms', label: 'Rooms', path: '/rooms', about: 'Host a request room for your guests', requires: { modes: ['cloud'], flag: 'rooms' }, whenLocked: 'address' },
   { id: 'workspace', label: 'This device', path: '/workshop', about: 'The music connected on this device and the storage it uses', requires: { modes: ['cloud'], experience: 'local_first' } },
@@ -211,7 +211,7 @@ export function destinationOf(route: ShellRoute): DestinationId | null {
   }
 }
 
-export type Crumb = { label: string; path?: string };
+type Crumb = { label: string; path?: string };
 
 /** What this page is called, and how it fits under where it belongs. */
 export function describeRoute(route: ShellRoute): { title: string; crumbs: Crumb[] } {

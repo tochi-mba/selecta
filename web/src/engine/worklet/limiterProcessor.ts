@@ -1,6 +1,6 @@
 import { processorSource, WorkletScope } from './scope';
 
-/** The real-time true-peak limiter processor (ADR-0459 Tier 1, BF-0459-02).
+/** The real-time true-peak limiter processor (ADR-0459 Tier 1).
  *
  * The same design as the offline reference in `web/src/dsp/limiter.ts::process`, streamed:
  *  1. a 4-phase interpolated true-peak sidechain (the `interpolatorPhases` taps from
@@ -41,7 +41,7 @@ export type LimiterStats = {
 };
 
 /** Samples the interpolator reads ahead of the sample it estimates (taps / 2 - 1). */
-export function truePeakLookahead(phases: number[][]): number {
+function truePeakLookahead(phases: number[][]): number {
   const taps = phases[0]?.length ?? 0;
   return taps > 0 ? taps / 2 - 1 : 0;
 }

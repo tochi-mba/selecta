@@ -14,10 +14,9 @@ import time
 from pathlib import Path
 
 import pytest
-from fastapi.testclient import TestClient
+from support.desktop_api import desktop_client
 
 from selecta import db
-from selecta.api import create_app
 from selecta.config import Settings
 from selecta.library.relevance import normalize_music, relevance
 
@@ -46,7 +45,7 @@ def conn(tmp_path):
 
 @pytest.fixture
 def client(tmp_path, conn):
-    return TestClient(create_app(Settings(tmp_path), tmp_path / "no-web"))
+    return desktop_client(Settings(tmp_path))
 
 
 def _search(client, q: str) -> list[dict]:
@@ -116,7 +115,7 @@ def test_gp_0251_08_relevance_and_p95_latency_on_twenty_thousand_songs(tmp_path)
     for song in CORPUS["songs"]:
         _add(connection, song["id"], song["title"], song["artist"])
     connection.commit()
-    client = TestClient(create_app(Settings(tmp_path), tmp_path / "no-web"))
+    client = desktop_client(Settings(tmp_path))
     client.get("/api/library", params={"q": "warm up", "state": "all"})
 
     timings, right = [], 0

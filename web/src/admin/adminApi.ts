@@ -1,3 +1,5 @@
+import { jsonInit } from '../api';
+import { randomId } from '../ids';
 import { relativeTime, userLocale } from '../ui/format';
 // The admin console's side of the admin API: an admin session, then requests that carry it.
 //
@@ -11,7 +13,7 @@ export type Reading = { value: number | null; as_of: number | null; age_s: numbe
 export type Metric = Reading & { name: string; labels: Record<string, string> };
 export type Tier = 'safe' | 'careful' | 'dangerous' | 'delayed';
 export type ActionSpec = { id: string; permission: string; tier: Tier; label: string; per_hour: number | null; reverse: string | null; confirm: string | null; reversible: boolean };
-export type RoleInfo = { role: string; title: string; scope: string; expires_at?: number | null; purpose?: string; cannot?: string; issued_by?: string; reason?: string; since?: number };
+type RoleInfo = { role: string; title: string; scope: string; expires_at?: number | null; purpose?: string; cannot?: string; issued_by?: string; reason?: string; since?: number };
 export type Me = {
   user_id: string; email?: string; roles: RoleInfo[]; permissions: string[];
   session: { id: string; expires_at: number; mfa_at?: number };
@@ -83,11 +85,11 @@ export function adminFetch(token: TokenSource, session: string, origin = apiOrig
 
 /** A fresh idempotency key: one per press, so a double press or a retry does one thing. */
 export function pressKey() {
-  return typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  return randomId();
 }
 
 export function post(body: unknown, key?: string): RequestInit {
-  return { method: 'POST', body: JSON.stringify(body), headers: { 'Idempotency-Key': key ?? pressKey() } };
+  return jsonInit('POST', body, { 'Idempotency-Key': key ?? pressKey() });
 }
 
 /** How old a number is, in the reader's language: "just now", "4 minutes ago", "2 hours ago". */
@@ -119,7 +121,3 @@ export function since(epoch: number | null | undefined, now = Date.now() / 1000)
   return `in ${Math.round(ahead / 86_400)} days`;
 }
 
-export function money(minor: number, currency: string) {
-  try { return new Intl.NumberFormat(userLocale(), { style: 'currency', currency: currency.toUpperCase() }).format(minor / 100); }
-  catch { return `${(minor / 100).toFixed(2)} ${currency.toUpperCase()}`; }
-}

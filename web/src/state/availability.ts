@@ -1,10 +1,10 @@
 import type { SongAvailability } from '../api';
 import type { StatusKind } from '../ui/controls';
 
-/** What a song's availability means to the member (BF-0462-04): one answer for the Library row,
+/** What a song's availability means to the member: one answer for the Library row,
  * its details and the Play capability, so none can disagree. Only a shell whose music lives on
  * the member's devices sends availability; local mode never does, and shows nothing new. */
-export type AvailabilityFacts = { kind: StatusKind; words: string; reason: string; canPlay: boolean };
+type AvailabilityFacts = { kind: StatusKind; words: string; reason: string; canPlay: boolean };
 
 const FACTS: Record<SongAvailability, AvailabilityFacts> = {
   here: { kind: 'ready', words: 'On this device', reason: 'The file is connected here and can play.', canPlay: true },

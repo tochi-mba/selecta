@@ -25,7 +25,7 @@ function Tablet() {
 
 export function PairingCodeEntry({ zones, onPair, isReady, initialCode }: {
   zones: Zone[];
-  /** T-20261129-50ea: the code a player's QR carried (/pair?code=), filled in */
+  /** The code a player's QR carried (/pair?code=), filled in */
   initialCode?: string | null;
   onPair: (code: string, zoneId: string, name: string) => Promise<Device>;
   isReady?: (deviceId: string) => boolean;

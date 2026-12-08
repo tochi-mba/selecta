@@ -22,7 +22,7 @@ import type { WakeController } from './wake';
 /** The closing fade (ADR-0444): 20 s, ending at the close in "exact" mode. */
 export const CLOSING_FADE_S = 20;
 /** Stay open late pressed during a closing fade turns it round over 10 s (ADR-0444). */
-export const REVERSE_FADE_S = 10;
+const REVERSE_FADE_S = 10;
 
 /** Whether an "exact" close has begun its fade, and how long the fade has left. */
 export function exactClosing(mode: unknown, closeAt: number | null, now: number | null): number | null {
@@ -37,7 +37,7 @@ export const VIEW_MS = 15_000;
 export const HORIZON_MS = 60_000;
 export const UPDATE_CHECK_MS = 30 * 60_000;
 /** The volume used when time is unknown and staff tapped to start (a cautious level). */
-export const UNTRUSTED_VOLUME = 40;
+const UNTRUSTED_VOLUME = 40;
 
 export type ControllerDeps = {
   api: KioskApi;

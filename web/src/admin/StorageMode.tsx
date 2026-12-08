@@ -1,6 +1,8 @@
+import { Problem } from './ui';
+import { errorText } from '../errors';
 import { useState } from 'react';
 import { AdminError, AdminFetch, bytes, pressKey, when } from './adminApi';
-import { Failure, useLoad } from './parts';
+import { useLoad } from './parts';
 
 type Mode = {
   mode: 'hosted' | 'browser';
@@ -42,14 +44,14 @@ export function StorageMode({ api, userId, canChange, ensureChanges }: { api: Ad
       setReason('');
       await state.reload();
       return result;
-    } catch (problem) { setError((problem as Error).message); return null; }
+    } catch (problem) { setError(errorText(problem)); return null; }
     finally { setBusy(false); }
   };
 
   return (
     <section className="admin-config" aria-label="Where their music lives" data-tour="storage-mode">
       <h3>Storage and processing</h3>
-      <Failure error={state.error || error} />
+      <Problem error={state.error || error} />
       {!mode && !state.error && <p className="admin-skeleton" aria-busy="true">Loading where their music lives…</p>}
       {mode && <>
         <p><strong>{mode.mode === 'hosted' ? 'Cloud library: stored and rendered by SelectaDJ' : 'On their devices (the default)'}</strong>{' '}

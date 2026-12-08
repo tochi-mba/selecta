@@ -10,7 +10,7 @@ Two older Cloud mix models fold into the Desktop's model, one way:
   becomes a draft whose songs are the catalogue songs with the same content hash, on the first
   use of the account mix routes, as recipes are. Its earlier versions become the draft's earlier
   revisions, oldest first (`drafts.history`, what the editor's Undo steps back through), so the
-  older Make a Mix page's Restore version has a place now that page is gone (T-20261126-6080).
+  older Make a Mix page's Restore version has a place now that page is gone.
   The editor keeps `mix.UNDO_DEPTH` revisions, so a mix with more versions brings in its latest
   ones; a draft imported before this has its versions put under its own revisions once
   (`cloud_versions`).

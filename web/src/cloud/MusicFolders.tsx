@@ -2,7 +2,8 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { useFlag } from '../flags';
 import { dirPicker, type FileHandleLike, type StoredFolderHandle } from '../media';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
-import { Action, Menu, Skeleton, Status, type StatusKind } from '../ui/controls';
+import { Action, Menu, Status, type StatusKind } from '../ui/controls';
+import { Skeleton } from '../ui/Skeleton';
 import { countOf, relativeTime } from '../ui/format';
 import { Icon } from '../ui/Icon';
 import { Meter } from '../ui/Meter';
@@ -45,13 +46,13 @@ export function rowWords(row: FolderRow, now = Date.now()): string {
 
 /** Under a folder that needs permission again: how to stop being asked each visit. Installed, the
  * browser usually keeps a folder's permission by itself, so only the first sentence is said then. */
-export function keepAccessWords(install: InstallState, installOffered: boolean): string {
+function keepAccessWords(install: InstallState, installOffered: boolean): string {
   const ask = 'Choose Allow on every visit when the browser offers it, and it stops asking.';
   return install === 'installed' || !installOffered ? ask : `${ask} Installed as an app, SelectaDJ usually keeps this permission between visits.`;
 }
 
 /** How far a check of this row has got, in words, or null when it is not being checked. */
-export function checkWords(row: FolderRow, watch: WatchSnapshot, live: ImportSnapshot): { words: string; value?: number; max?: number } | null {
+function checkWords(row: FolderRow, watch: WatchSnapshot, live: ImportSnapshot): { words: string; value?: number; max?: number } | null {
   const checking = watch.checking?.folderId === row.id ? watch.checking : null;
   if (live.phase === 'running' && live.folderId === row.id) {
     return { words: `Adding new songs, ${checkedWords(live)}`, ...(typeof live.total === 'number' ? { value: checkedOf(live), max: Math.max(live.total, 1) } : {}) };

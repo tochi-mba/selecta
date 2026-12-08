@@ -29,7 +29,7 @@ import sqlalchemy as sa
 from sqlalchemy.engine import Connection
 
 from selecta.billing import branding, lucy_packs, party_pass
-from selecta.billing.schema import insert_ignore, stripe_events, subscriptions
+from selecta.billing.schema import stripe_events, subscriptions
 from selecta.billing.stripe_sync import (
     PriceMap,
     StripeClient,
@@ -41,7 +41,7 @@ from selecta.billing.stripe_sync import (
     upsert_subscription,
     workspace_for,
 )
-from selecta.persistence import db_now, lock_rows, new_id
+from selecta.persistence import db_now, insert_ignore, lock_rows, new_id
 
 log = logging.getLogger(__name__)
 

@@ -1,6 +1,7 @@
+import { money } from '../ui/amounts';
 import type { ReactNode } from 'react';
 import { RollingCount } from '../views/feelPieces';
-import { Metric, money, Reading } from './adminApi';
+import { Metric, Reading } from './adminApi';
 import { METRICS } from './help';
 import { useLoad } from './parts';
 import { adminPath, go } from './route';

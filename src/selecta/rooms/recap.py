@@ -105,7 +105,7 @@ def _counts(conn: Connection, room: Room, ended_at: float) -> dict[str, Any]:
         },
         "rounds": len(closed),
         "landslide": landslide,
-        # T-20261125-6260: a daytime room's recap is "The party in numbers", in the host's zone
+        # A daytime room's recap is "The party in numbers", in the host's zone
         "timezone": _host_timezone(conn, room.workspace_id),
     }
 
@@ -192,7 +192,7 @@ def recap_of(
     return built
 
 
-def build_missing(ctx: RoomContext, workspace_id: str, newest: int = 3) -> None:
+def build_missing(ctx: RoomContext, workspace_id: str) -> None:
     """Build the recap of each of the host's latest ended rooms that has none yet, so the host
     sees a room's numbers the moment it ends, whether or not a guest or a screen asked first."""
     from selecta.rooms.schema import rooms
@@ -207,7 +207,7 @@ def build_missing(ctx: RoomContext, workspace_id: str, newest: int = 3) -> None:
                 .exists()
             )
             .order_by(rooms.c.ended_at.desc())
-            .limit(newest)
+            .limit(3)
         ).scalars().all()
     for room_id in ended:
         recap_of(ctx, workspace_id, room_id)

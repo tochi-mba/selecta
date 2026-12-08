@@ -15,7 +15,7 @@ import { FoundCovers, MomentLayer, plainCount, StageRing, useReachedMoment } fro
 /** Getting from nothing to a first mix takes three steps. Which one you're on comes from what the
  * server says is true, so it can't claim more than has happened. */
 
-export type SetupStage = 'connect' | 'prepare' | 'listen';
+type SetupStage = 'connect' | 'prepare' | 'listen';
 
 const STAGES: { id: SetupStage; label: string }[] = [
   { id: 'connect', label: 'Connect music' },
@@ -108,7 +108,7 @@ export function Preparing({ status, onAnalyse }: { status: Status; onAnalyse: ()
         {ready} of {counts.music} songs have the vocal or instrumental cues needed for mixes. Audio analysis is complete for {counts.analysed};
         {left > 0 ? ` ${left} still to analyse.` : ' there are no more songs waiting for audio analysis.'}
       </p>
-      {/* T-20261126-7a23: with library.live_findings the list names each new measurement, word
+      {/* With library.live_findings the list names each new measurement, word
           connections among them; off, the word connections alone, as before */}
       {flagOn('library.live_findings') ? <LibraryFindings counts={counts} /> : <ScanReveals ready={ready} lyrics={counts.lyrics} />}
       {reading && <p role="status"><StatusMark kind="working">Still reading your folder{scan.folder ? `: ${scan.folder}` : ''}</StatusMark></p>}

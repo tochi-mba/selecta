@@ -121,7 +121,7 @@ def resolve_target(snapshot: dict, text: str, selection: dict | None) -> dict:
 
 def _candidates(lib: Library, pool: catalog.Pool, work: Edit, at: int, hint: str | None,
                 replacing: int | None, ready: Any | None) -> list[int]:
-    from selecta.planner.beam import rank_candidates
+    from selecta.planner_core.beam import rank_candidates
 
     before = lib.by_id.get(work.ids[at - 1]) if at > 0 else None
     after = lib.by_id.get(work.ids[at]) if at < len(work.ids) else None

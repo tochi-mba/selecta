@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createLoader } from './loader';
-import { bufferOfSeconds } from './testAudio';
+import { bufferOfSeconds } from '../test/audio';
 
 const bytes = () => Promise.resolve(new ArrayBuffer(8));
 const decoded = () => bufferOfSeconds(1) as unknown as AudioBuffer;

@@ -1,7 +1,7 @@
 import type { MediaResolver } from '../media';
 import type { Api } from './api';
 
-/** The hosted fallback for coexisting accounts (ADR-0465, BF-0465-03).
+/** The hosted fallback for coexisting accounts (ADR-0465).
  *
  * A grandfathered account keeps its stored hosted media playable through the
  * `cloud.stored_media` routes: `GET /api/assets` lists it (with each file's sha256) and
@@ -22,7 +22,7 @@ type Page = { assets: CloudLibraryAsset[]; next_cursor: string | null };
 const PAGE = 100;
 const MAX_PAGES = 200;
 
-export type CatalogueEntry = { song_id: number; artist?: string | null; title?: string | null };
+type CatalogueEntry = { song_id: number; artist?: string | null; title?: string | null };
 
 const plain = (text: string) => text.replace(/\.[a-z0-9]{2,5}$/i, '').replace(/\s+/g, ' ').trim().toLowerCase();
 
@@ -59,7 +59,7 @@ export async function readCloudLibraryAssets(api: Api, workspaceId: string): Pro
 // One listing of the hosted copies per workspace, shared by the Library's "stored in Cloud" check
 // and the player, read again when it is older than HOSTED_FRESH_MS or after an upload was
 // accepted (`forgetCloudLibraryAssets`), so a new upload shows and plays without a reload.
-export const HOSTED_FRESH_MS = 20_000;
+const HOSTED_FRESH_MS = 20_000;
 /** Said on window when an upload was accepted or a stored song changed (CloudApp's event stream). */
 export const LIBRARY_CHANGED_EVENT = 'selecta:library-changed';
 const kept = new Map<string, { at: number; listing: Promise<CloudLibraryAsset[]> }>();
@@ -80,7 +80,7 @@ export function forgetCloudLibraryAssets(workspaceId?: string): void {
 
 /** A catalogue file as the copy lookup reads it: its own hash, and the server's answer for its
  * copy in the cloud library when the server sends one (`cloud`, null when it has none). */
-export type CatalogueFile = { id: number; content_sha256?: string | null; cloud?: { asset_id: string } | null };
+type CatalogueFile = { id: number; content_sha256?: string | null; cloud?: { asset_id: string } | null };
 
 /** Whether the server says each file's cloud copy itself, so the uploads need not be listed. */
 export const serverSaysCopies = (files: readonly CatalogueFile[]): boolean => files.some((file) => file.cloud !== undefined);
@@ -112,7 +112,7 @@ const SIGNED_FOR_S = 300;
 const SIGN_AGAIN_BEFORE_MS = 30_000;
 
 /** Signed links to the account's uploads, kept while good and signed again on demand. */
-export function signedLinks(api: Api, workspaceId: string, now: () => number = Date.now) {
+function signedLinks(api: Api, workspaceId: string, now: () => number = Date.now) {
   const kept = new Map<string, { url: string; until: number }>();
   return async (assetId: string, again = false): Promise<string> => {
     const known = kept.get(assetId);

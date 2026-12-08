@@ -13,7 +13,7 @@
 export const AUTH_TRAIL_KEY = 'selecta.debug.auth';
 const KEPT = 20;
 
-export type AuthTrailEntry = { at: string; where: string; name: string; message: string; status?: number; isTransient?: boolean; times?: number; last?: string };
+type AuthTrailEntry = { at: string; where: string; name: string; message: string; status?: number; isTransient?: boolean; times?: number; last?: string };
 
 let ended = false;
 

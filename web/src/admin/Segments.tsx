@@ -1,8 +1,9 @@
+import { errorText } from '../errors';
 import { useState } from 'react';
 import { when } from './adminApi';
-import { Failure, useLoad } from './parts';
+import { useLoad } from './parts';
 import { ActionButton, REASONS, useConsole, write } from './safety';
-import { Section, words } from './ui';
+import { Problem, Section, words } from './ui';
 
 type Definition = { kind: 'list'; workspace_ids: string[]; unmatched?: number } | { kind: 'filter'; plan?: string; created_after?: number; created_before?: number; hosted?: boolean };
 export type Segment = { id: string; name: string; definition: Definition; actor: string; created_at: number; count: number; too_many: boolean };
@@ -55,12 +56,12 @@ export function Segments() {
       ctx.toast({ text: `Saved “${saved.name}”: ${saved.count} accounts now.`, tone: 'ok' });
       setName(''); setAccounts('');
       await list.reload();
-    } catch (problem) { setError((problem as Error).message); }
+    } catch (problem) { setError(errorText(problem)); }
   };
   const preview = async () => {
     setError(''); setDry(null);
     try { setDry(await write<DryRun>(ctx.api, { path: `/admin/segments/${chosen}/configure/dry-run`, body: { flag_id: flagId.trim(), value } })); }
-    catch (problem) { setError((problem as Error).message); }
+    catch (problem) { setError(errorText(problem)); }
   };
   const queue = (run: DryRun) => ctx.ask({
     action: 'segment.configure', title: `Switch ${run.flag_id} ${VALUE_WORDS[run.value]} for ${run.count} accounts`, button: `Queue: ${run.flag_id} for ${run.count} accounts`,
@@ -78,7 +79,7 @@ export function Segments() {
   const segments = list.data?.segments ?? [];
   return (
     <Section title="Segments" tour="segments" help="Saved lists and filters of accounts. Switch one feature for every account in a segment: always a dry run first, at most 500 a run, and it waits 15 minutes before it runs.">
-      <Failure error={list.error || error} />
+      <Problem error={list.error || error} />
       <form className="admin-inline-form" aria-label="Save a segment" onSubmit={(event) => { event.preventDefault(); void saveSegment(); }}>
         <label>Name<input value={name} onChange={(event) => setName(event.target.value)} maxLength={120} required /></label>
         <label>Kind<select value={kind} onChange={(event) => setKind(event.target.value as 'list' | 'filter')}><option value="list">A list of accounts</option><option value="filter">A filter</option></select></label>

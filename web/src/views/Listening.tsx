@@ -1,3 +1,4 @@
+import { countOf } from '../ui/format';
 import { FormEvent, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ApiError } from '../api';
 import { holdNeutral } from '../feel/root';
@@ -221,7 +222,7 @@ export function Listening() {
       {error && <p className="warn" role="alert">{error}</p>}
       {stopped && trials && (
         <div className="study-stopped" role="status">
-          <p><b>Stopped for now.</b> {answered.length} of {trials.length} comparison{trials.length === 1 ? '' : 's'} answered and saved{skippedCount ? `, ${skippedCount} skipped` : ''}.</p>
+          <p><b>Stopped for now.</b> {answered.length} of {countOf(trials.length, 'comparison')} answered and saved{skippedCount ? `, ${skippedCount} skipped` : ''}.</p>
           <p className="hint">Nothing else was sent. Open the study again with the same code, nickname and setup to carry on from comparison {Math.min(index + 1, trials.length)}.</p>
         </div>
       )}
@@ -331,7 +332,7 @@ export function Listening() {
           {skippedCount === 0 ? (
             <>
               <p><b>All responses saved. Thank you for listening.</b></p>
-              <p className="hint">You answered {trials!.length} comparison{trials!.length === 1 ? '' : 's'}.</p>
+              <p className="hint">You answered {countOf(trials!.length, 'comparison')}.</p>
             </>
           ) : (
             <>

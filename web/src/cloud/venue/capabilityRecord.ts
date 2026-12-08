@@ -1,9 +1,10 @@
+import { hex } from '../../ids';
 import type { ProbeResult } from '../../engine';
 import type { Capability, StorageSpace } from '../../media';
 import type { OutputRoute } from '../onboarding/state';
 import type { DeviceIdentity } from './deviceIdentity';
 
-/** One capability record per measured tuple (ADR-0460, BF-0460-01).
+/** One capability record per measured tuple (ADR-0460).
  *
  * A device's abilities come from runtime probes, never from who it says it is. The record is
  * filed under the full tuple the ADR names (`device_model + os_version + browser_engine/version +
@@ -25,7 +26,7 @@ export const RECORD_SCHEMA = 'selectadj/capability-record/1';
 export type MediaSourceKind = 'local_file' | 'opfs_cache' | 'hosted_stream';
 
 /** The full key, exactly the ADR's fields. Unknown parts are 'unknown', never guessed. */
-export type CapabilityTuple = {
+type CapabilityTuple = {
   device_model: string;
   os_version: string;
   browser_engine: string;
@@ -126,17 +127,17 @@ export async function recordDigest(record: CapabilityRecord): Promise<string | n
   if (!subtle?.digest) return null;
   const bytes = new TextEncoder().encode(canonicalRecord(record));
   const hash = new Uint8Array(await subtle.digest('SHA-256', bytes));
-  return [...hash].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+  return hex(hash);
 }
 
-export type Qualification =
+type Qualification =
   | { player: true; notes: string[] }
   | { player: false; reason: string; notes: string[] };
 
 /** May this device present itself as a player? Decided by the measured probes alone.
  *
  * It takes `Probes`, not the record, on purpose: the identity labels are out of reach here, so no
- * brand, model or browser name can tip the answer (BF-0460-01, asserted by test). A passing answer
+ * brand, model or browser name can tip the answer (asserted by test). A passing answer
  * is still not audibility; the venue flow then asks a person to hear the check tone. */
 export function qualification(probes: Probes): Qualification {
   const notes: string[] = [];

@@ -1,4 +1,4 @@
-"""Uploaded songs of a lapsed account that stays over its storage limit (T-20261129-ef04).
+"""Uploaded songs of a lapsed account that stays over its storage limit.
 
 docs/saas/05-storage-uploads-playback.md section 5.4 and 12-security-privacy-legal.md section
 12.4: a plan change never deletes music, but an account on Free whose uploads stay over Free's

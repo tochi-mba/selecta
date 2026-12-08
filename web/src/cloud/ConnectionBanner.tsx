@@ -10,7 +10,7 @@ import './connection.css';
 const BACK_MS = 4_000;
 /** The service is said not to answer only once it has not answered for this long: the store's
  * first probe comes after 2 s, so a blip clears before anything is said. */
-export const UNREACHABLE_GRACE_MS = 3_000;
+const UNREACHABLE_GRACE_MS = 3_000;
 /** "Back online" is said only after an outage at least this long; a shorter one was never said. */
 export const BACK_AFTER_MS = UNREACHABLE_GRACE_MS;
 

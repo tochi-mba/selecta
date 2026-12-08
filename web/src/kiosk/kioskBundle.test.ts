@@ -1,4 +1,4 @@
-// BZ-0445-01: the kiosk entry builds with no React and no manager code. The build itself fails
+// The kiosk entry builds with no React and no manager code. The build itself fails
 // on a leak (rooms.vite.ts runs `forbiddenModules`); this test walks the kiosk's real source
 // imports from main.ts with the same rule, and checks the rule on a made-up bundle.
 import { readFileSync, existsSync } from 'node:fs';

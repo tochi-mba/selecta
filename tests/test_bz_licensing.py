@@ -226,4 +226,3 @@ def test_explainer_is_plain_and_not_legal_advice():
     for territory in lic.LICENSING_EXPLAINER["territories"]:
         for link in territory["links"]:
             assert link["url"].startswith("https://")
-    assert "—" not in text

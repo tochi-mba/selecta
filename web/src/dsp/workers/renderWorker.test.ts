@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import cloudDevices from '../../../../src/selecta/flags/cloud_devices.json' with { type: 'json' };
 import { REGISTRY, setFlags } from '../../flags';
 import { neededWindows, renderScript } from '../render/engine';
-import { type GoldenSong, goldenProvider } from '../render/goldenSupport';
+import { type GoldenSong, goldenProvider } from '../../test/renderGolden';
 import { POCKET_REACH_WIDE, RENDER_IMPLEMENTATION } from '../render/ids';
 import { scriptFromDict, writeSourceRef } from '../render/scriptJson';
 import { wsolaStretcher } from '../render/warpStretch';
@@ -87,7 +87,7 @@ describe('the render worker body', () => {
   }, 60_000);
 
   it('names the wider pocket reach in the clip it makes, and no other reach', () => {
-    // render.pocket_reach (T-20261204-d98f): the nudge searches 45 ms, and the clip says so
+    // render.pocket_reach: the nudge searches 45 ms, and the clip says so
     const wide = renderSeam(request({ pocketReach: POCKET_REACH_WIDE })).response;
     expect(wide.implementation).toBe(`${RENDER_IMPLEMENTATION}+pocket-reach-45ms+wsola-stretch-v1`);
     const odd = renderSeam(request({ pocketReach: 0.5 })).response;

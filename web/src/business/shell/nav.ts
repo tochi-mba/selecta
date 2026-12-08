@@ -6,7 +6,7 @@ import { businessOn, BusinessRoute, PATHS } from '../context';
 import { NAV_LABELS, type NavId } from '../copy/shell';
 import type { Org, Role } from '../types';
 
-export type NavItem = { id: NavId; label: string; path: string };
+type NavItem = { id: NavId; label: string; path: string };
 
 const ALL: Role[] = ['owner', 'admin', 'venue_manager', 'staff', 'viewer'];
 const ROLES: Record<NavId, Role[]> = {
@@ -40,10 +40,10 @@ export function flagOn(org: Org, id: NavId) {
   return !flags || flags.some((flag) => businessOn(org.features, flag));
 }
 
-export function roleAllows(role: Role, id: NavId) { return ROLES[id].includes(role); }
+function roleAllows(role: Role, id: NavId) { return ROLES[id].includes(role); }
 
 /** The one venue a venue manager or staff member is scoped to, when there is exactly one. */
-export function onlyVenue(org: Org): string | null {
+function onlyVenue(org: Org): string | null {
   return org.venue_scope && org.venue_scope.length === 1 ? org.venue_scope[0] : null;
 }
 

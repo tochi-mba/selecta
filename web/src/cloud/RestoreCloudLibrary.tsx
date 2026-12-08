@@ -1,3 +1,5 @@
+import { hex } from '../ids';
+import { errorText } from '../errors';
 import { useState } from 'react';
 import { fileSha256 } from '../media/identity';
 import { Notice, SettingsCard } from './AccountLayout';
@@ -32,7 +34,7 @@ const DEVICE_KEY = 'selecta.restore-device';
 
 /** This browser's name in the account's list of songs to save, kept so a run it stopped part way
  * takes back at once the songs it held (the account lets a device carry on with its own). */
-export function restoreDeviceId(): string {
+function restoreDeviceId(): string {
   try {
     const kept = localStorage.getItem(DEVICE_KEY);
     if (kept && /^[A-Za-z0-9-]{8,64}$/.test(kept)) return kept;
@@ -44,7 +46,6 @@ export function restoreDeviceId(): string {
   }
 }
 
-const hex = (bytes: Uint8Array) => Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
 
 function uniqueFileName(base: string, taken: Set<string>): string {
   if (!taken.has(base)) {
@@ -150,7 +151,7 @@ async function oneAsset(api: Api, workspaceId: string, assetId: string): Promise
 
 const STOPPED = 'Saving stopped before every song was checked. Songs already saved are kept; choose the same folder to carry on.';
 
-/** Restore cloud originals to one chosen device folder (T-20261129-744e). The account says which
+/** Restore cloud originals to one chosen device folder. The account says which
  * songs are still to save, a few at a time, so a run stopped part way carries on where it was and
  * two devices never save the same song at once. A song already in the folder, or in a folder
  * inside it, is recognised and not downloaded again. A download is read a piece at a time, so a
@@ -268,7 +269,7 @@ export function RestoreCloudLibrary({
         setError('Where your music is kept was changed again, so saving stopped. Songs already saved are kept.');
         return;
       }
-      setError((problem as Error).message || STOPPED);
+      setError(errorText(problem) || STOPPED);
     } finally {
       setRunning(false);
     }

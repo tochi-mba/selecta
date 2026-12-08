@@ -3,7 +3,7 @@ import { mergePlace } from './programmeMerge';
 import { buildGraph } from './graph';
 import { createScheduler, LEFT_THE_MIX, LoadedTrack, SeamProvider } from './scheduler';
 import { createEngineStore } from './state';
-import { bufferOfSeconds, FakeAudioContext, FakeBufferSourceNode, manualTimers, settle } from './testAudio';
+import { bufferOfSeconds, FakeAudioContext, FakeBufferSourceNode, manualTimers, settle } from '../test/audio';
 
 // cloud.live_merge: the mix changes under the playing song. The song plays on and is found again
 // by its id; a planned next that is no longer next is taken back before it is heard and the right

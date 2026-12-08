@@ -4,7 +4,7 @@ import { bytesToHex } from '@noble/hashes/utils.js';
 import { BitWriter, crc16, crc8 } from './flacBits';
 import type { PcmChunk } from './wav';
 
-/** A lossless FLAC encoder in plain TypeScript (ADR-0457, BF-0457-06; behind cloud.local_export
+/** A lossless FLAC encoder in plain TypeScript (ADR-0457; behind cloud.local_export
  * at the caller).
  *
  * What it writes, per the FLAC format (RFC 9639): the `fLaC` marker, one STREAMINFO block with
@@ -28,8 +28,8 @@ import type { PcmChunk } from './wav';
 
 export type FlacBits = 16 | 24;
 
-export const FLAC_IMPLEMENTATION = 'ts-flac-fixed-rice-v1';
-export const FLAC_BLOCK_SIZE = 4096;
+const FLAC_IMPLEMENTATION = 'ts-flac-fixed-rice-v1';
+const FLAC_BLOCK_SIZE = 4096;
 /** The largest Rice partition order tried (RFC 9639 allows 15; gains stop well before 8). */
 const MAX_PARTITION_ORDER = 8;
 /** At most this many frames (about 3 s of 44.1 kHz audio) between yields to the event loop. */
@@ -57,7 +57,7 @@ export type EncodedFlac = {
   subframes: { constant: number; verbatim: number; fixed: number };
 };
 
-export type EncodeFlacOptions = {
+type EncodeFlacOptions = {
   signal?: AbortSignal;
   blockSize?: number;
   /** Called after every slice with the fraction of samples encoded. */
@@ -116,7 +116,7 @@ class BlockSource {
 }
 
 /** Fixed predictor residuals (RFC 9639 section 9.2.5), from sample `order` onwards. */
-export function fixedResidual(samples: Int32Array, count: number, order: number, out: Float64Array): void {
+function fixedResidual(samples: Int32Array, count: number, order: number, out: Float64Array): void {
   for (let index = order; index < count; index += 1) {
     const x = samples[index];
     let r: number;

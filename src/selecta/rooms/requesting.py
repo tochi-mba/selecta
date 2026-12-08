@@ -23,6 +23,7 @@ from enum import StrEnum
 import sqlalchemy as sa
 from sqlalchemy.engine import Connection
 
+from selecta.numbers import songs_word
 from selecta.persistence import new_id, transaction
 from selecta.rooms.errors import Refusal, RoomError
 from selecta.rooms.planning import pump, queue_order, renders_left, withdraw_from_planner
@@ -203,10 +204,6 @@ def _minutes(seconds: float) -> str:
     return f"{max(1, round(seconds / 60.0))} min"
 
 
-def _songs(count: int) -> str:
-    return "1 song" if count == 1 else f"{count} songs"
-
-
 def _count(conn: Connection, *conditions: sa.ColumnElement[bool]) -> int:
     return conn.execute(
         sa.select(sa.func.count()).select_from(room_requests).where(*conditions)
@@ -226,7 +223,7 @@ def allowance(conn: Connection, room: Room, guest: Guest, now: float) -> Allowan
         return Allowance(
             0,
             Refusal.GUEST_PENDING_LIMIT,
-            f"You have {_songs(waiting)} waiting, the most this room allows at once. "
+            f"You have {songs_word(waiting)} waiting, the most this room allows at once. "
             "You can ask again when the host adds one to the mix, or withdraw one.",
         )
     hourly = settings.requests_per_guest_per_hour
@@ -241,7 +238,8 @@ def allowance(conn: Connection, room: Room, guest: Guest, now: float) -> Allowan
             return Allowance(
                 0,
                 Refusal.GUEST_HOURLY_LIMIT,
-                f"You've asked for {_songs(asked)} in the last hour, the most this room allows. "
+                f"You've asked for {songs_word(asked)} in the last hour, "
+                "the most this room allows. "
                 f"You can ask again in about {_minutes(wait)}.",
                 wait,
             )
@@ -457,7 +455,8 @@ def _check_reapproval(conn: Connection, room: Room, target: RoomRequest) -> None
     if mine >= room.settings.pending_per_guest:
         raise RoomError(
             Refusal.GUEST_PENDING_LIMIT,
-            f"That guest already has {_songs(mine)} waiting, the most this room allows at once.",
+            f"That guest already has {songs_word(mine)} waiting, "
+            "the most this room allows at once.",
         )
     if _count(conn, room_requests.c.room_id == room.id, pending) >= room.settings.pending_per_room:
         raise RoomError(

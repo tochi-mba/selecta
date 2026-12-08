@@ -1,3 +1,6 @@
+import { deviceKey } from '../../storage';
+import { randomId } from '../../ids';
+import type { Request } from '../../api';
 import { confirmDeviceOutput, createEngine, downgradeDeviceOutput, isUnsupported } from '../../engine';
 import type { Engine, EngineContext, EngineState, ProbeResult } from '../../engine';
 import { dirPicker, directoryInput, MediaStore, runImport } from '../../media';
@@ -16,7 +19,7 @@ import { fingerprintOption, importRunnerFor } from '../importResume';
 export type AudioSession = {
   /** The capability probe: does an audio worklet really run on this device? */
   probe(): Promise<{ ok: boolean; reason?: string }>;
-  /** The same probe with its measured numbers, for the capability record (BF-0460-01). */
+  /** The same probe with its measured numbers, for the capability record. */
   probeDetail?(): Promise<ProbeResult>;
   /** The engine's own truthful state; downgrades (visibility, wake lock, route) arrive here. */
   engineState?(): EngineState;
@@ -61,7 +64,6 @@ export type SpineDeps = {
   now(): number;
 };
 
-type Request = <T>(path: string, init?: RequestInit) => Promise<T>;
 
 const TONE_HZ = 440;
 const TONE_SECONDS = 1.2;
@@ -152,7 +154,7 @@ function engineSession(engine: Engine, made: EngineContext): AudioSession {
 }
 
 /** Open the browser engine from inside a press; a string is why this device cannot. Shared by the
- * onboarding spine and the venue posture flow (BF-0460-02). */
+ * onboarding spine and the venue posture flow. */
 export function openEngineAudio(): AudioSession | string {
   const engine = createEngine();
   const made = engine.openContext({ fromUserGesture: true });
@@ -202,7 +204,7 @@ export function defaultDeps(request: Request, workspaceId: string): SpineDeps {
 /** A stable, meaningless id for this browser profile, for the availability report (never a path
  * or a name). Shares the device key the Devices panel uses when one exists. */
 function browserProfileId(storage: KeyValue | null, workspaceId: string): string {
-  const shared = `selecta.device.${workspaceId}`;
+  const shared = deviceKey(workspaceId);
   const own = `selecta.media-profile.${workspaceId}`;
   try {
     const known = storage?.getItem(shared) ?? storage?.getItem(own);
@@ -210,7 +212,7 @@ function browserProfileId(storage: KeyValue | null, workspaceId: string): string
   } catch {
     // fall through to a fresh id
   }
-  const made = typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  const made = randomId();
   try {
     storage?.setItem(own, made);
   } catch {

@@ -6,7 +6,7 @@ import type { Channels } from './filters';
 import type { PitchShifter } from './pitchShift';
 import { SAMPLE_RATE } from './script';
 import { scriptFromDict } from './scriptJson';
-import { scriptText } from './testScripts';
+import { scriptText } from '../../test/renderScripts';
 import { wsolaStretcher } from './warpStretch';
 
 // The browser's spins and key moves (scriptFx.ts, effects.ts, pitchShift.ts, engine.ts hooks).

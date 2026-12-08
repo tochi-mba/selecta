@@ -1,4 +1,4 @@
-// The venue health grid (ADR-0453 D7, BZ-0453-08): a real ARIA grid, one row per venue and one
+// The venue health grid (ADR-0453 D7): a real ARIA grid, one row per venue and one
 // cell per zone, with row and column headers, one tab stop moved by arrow keys, Home and End
 // (moveInGrid), sort, filters and search, and one-pitch row windowing so 500 venues stay quick.
 
@@ -15,17 +15,17 @@ import { NeedsYouMark, ZoneCellBody } from './ZoneCell';
 import './console.css';
 
 /** The row pitch before the browser has measured a drawn row (and in jsdom, which has no layout).
- * Every row then takes the height of the tallest row drawn at this width (T-20261126-242a): the
+ * Every row then takes the height of the tallest row drawn at this width: the
  * guesses were taller than any row, so every row carried empty space below its words. */
 export const ROW_HEIGHT = 152;
-export const WALL_ROW_HEIGHT = 200;
+const WALL_ROW_HEIGHT = 200;
 const HEADER_HEIGHT = 48;
 const OVERSCAN = 3;
 /** jsdom and a first paint report no height; assume a typical viewport until the browser measures. */
 const FALLBACK_VIEWPORT = 600;
 const PAGE = 10;
 
-export type VenueHealthGridProps = {
+type VenueHealthGridProps = {
   venues: Venue[];
   now: number;
   offline?: boolean;

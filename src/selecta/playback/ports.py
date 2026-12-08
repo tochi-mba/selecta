@@ -20,9 +20,9 @@ MOVED = "playback.moved"
 COMMAND = "playback.command"
 STOPPED = "playback.stopped"
 SIGNED_OUT = "device.signed_out"
-# BF-0461-04: presses held for an offline speaker that were dropped instead of applied late.
+# Presses held for an offline speaker that were dropped instead of applied late.
 MISSED = "playback.missed"
-# BF-0461-05: the speaker could not play a song here; controllers get alternatives.
+# The speaker could not play a song here; controllers get alternatives.
 UNAVAILABLE = "playback.unavailable"
 # ADR-0475 R2: one device asks another to become the speaker and start, and hears what it said.
 START_ASK = "playback.start_ask"

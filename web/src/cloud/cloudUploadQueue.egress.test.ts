@@ -1,12 +1,14 @@
+import * as pathOf from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fakeIndexedDb } from '../media/fakeIndexedDb';
+import { fakeIndexedDb } from '../test/fakeIndexedDb';
 import { assertNoPath } from '../media/identity';
 import { MediaStore, resetLegacyDisposalForTests } from '../media/store';
-import { bytesFile, fakeHandle } from '../media/testFixtures';
+import { bytesFile, fakeHandle } from '../test/mediaFixtures';
 import { answerOtherDevices, playFromThisDeviceAgain } from './cloudOnly';
 import { bindUploadQueue, endUploadQueue, startUpload, uploadSnapshot } from './cloudUploadQueue';
-import { fakeUploadServer } from './testUploadServer';
+import { fakeUploadServer } from '../test/uploadServer';
 import { uploadConsentFrom } from './uploadQueueWiring';
+import { fs, SOURCE } from '../test/sheets';
 
 // What the upload queue sends (cloud.move_to_cloud). Uploads live in their own modules: only the
 // upload routes and the presigned part PUTs the server handed out, never anything before the
@@ -123,10 +125,7 @@ describe('what the upload queue sends', () => {
 
 // --- the import graph ------------------------------------------------------------------------
 
-const node = (globalThis as unknown as { process: { cwd(): string; getBuiltinModule(id: string): unknown } }).process;
-const fs = node.getBuiltinModule('node:fs') as { readFileSync(path: string, encoding: 'utf8'): string; existsSync(path: string): boolean };
-const pathOf = node.getBuiltinModule('node:path') as { resolve(...parts: string[]): string; dirname(path: string): string; relative(from: string, to: string): string };
-const SRC = pathOf.resolve(node.cwd(), 'src');
+const SRC = pathOf.resolve(SOURCE);
 
 /** The upload modules a device-to-account module must never reach. */
 const UPLOAD_MODULES = ['cloud/cloudUploadQueue.ts', 'cloud/cloudUploadJournal.ts', 'cloud/cloudUploadPacing.ts', 'cloud/cloudUploadWords.ts', 'cloud/uploadQueueWiring.ts', 'cloud/UploadChip.tsx', 'cloud/uploadParts.ts', 'cloud/uploadConsent.ts', 'cloud/uploadEntry.tsx', 'cloud/UploadToCloudSheet.tsx'];
@@ -141,6 +140,20 @@ function resolveImport(from: string, spec: string): string | null {
   return null;
 }
 
+/** Each module's relative imports, read once for every start below. */
+const EDGES = new Map<string, string[]>();
+function importsOf(file: string): string[] {
+  let found = EDGES.get(file);
+  if (!found) {
+    const text = fs.readFileSync(file, 'utf8');
+    found = [...text.matchAll(/(?:import|export)[^'"]*?from\s*'(\.[^']+)'|import\(\s*'(\.[^']+)'\s*\)/g)]
+      .map((match) => resolveImport(file, match[1] ?? match[2]))
+      .filter((next): next is string => next !== null);
+    EDGES.set(file, found);
+  }
+  return found;
+}
+
 /** Every module `start` reaches through its relative imports (type-only imports count too). */
 function reached(start: string): Set<string> {
   const seen = new Set<string>();
@@ -149,11 +162,7 @@ function reached(start: string): Set<string> {
     const file = queue.pop()!;
     if (seen.has(file)) continue;
     seen.add(file);
-    const text = fs.readFileSync(file, 'utf8');
-    for (const match of text.matchAll(/(?:import|export)[^'"]*?from\s*'(\.[^']+)'|import\(\s*'(\.[^']+)'\s*\)/g)) {
-      const next = resolveImport(file, match[1] ?? match[2]);
-      if (next && !seen.has(next)) queue.push(next);
-    }
+    for (const next of importsOf(file)) if (!seen.has(next)) queue.push(next);
   }
   return seen;
 }

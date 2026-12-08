@@ -5,10 +5,9 @@ from __future__ import annotations
 import shutil
 
 import pytest
-from fastapi.testclient import TestClient
+from support.desktop_api import desktop_client
 
 from selecta import db, flags, mix
-from selecta.api import create_app
 from selecta.config import ANALYSIS_VERSION, Settings
 
 
@@ -59,13 +58,13 @@ def old_library(tmp_path):
 
 def test_a_library_from_before_keeps_everything(old_library, tmp_path):
     settings, draft = old_library
-    client = TestClient(create_app(settings, tmp_path / "no-web"))
+    client = desktop_client(settings, tmp_path / "no-web")
     assert _what_it_holds(client, draft) == {"mix": [1, 2], "draft": [3], "never": [3]}
 
 
 def test_a_library_from_before_can_take_corrections(old_library, tmp_path):
     settings, _draft = old_library
-    client = TestClient(create_app(settings, tmp_path / "no-web"))
+    client = desktop_client(settings, tmp_path / "no-web")
     assert client.post("/api/songs/1/correct", json={"bpm": 200.0}).status_code == 200
     page = client.get("/api/library", params={"q": "Song 1", "state": "all"}).json()
     assert page["songs"][0]["bpm"] == 200.0
@@ -75,7 +74,7 @@ def test_a_library_from_before_can_take_corrections(old_library, tmp_path):
 def test_a_copy_of_the_folder_is_a_full_backup(tmp_path):
     settings, conn, draft = _library(tmp_path / "home")
     conn.close()
-    client = TestClient(create_app(settings, tmp_path / "no-web"))
+    client = desktop_client(settings, tmp_path / "no-web")
     client.post("/api/songs/1/correct", json={"bpm": 200.0})
     before = _what_it_holds(client, draft)
 
@@ -86,7 +85,7 @@ def test_a_copy_of_the_folder_is_a_full_backup(tmp_path):
 
     restored = tmp_path / "restored"
     shutil.copytree(backup, restored)
-    again = TestClient(create_app(Settings(restored), tmp_path / "no-web"))
+    again = desktop_client(Settings(restored), tmp_path / "no-web")
     assert _what_it_holds(again, draft) == before
     page = again.get("/api/library", params={"q": "Song 1", "state": "all"}).json()
     assert page["songs"][0]["bpm"] == 200.0

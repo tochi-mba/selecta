@@ -1,25 +1,70 @@
 import AxeBuilder from '@axe-core/playwright';
 import { APIRequestContext, expect, Page } from '@playwright/test';
+import type { FlagId } from '../src/flags';
 
 /** Each test signs in as its own listener, so tests never share a workspace. */
 export function listener(name: string) {
   return `${name}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 }
 
-/** Sign `user` up with `songs` ready songs, and open the site signed in as them. */
+/** Sign `user` up with `songs` ready songs, and open the site signed in as them. Each song joins
+ * the catalogue as an accepted upload does (`catalogue`), so the Library lists it. */
 export async function signedIn(
   page: Page,
   request: APIRequestContext,
   user: string,
-  { songs = 0, seconds = 4, path = '/', realProxy = false } = {},
+  { songs = 0, seconds = 4, path = '/', realProxy = false, catalogue = true } = {},
 ) {
-  const seeded = await request.post('/test/seed', { data: { user, songs, seconds, real_proxy: realProxy } });
+  const seeded = await request.post('/test/seed', { data: { user, songs, seconds, real_proxy: realProxy, catalogue } });
   expect(seeded.ok(), await seeded.text()).toBeTruthy();
   await page.addInitScript((name) => localStorage.setItem('selecta-e2e-user', name), user);
   await page.goto(path);
   // every account opens the shared shell: the older Cloud pages and their rail were retired
   await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
   return (await seeded.json()) as { workspace_id: string; assets: string[] };
+}
+
+/** The Main navigation of the one Cloud shell. The older Cloud rail ("Cloud workspace") was
+ * retired with its pages. Upload music, Rooms and Devices are links here; the account menu holds
+ * only Account and Plan & billing (web/src/shell/Shell.tsx ACCOUNT_PLACES). */
+export const mainNav = (page: Page) => page.getByRole('navigation', { name: 'Main' });
+
+/** The names of the Main navigation's links. */
+export async function navNames(page: Page): Promise<string[]> {
+  await expect(mainNav(page)).toBeVisible();
+  return (await mainNav(page).getByRole('link').allInnerTexts()).map((name) => name.trim());
+}
+
+/** Where pages are, for an account whose navigation leaves one out (Upload music is listed only
+ * for an account with a cloud library, web/src/shell/manifest.ts). */
+const ADDRESSES: Record<string, string> = { Account: '/account', 'Plan & billing': '/account/billing', 'Upload music': '/upload', Devices: '/account/devices' };
+
+/** Open a page of the Cloud site by its name: a link in the Main navigation, else an entry in the
+ * account menu, else its address. */
+export async function goTo(page: Page, name: string) {
+  const link = mainNav(page).getByRole('link', { name, exact: true });
+  if (await link.count()) {
+    await link.first().click();
+    return;
+  }
+  await page.getByRole('button', { name: /^Account: / }).click();
+  const menu = page.getByRole('menu', { name: 'Account' });
+  await expect(menu).toBeVisible();
+  const entry = menu.getByRole('menuitem', { name, exact: true });
+  if (await entry.count()) {
+    await entry.click();
+    return;
+  }
+  await page.keyboard.press('Escape');
+  if (!ADDRESSES[name]) throw new Error(`no page called ${name} in the navigation or the account menu`);
+  await page.goto(ADDRESSES[name]);
+}
+
+/** Switch features off for one person, by a rule on the e2e server. */
+export async function switchOff(request: APIRequestContext, user: string, flags: FlagId[]) {
+  const answer = await request.post('/test/flags/off', { data: { user, flags } });
+  expect(answer.ok(), await answer.text()).toBeTruthy();
+  expect((await answer.json()).error).toBeUndefined();
 }
 
 /** A new test person given a staff role, signed in on `page`. */

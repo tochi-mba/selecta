@@ -188,8 +188,8 @@ export function settleSamples(section: Section): number {
  *
  * Each member is filtered only over the stretch where the sweep uses it and `settleSamples` either
  * side, where the filter has forgotten where that stretch began, instead of over the whole clip:
- * a sweep of a long clip ran about 20 full-length filters, the browser renderer's slowest stage
- * (T-20261126-1ed4). A 30 s sweep took 675 ms in place of 2,490 under node, within 2e-9 of
+ * a sweep of a long clip ran about 20 full-length filters, the browser renderer's slowest stage.
+ * A 30 s sweep took 675 ms in place of 2,490 under node, within 2e-9 of
  * filtering the whole clip (`sweepFilterWhole`, filters.test.ts), so it matches the Python to the
  * golden tolerance. */
 export function sweepFilter(audio: Channels, cutoffs: Float32Array, highpass: boolean): Channels {
@@ -219,8 +219,8 @@ export function sweepFilter(audio: Channels, cutoffs: Float32Array, highpass: bo
   return out;
 }
 
-/** `sweep_filter` with every member filtered over the whole clip, as before
- * (T-20261126-1ed4): the exact path `sweepFilter` is checked against. */
+/** `sweep_filter` with every member filtered over the whole clip, as before:
+ * the exact path `sweepFilter` is checked against. */
 export function sweepFilterWhole(audio: Channels, cutoffs: Float32Array, highpass: boolean): Channels {
   const n = cutoffs.length;
   const { centres, lower, fraction, first, end } = sweepPlan(cutoffs);

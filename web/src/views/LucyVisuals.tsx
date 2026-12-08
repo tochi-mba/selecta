@@ -1,7 +1,8 @@
+import { countOf } from '../ui/format';
 import { ReactNode, useState } from 'react';
 import { length } from '../lib';
 import type { Card, Family } from '../lucy/types';
-import { countsWords, humanize, keyDistanceWords, plural, tempoGapWords, valueWords } from '../lucy/words';
+import { countsWords, humanize, keyDistanceWords, tempoGapWords, valueWords } from '../lucy/words';
 import { Status } from '../ui/controls';
 import { EnergyThumb } from '../ui/MusicObjects';
 
@@ -89,7 +90,7 @@ const Search: Renderer = ({ visual }) => {
         </ul>
       )}
       <p className="lucy-card-line">
-        {matched === null ? 'Matches: unknown' : plural(matched, 'match', 'matches')}
+        {matched === null ? 'Matches: unknown' : countOf(matched, 'match', 'matches')}
         {matched !== null && returned !== null && returned < matched ? `, showing ${returned}` : ''}
         {visual.capped === true ? ' (the list was cut short)' : ''}
       </p>
@@ -161,7 +162,7 @@ const Transition: Renderer = ({ visual }) => {
   const total = count(visual.total);
   return (
     <>
-      <p className="lucy-card-line">{total === null ? plural(edges.length, 'transition') : `${plural(total, 'transition')}${edges.length < total ? `, showing ${edges.length}` : ''}`}</p>
+      <p className="lucy-card-line">{total === null ? countOf(edges.length, 'transition') : `${countOf(total, 'transition')}${edges.length < total ? `, showing ${edges.length}` : ''}`}</p>
       {edges.slice(0, 5).map((edge, index) => <Edge key={index} edge={edge} />)}
     </>
   );
@@ -179,7 +180,7 @@ const Planning: Renderer = ({ visual }) => {
       {name && <p className="lucy-card-line"><b dir="auto">{name}</b></p>}
       {songs.length > 0 && <EnergyThumb values={songs.map((song) => count(song.energy))} className="lucy-energy-thumb" />}
       <p className="lucy-card-line">
-        {plural(total, 'song')}
+        {countOf(total, 'song')}
         {low !== null && high !== null ? (Math.abs(high - low) < 60 ? `, about ${length(low)}` : `, about ${length(low)}–${length(high)}`) : ', length unknown'}
       </p>
       {visual.ready_only === true && <p className="lucy-chip lucy-ready-only">Only transitions that are already ready</p>}
@@ -209,7 +210,7 @@ const RevisionVisual: Renderer = ({ visual }) => {
     const total = count(visual.count) ?? songs.length;
     return (
       <>
-        <p className="lucy-card-line">{plural(total, 'song')}</p>
+        <p className="lucy-card-line">{countOf(total, 'song')}</p>
         <SongList songs={songs} numbered />
       </>
     );
@@ -235,7 +236,7 @@ const Render: Renderer = ({ visual }) => {
         </span>
       )}
       <p className="lucy-card-line">
-        {ready !== null && needed !== null ? `${ready} of ${plural(needed, 'transition')} ready` : 'How many are ready: unknown'}
+        {ready !== null && needed !== null ? `${ready} of ${countOf(needed, 'transition')} ready` : 'How many are ready: unknown'}
         {Object.keys(tally).length > 0 && ` · ${Object.entries(tally).map(([status, n]) => `${n} ${humanize(status).toLowerCase()}`).join(', ')}`}
       </p>
     </>
@@ -265,7 +266,7 @@ const Generic: Renderer = ({ visual }) => {
   );
 };
 
-export const VISUALS: Partial<Record<Family, Renderer>> = {
+const VISUALS: Partial<Record<Family, Renderer>> = {
   search: Search,
   analysis: Analysis,
   transition: Transition,

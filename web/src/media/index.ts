@@ -9,7 +9,7 @@ export type { DeviceAvailabilitySnapshot } from './availability';
 export { assertNoPath, fileSha256, HASH_CHUNK_BYTES, normalise } from './identity';
 export type { TrackIdentity } from './identity';
 export { AUDIO_EXTENSIONS, BATCH_SIZE, defaultTagReader, FIRST_BATCH, isAudioName, runImport } from './importer';
-export type { ImportEvent, ImportOptions, ImportSource, ImportSummary, RegisteredSong, Request, SongRegistration, TagReader, WalkedFolder } from './importer';
+export type { ImportEvent, ImportOptions, ImportSource, ImportSummary, RegisteredSong, SongRegistration, TagReader, WalkedFolder } from './importer';
 export { CACHE_KEY_VERSION, cacheClearAll, cachedBytesKey, cacheEvict, cacheRead, cacheSongBytes, cacheWrite, deleteDatabase, isQuotaError, MEDIA_DB_PREFIX, mediaDbName, MediaStore, readSongBytes, StorageFullError, type CacheScope } from './store';
 export type { CacheWriteResult, DirectoryHandleLike, FileHandleLike, FileRef, SongSource, StoredSong } from './store';
 export { forgetFolder, FOLDERS_DB, legacyFolderId, listWatchedFolders, newFolderId, recallFolder, rememberFolder, removeWatchedFolder, saveWatchedFolder } from './folders';

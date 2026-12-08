@@ -32,16 +32,16 @@ from collections.abc import Callable
 from typing import Any
 
 import sqlalchemy as sa
-from fastapi import Depends, FastAPI, HTTPException, Query, Request
+from fastapi import Depends, FastAPI, Query, Request
 from sqlalchemy.engine import Connection, Engine
 
-from selecta.ai.schema import insert_ignore
 from selecta.authz.roles import WorkspaceAction
+from selecta.identity.route_access import allowed_principal
 from selecta.identity.tokens import Claims
 from selecta.keyed_locks import KeyedLocks, NamedLock
 from selecta.local_media.lyrics_schema import local_song_lyrics
 from selecta.local_media.schema import local_songs
-from selecta.persistence import db_now, transaction
+from selecta.persistence import db_now, insert_ignore, transaction
 
 LOOKUPS_PER_CALL = 4
 """Songs looked up per call at most. The page asks again every few seconds while it is open."""
@@ -345,9 +345,8 @@ def install_routes(
         limit: int = Query(default=60, ge=1, le=MAX_LINKS),
         song: int | None = Query(default=None, ge=1),
     ) -> dict[str, Any]:
-        principal = principal_for(engine, claims, request.headers.get("x-workspace-id"))
-        if not principal.can(WorkspaceAction.LIBRARY_READ):
-            raise HTTPException(status_code=403, detail={"code": "not_allowed"})
+        principal = allowed_principal(principal_for, engine, request, claims,
+                                      WorkspaceAction.LIBRARY_READ)
         workspace_id = principal.workspace.id
         looked_up = 0
         if may_look_up():

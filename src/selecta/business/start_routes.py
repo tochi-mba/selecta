@@ -1,4 +1,4 @@
-"""The `/business/start` page's server side (ADR-0453 D6, BZ-0453-04).
+"""The `/business/start` page's server side (ADR-0453 D6).
 
 While `business.signups` is off (the default) the page is a pilot contact form:
 `POST /api/business/pilot-interest` emails REX Technologies sales (`SELECTA_BUSINESS_SALES_EMAIL`)

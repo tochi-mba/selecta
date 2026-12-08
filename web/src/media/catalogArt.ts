@@ -12,21 +12,21 @@ import { hasArt, songKeyFor } from './artStore';
 // hot-linked from a third party, and nothing here talks to MusicBrainz or the Cover Art Archive:
 // the server does that, and only for accounts that allow it.
 //
-// Answers do not last the whole visit (T-20261125-7375). A cover staff hide must leave a venue
+// Answers do not last the whole visit. A cover staff hide must leave a venue
 // display or a tab left open for days, so each answer is read again after `ANSWER_TTL_MS` (under
 // the image's own hour of browser cache). An image that will not load (404 once hidden) drops its
 // song back to the generated tile at once and is asked about again later, waiting longer each time
 // it fails. A read that failed (offline, a deploy) is retried with growing waits, sooner when the
 // browser comes back online, and never more than two reads at once for a page.
 
-export type CatalogImage = { id: string; url: string | null; sizes: Record<string, string>; hue: number | null; source: string };
-export type CatalogDetails = {
+type CatalogImage = { id: string; url: string | null; sizes: Record<string, string>; hue: number | null; source: string };
+type CatalogDetails = {
   recording_id: string | null; release_id: string | null; title: string | null; artist: string | null;
   album: string | null; year: number | null; isrc: string | null;
 };
 /** none: never looked up; pending: being looked up; matched: a confident match (with or without a
  * stored cover); generated: the person chose the generated tile. */
-export type CatalogSong = {
+type CatalogSong = {
   song_id: number;
   state: 'none' | 'pending' | 'matched' | 'generated';
   chosen?: boolean;
@@ -175,7 +175,7 @@ function tell(book: Book, songId: number): void {
 }
 
 /** Told of every song whose answer changed in the book the page's covers ask through, so the lock
- * screen (outside React) drops a cover staff hid while its song plays (T-20261125-cb9d). */
+ * screen (outside React) drops a cover staff hid while its song plays. */
 const changeListeners = new Set<(songId: number) => void>();
 
 export function onCatalogCoverChange(listener: (songId: number) => void): () => void {

@@ -1,4 +1,4 @@
-/** Controller fallbacks for devices that cannot be the player (ADR-0460, BF-0460-07).
+/** Controller fallbacks for devices that cannot be the player (ADR-0460).
  *
  * WebView and in-app browsers, TVs and anything whose probes fail still get somewhere useful:
  * controlling a player on another device, the room's guest request page, and the library. The
@@ -6,7 +6,7 @@
  * place (the venue flow) explains itself and offers these instead of a dead end.
  */
 
-export type FallbackId = 'controller' | 'guest' | 'library';
+type FallbackId = 'controller' | 'guest' | 'library';
 export type Fallback = { id: FallbackId; label: string; about: string; href: string };
 
 /** Which of the account's places are on, and which shell draws them (paths differ). */
@@ -41,7 +41,7 @@ export function fallbacksFor(context: FallbackContext): Fallback[] {
   return places;
 }
 
-export const VENUE_HASH = '#venue';
+const VENUE_HASH = '#venue';
 
 /** Whether the address is a deep link to the venue flow. */
 export function isVenueDeepLink(hash: string): boolean {

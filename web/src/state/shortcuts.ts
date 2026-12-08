@@ -42,7 +42,7 @@ export function shortcutsOn(): Shortcut[] {
 }
 
 /** Whether this build has a shortcut at all. */
-export function shortcutOn(id: ShortcutId): boolean {
+function shortcutOn(id: ShortcutId): boolean {
   const shortcut = SHORTCUTS.find((item) => item.id === id);
   return !!shortcut && gateOpen(shortcut);
 }
@@ -51,7 +51,7 @@ const OWNS_ITS_KEYS = '[role="grid"],[role="menu"],[role="dialog"],[role="tablis
 const ACTIVATES_WITH_SPACE = 'button,a[href],summary,[role="button"],[role="checkbox"],[role="menuitem"],[role="menuitemcheckbox"],[role="option"],[role="radio"],[role="switch"],[role="tab"]';
 
 /** Does whatever has focus need this key for itself? */
-export function focusOwnsKeys(target: EventTarget | null): boolean {
+function focusOwnsKeys(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
   return /INPUT|TEXTAREA|SELECT/.test(target.tagName) || target.isContentEditable || !!target.closest(OWNS_ITS_KEYS);
 }

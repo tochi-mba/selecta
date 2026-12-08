@@ -9,8 +9,8 @@ uploader while they are a member and says "Former member" once they are not
 from __future__ import annotations
 
 import sqlalchemy as sa
-from test_cloud_storage_fakes import FakeS3, Limits
-from test_cloud_uploads_completion import WS, RealQuota, complete, planned_sizes
+from support.cloud_storage_fakes import FakeS3, Limits
+from support.cloud_uploads_completion import WS, RealQuota, complete, planned_sizes
 
 from selecta.business.members import FORMER_MEMBER, uploader_label
 from selecta.persistence import transaction

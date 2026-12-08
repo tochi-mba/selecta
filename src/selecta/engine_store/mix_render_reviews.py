@@ -1,4 +1,4 @@
-"""Saved-mix render reviews & listening notices (Phase 6).
+"""Saved-mix render reviews & listening notices.
 
 Tracks the accepted rendered transition clip digest per `(workspace_id, mix_key, pair_key)`.
 When a rerender produces a DIFFERENT rendered clip digest than what was previously saved/heard
@@ -251,7 +251,7 @@ def record_for_hosted_seams(
                         record_rendered_transition(conn, workspace_id, mkey, pair_key, checksum)
                         recorded += 1
         return recorded
-    except Exception:  # noqa: BLE001 - review tracking must never block playback
+    except Exception:  # review tracking must never block playback
         log.exception("Could not record mix render reviews for workspace %s", workspace_id)
         return 0
 

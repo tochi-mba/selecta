@@ -20,6 +20,7 @@ from sqlalchemy.engine import Engine
 from selecta.authz.roles import WorkspaceAction
 from selecta.engine_store import EngineStore, facts_store
 from selecta.engine_store import facts as song_facts
+from selecta.identity.route_access import allowed_principal
 from selecta.identity.tokens import Claims
 from selecta.storage.artifacts import ArtifactStore
 
@@ -58,8 +59,8 @@ class FactsRequest(BaseModel):
 
 
 class CorrectionRequest(BaseModel):
-    """The member's tempo and key for a song; null leaves that one as measured. `is_music`
-    (T-20261126-3f92): false sets the song aside, true says it is music, null clears the mark.
+    """The member's tempo and key for a song; null leaves that one as measured. `is_music`:
+    false sets the song aside, true says it is music, null clears the mark.
     A body naming only `is_music` leaves tempo and key as they are."""
 
     model_config = ConfigDict(extra="forbid")
@@ -204,9 +205,7 @@ def install(
     """Mount the song facts routes. Writes need `library.write`, the list `library.read`."""
 
     def store_for(request: Request, claims: Claims, action: WorkspaceAction) -> EngineStore:
-        principal = principal_for(engine, claims, request.headers.get("x-workspace-id"))
-        if not principal.can(action):
-            raise HTTPException(status_code=403, detail={"code": "not_allowed"})
+        principal = allowed_principal(principal_for, engine, request, claims, action)
         return EngineStore(engine, principal.workspace.id)
 
     @app.put("/api/song-facts/{song_id}")

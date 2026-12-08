@@ -13,7 +13,7 @@ import time
 
 import numpy as np
 import pytest
-from test_discovery_search import _song
+from support.discovery_search import _song
 
 from selecta.analysis.song import SongInfo
 from selecta.discovery.search import audio_links

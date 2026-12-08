@@ -1,3 +1,4 @@
+import { changes } from '../../store';
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
 import { useVisiblePoll } from '../../ui/useVisiblePoll';
 import { CloudError, type Api } from '../api';
@@ -17,7 +18,7 @@ import type { UploadItem } from './uploadRunState';
  * this is gentle on purpose. */
 export const READY_EVERY_MS = 10_000;
 /** Songs one question names, as the server allows (hosted_ready.MOST). */
-export const READY_MOST = 300;
+const READY_MOST = 300;
 
 type Answer = { id: string; state: ReadyState; title?: string; artist?: string; album?: string; song_id?: number };
 
@@ -25,11 +26,11 @@ const books = new Map<string, Map<string, Readiness>>();
 const asking = new Set<string>();
 /** Places whose server has no cloud studio to ask (it answered 404): never asked again this visit. */
 const unanswerable = new Set<string>();
-const listeners = new Set<() => void>();
+const listeners = changes();
 const EMPTY: ReadyBook = new Map();
 
 function tell(): void {
-  for (const listener of listeners) listener();
+  listeners.emit();
 }
 
 /** What is known for one place. Replaced, never changed, on every answer, so React sees news. */
@@ -98,12 +99,11 @@ export async function askReadiness(api: Api, workspaceId: string, scope: string,
 }
 
 function subscribe(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => { listeners.delete(listener); };
+  return listeners.subscribe(listener);
 }
 
 /** Whether this place's server answers the question at all. */
-export const answerable = (scope: string) => !unanswerable.has(scope);
+const answerable = (scope: string) => !unanswerable.has(scope);
 
 /** The answers for one place, as React reads them, and the asking while `on` and any added song
  * is still being analysed. Null while there is nothing to follow (`on` false, or no cloud studio). */

@@ -29,13 +29,12 @@ from zoneinfo import ZoneInfo
 import sqlalchemy as sa
 from sqlalchemy.engine import Connection
 
-from selecta.billing.schema import insert_ignore
 from selecta.business import isrc as isrc_mod
 from selecta.business.commercial_audit import audit
 from selecta.business.commercial_facts import MANAGER_ROLES, OrgFacts
 from selecta.business.commercial_schema import biz_org_settings, biz_play_log
 from selecta.business.errors import BusinessError
-from selecta.persistence import new_id
+from selecta.persistence import insert_ignore, new_id
 
 SOURCES = frozenset({"schedule", "staff", "request"})
 DEFAULT_RETENTION_DAYS = 1095
@@ -346,8 +345,7 @@ def _export_chunks(conn: Connection, org: OrgFacts, venue_id: str, start: float,
                   biz_play_log.c.device_seq, biz_play_log.c.id)
     )
     result = conn.execution_options(stream_results=True, yield_per=batch).execute(query)
-    written = 0
-    for r in result.mappings():
+    for written, r in enumerate(result.mappings(), start=1):
         code = fixes[r["track_id"]] if r["track_id"] in fixes else r["isrc"]
         secs = _seconds(r["seconds_played"])
         utc = datetime.fromtimestamp(r["started_at"], UTC).isoformat(timespec="seconds")
@@ -363,7 +361,6 @@ def _export_chunks(conn: Connection, org: OrgFacts, venue_id: str, start: float,
         })
         bucket["plays"] += 1
         bucket["seconds"] += secs
-        written += 1
         if written % batch == 0:
             yield out.getvalue()
             out.seek(0)

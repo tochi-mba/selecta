@@ -1,4 +1,4 @@
-/** The sweep filter run member by member over the stretch each is used (T-20261126-1ed4), against
+/** The sweep filter run member by member over the stretch each is used, against
  * every member over the whole clip as before. The golden tests check both against the Python. */
 import { describe, expect, it } from 'vitest';
 import { type Channels, lowpassSection, settleSamples, sweepFilter, sweepFilterWhole } from './filters';

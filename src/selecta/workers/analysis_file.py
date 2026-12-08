@@ -48,8 +48,7 @@ def song_from_analysis(
 ) -> SongInfo:
     """A `SongInfo` built from an analysis artifact, as `load_song` builds one from the library:
     with the drum pattern, the voice and tone arrays where the file has them and the flags that
-    read them are on (`song_arrays`), so a hosted mix plans with what the song's facts plan with
-    (T-20261203-2e7b)."""
+    read them are on (`song_arrays`), so a hosted mix plans with what the song's facts plan with."""
     try:
         with np.load(analysis) as data:
             arrays = {name: data[name] for name in data.files}

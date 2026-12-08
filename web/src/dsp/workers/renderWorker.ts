@@ -15,6 +15,7 @@
  * for it (`render.device_stretch`, render/warpSignalsmith.ts), loaded the same way.
  */
 
+import { errorText } from '../../errors';
 import { audit, auditFacts, beatOffset, type AuditReport, type VocalSpans } from '../render/audit';
 import { renderScript, type SourceAudio, type SourceProvider } from '../render/engine';
 import { POCKET_REACH_WIDE, rendererId } from '../render/ids';
@@ -76,7 +77,7 @@ function key(ref: SourceRef): string {
 }
 
 /** A provider over the windows the request carried; a reference it was not given is an error. */
-export function windowProvider(sources: RenderSeamSource[]): SourceProvider {
+function windowProvider(sources: RenderSeamSource[]): SourceProvider {
   const byRef = new Map<string, SourceAudio>();
   for (const source of sources) {
     byRef.set(key(readSourceRef(source.ref)), { channels: source.channels, sampleRate: SAMPLE_RATE, offset: source.offset, length: source.length });
@@ -113,7 +114,7 @@ export function renderSeam(request: RenderSeamRequest, stretcher: Stretcher = ws
       transfer: clip.map((channel) => channel.buffer as ArrayBuffer),
     };
   } catch (problem) {
-    return { response: { id, status: 'error', implementation, reason: problem instanceof Error ? problem.message : String(problem) }, transfer: [] };
+    return { response: { id, status: 'error', implementation, reason: errorText(problem) }, transfer: [] };
   }
 }
 

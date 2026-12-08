@@ -1,10 +1,11 @@
 """HTTP coverage for the Rooms host, guest, moderation and display routes (ADR-0416)."""
 
-# ruff: noqa: F811 -- imported pytest fixtures are intentionally requested by test arguments.
 
 from __future__ import annotations
 
-from cloud_party import ALICE, BOB, ORIGIN, auth, party  # noqa: F401
+from cloud_party import ALICE, BOB, ORIGIN, auth
+
+pytest_plugins = ("cloud_party",)
 
 
 def join(party, code: str):

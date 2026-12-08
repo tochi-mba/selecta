@@ -1,6 +1,8 @@
+import { Problem } from './ui';
+import { errorText } from '../errors';
 import { useState } from 'react';
 import { AdminError, AdminFetch, bytes, pressKey, when } from './adminApi';
-import { Failure, useLoad } from './parts';
+import { useLoad } from './parts';
 
 type Own = { id: string; kind: string; value: number; reason: string; actor: string; created_at: number; ended_at: number | null; ended_by: string | null };
 export type Limit = { kind: string; label: string; unit: 'bytes' | 'songs' | 'seconds' | 'files'; most: number; plan: number | null; own: Own | null; applies: number | null; version: string };
@@ -59,7 +61,7 @@ export function AccountLimits({ api, userId, canChange, ensureChanges }: { api: 
       setReason('');
       setTyped((all) => ({ ...all, [limit.kind]: '' }));
       await state.reload();
-    } catch (problem) { setError((problem as Error).message); }
+    } catch (problem) { setError(errorText(problem)); }
     finally { setBusy(false); }
   };
 
@@ -67,7 +69,7 @@ export function AccountLimits({ api, userId, canChange, ensureChanges }: { api: 
   return (
     <section className="admin-config" aria-label="This account's own limits" data-tour="account-limits">
       <h3>Limits for this account</h3>
-      <Failure error={state.error || error} />
+      <Problem error={state.error || error} />
       {!data && !state.error && <p className="admin-skeleton" aria-busy="true">Loading this account’s limits…</p>}
       {data && <>
         <p className="admin-note">Plan: {data.plan}. Lucy’s allowance is set by its own factor below. Lowering storage below what is stored makes uploads read-only; nothing is deleted.</p>

@@ -1,4 +1,4 @@
-"""Each kiosk zone's horizon with rendered transitions (ADR-0446 BZ-0446-01, BZ-0446-11).
+"""Each kiosk zone's horizon with rendered transitions (ADR-0446).
 
 The zone session's programme from the playing song on (`health.programme_horizon`) becomes a
 timeline of songs joined by rendered seams, the same `seam.render` work and worker the Cloud
@@ -22,15 +22,15 @@ mixes use (`workers/engine_handlers.render_seam`):
 
 from __future__ import annotations
 
-import hashlib
-import json
 import logging
 from typing import Any
 
 import sqlalchemy as sa
 from sqlalchemy.engine import Connection, Engine
 
-from selecta.config import ANALYSIS_KEY_VERSION, ANALYSIS_VERSION
+from selecta.config import ANALYSIS_VERSION
+from selecta.hosted_render import analysis_hash
+from selecta.json_digest import json_digest
 from selecta.persistence import db_now, transaction
 from selecta.scheduling.policy import Lane
 from selecta.seam_kinds import RENDER_VERSION
@@ -44,17 +44,9 @@ TASK_NAME = "business.kiosk_horizons"
 EVERY_S = 60.0
 
 
-def _hash(payload: dict[str, Any]) -> str:
-    # The worker's own rule (engine_handlers._hash), so a lookup finds what it published.
-    return hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
-
-
-def analysis_hash(sha256: str) -> str:
-    return _hash({"source_sha256": sha256, "analysis": ANALYSIS_KEY_VERSION})
-
 
 def seam_hash(a_sha256: str, b_sha256: str, style: str | None = None) -> str:
-    return _hash(
+    return json_digest(
         {
             "a": a_sha256,
             "b": b_sha256,
@@ -340,7 +332,7 @@ def tick(engine: Engine) -> dict[str, int]:
 
 
 def protected_artifact_ids(conn: Connection, workspace_id: str) -> set[str]:
-    """Seam and analysis artifacts any of this workspace's zone horizons use (BZ-0446-11)."""
+    """Seam and analysis artifacts any of this workspace's zone horizons use."""
     from selecta.playback.schema import playback_sessions
     from selecta.work.schema import artifacts
 

@@ -7,16 +7,16 @@ import './mixIntent.css';
 // what it applies to, and what plays next. It only adds words and links: every control the page
 // already had stays where it was, and with the flag off nothing here renders.
 
-export type SettingScope = 'this-mix' | 'saved-default' | 'this-visit' | 'conversation';
+type SettingScope = 'this-mix' | 'saved-default' | 'this-visit' | 'conversation';
 
-export const SCOPE_WORDS: Record<SettingScope, string> = {
+const SCOPE_WORDS: Record<SettingScope, string> = {
   'this-mix': 'This mix only',
   'saved-default': 'Saved default',
   'this-visit': 'This visit only',
   conversation: 'This conversation',
 };
 
-export type ScopedSetting = { id: string; name: string; scope: SettingScope; detail: string };
+type ScopedSetting = { id: string; name: string; scope: SettingScope; detail: string };
 
 /** Every setting on Make a Mix, with how long it lasts. Flags decide which ones exist. */
 export function scopedSettings(on: (id: FlagId) => boolean): ScopedSetting[] {

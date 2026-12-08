@@ -123,7 +123,7 @@ def level_db(lufs: float, peak_db: float) -> float:
     sample over `PEAK_CEILING_DB`, held inside `GAIN_RANGE_DB` (C16). 0 for a song whose loudness
     or peak isn't a finite number: silence measures minus infinity, and such a song is left where
     it is, not lifted 24 dB on the strength of its peak alone. A device plays songs by the same
-    rule (web/src/engine/level.ts `gainDb`; T-20261204-c3e4). `hosted_render.gain_db` is this,
+    rule (web/src/engine/level.ts `gainDb`). `hosted_render.gain_db` is this,
     rounded."""
     if not (math.isfinite(lufs) and math.isfinite(peak_db)):
         return 0.0

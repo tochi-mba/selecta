@@ -1,4 +1,4 @@
-// The venue's 90-day activity log (ADR-0452 BZ-0452-12): skips, steers, volume changes and
+// The venue's 90-day activity log (ADR-0452): skips, steers, volume changes and
 // approved requests, newest first, read from `GET /api/business/venues/{id}/activity`. Without
 // the typed routes (the e2e harness) it shows the overview's activity lines for this venue.
 

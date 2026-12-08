@@ -7,18 +7,18 @@
 
 import type { StemWindow } from './types';
 
-export const FRAME_SECONDS = 0.05;
+const FRAME_SECONDS = 0.05;
 /** A voice stem louder than this is someone singing. */
-export const PRESENT_DB = -35;
-export const MIN_SING_SECONDS = 0.3;
+const PRESENT_DB = -35;
+const MIN_SING_SECONDS = 0.3;
 /** A breath inside a line, not a gap between lines. */
-export const JOIN_GAP_SECONDS = 0.35;
+const JOIN_GAP_SECONDS = 0.35;
 
-export const EDGE_FRAME_SECONDS = 0.02;
-export const MIN_VOICE_DB = -38;
+const EDGE_FRAME_SECONDS = 0.02;
+const MIN_VOICE_DB = -38;
 /** This far below a line's loud parts, the voice counts as having stopped. */
-export const VOICE_REST_DB = 24;
-export const MIN_REST_SECONDS = 0.12;
+const VOICE_REST_DB = 24;
+const MIN_REST_SECONDS = 0.12;
 
 export type Span = readonly [start: number, end: number];
 

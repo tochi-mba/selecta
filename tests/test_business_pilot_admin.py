@@ -5,12 +5,14 @@ each with a reason that goes to the audit. A pilot lasts at most 180 days; the o
 `pilot_until` follows every change. Staff without the permission are refused.
 """
 
-# ruff: noqa: F811 -- the imported fixture is requested by name.
 
 from __future__ import annotations
 
 import sqlalchemy as sa
-from test_cloud_admin_routes import EVERY_FIELD, admin_world  # noqa: F401
+from support.cloud_admin_routes import (
+    EVERY_FIELD,
+    fixture_admin_world,  # noqa: F401
+)
 
 from selecta import flags
 from selecta.identity import accounts

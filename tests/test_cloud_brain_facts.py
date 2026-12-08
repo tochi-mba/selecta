@@ -489,7 +489,7 @@ def test_a_refreshed_hosted_analysis_replaces_the_facts_kept_from_the_older_one(
     assert after.tone_low_bars.size == after.bar_starts.size
     assert after.tone(0, 8) == pytest.approx((6.0, -14.0))
     # with every flag that reads the extra bars off, the planner reads none of them
-    with flags.bound({name: False for name in EXTRA_BAR_FLAGS}):
+    with flags.bound(dict.fromkeys(EXTRA_BAR_FLAGS, False)):
         plain = stored.load_song(world["store"], world["artifacts"], world["song_id"])
     assert plain.tone_low_bars is None
     # an older analysis never replaces the refreshed one

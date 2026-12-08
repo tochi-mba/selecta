@@ -207,7 +207,7 @@ def add_routes(app, ctx) -> None:
             "to_render": round(own),
             "missing": max(stored - len(items), 0),
             # The returned song order makes a draft's Mix Sleeve reflect what it
-            # really holds (SF-0206-04).
+            # really holds.
             "song_ids": [item["song_id"] for item in items],
         }
 
@@ -286,7 +286,7 @@ def add_routes(app, ctx) -> None:
         """Every analysed song the person hasn't ruled out. Loading them takes a second or two, and
         they only change when more songs are analysed, so one copy is kept."""
         from selecta.planner.reel import load_library
-        from selecta.planner.vibes import traits_of
+        from selecta.planner_core.vibes import traits_of
 
         never = never_played(conn)
         counts = _counts(conn)
@@ -311,9 +311,6 @@ def add_routes(app, ctx) -> None:
                 )
             return library_cache["songs"], library_cache["traits"]
 
-    def music_ids(conn: sqlite3.Connection) -> set[int]:
-        return library_reads.music_ids(conn)
-
     def seam_request_at(
         conn: sqlite3.Connection, position: int, draft: int | None = None
     ) -> SeamRequest:
@@ -332,7 +329,7 @@ def add_routes(app, ctx) -> None:
     ctx.library_cache = library_cache
     ctx.library_now = library_now
     ctx.mix_payload = mix_payload
-    ctx.music_ids = music_ids
+    ctx.music_ids = library_reads.music_ids
     ctx.never_played = never_played
     ctx.phrases_of = phrases_of
     ctx.read_with_windows = read_with_windows

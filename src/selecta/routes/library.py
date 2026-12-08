@@ -270,7 +270,7 @@ def add_routes(app, ctx) -> None:
                 )
                 .group_by(jobs_table.c.type)
             ).all()
-        counts = {kind: number for kind, number in rows}
+        counts = dict(rows)
         return {"lyrics": bool(counts.get("lyrics.fetch")), "exports": counts.get(EXPORT_JOB, 0)}
 
     @app.post("/api/library/lyrics/again")
@@ -434,7 +434,9 @@ def add_routes(app, ctx) -> None:
                     conn.execute("BEGIN IMMEDIATE")
                 params = ",".join("?" for _ in ids)
                 selected = conn.execute(
-                    f"SELECT id,processing_priority FROM songs WHERE id IN ({params}) "
+                    # only ? marks are joined in
+                    f"SELECT id,processing_priority FROM songs "  # noqa: S608
+                    f"WHERE id IN ({params}) "
                     "AND is_music=1 AND duplicate_of IS NULL",
                     ids,
                 ).fetchall()
@@ -493,7 +495,8 @@ def add_routes(app, ctx) -> None:
     def songs(q: str = "", state: str = "all", limit: int = 100, order: str = "name") -> list[dict]:
         with connect() as raw, library_rows.reading(raw) as conn:
             sql = (
-                "SELECT s.id,s.artist,s.title,s.genre,s.duration,s.is_music,"
+                # fixed clauses; the search text is bound
+                "SELECT s.id,s.artist,s.title,s.genre,s.duration,s.is_music,"  # noqa: S608
                 "COALESCE(o.bpm,a.bpm) bpm,COALESCE(o.camelot,a.camelot) camelot,"
                 "a.energy,a.grid_confidence,l.status lyric_status,s.processing_priority "
                 "FROM songs s LEFT JOIN analysis a ON a.song_id=s.id "
@@ -631,7 +634,7 @@ def add_routes(app, ctx) -> None:
                 "LEFT JOIN song_overrides o ON o.song_id=s.id "
             )
             where = " AND ".join(conditions)
-            # SF-0235-05: only the analysis filters read the joined tables, so every other count
+            # Only the analysis filters read the joined tables, so every other count
             # is answered from the songs_listed index alone.
             counted = (
                 joins
@@ -639,7 +642,7 @@ def add_routes(app, ctx) -> None:
                 else (f"FROM songs s {search_join}")
             )
             # S608: joins and conditions are fixed text from this function; values are bound
-            total = conn.execute(f"SELECT COUNT(*) {counted} WHERE {where}", params).fetchone()[0]  # noqa: S608
+            total = conn.execute(f"SELECT COUNT(*) {counted} WHERE {where}", params).fetchone()[0]
             page_params = list(params)
             # Nearly every song is music, so the is_music index narrows nothing; the unary plus
             # keeps SQLite walking the sort-order index and stopping after one page instead.
@@ -653,7 +656,7 @@ def add_routes(app, ctx) -> None:
                 page_params += [value, value, last]
             # S608: `order` comes from SORTS and `ranking` is fixed text; values are bound
             rows = conn.execute(
-                "SELECT s.id,s.artist,s.title,s.genre,s.album,s.year,s.duration,s.is_music,"  # noqa: S608
+                "SELECT s.id,s.artist,s.title,s.genre,s.album,s.year,s.duration,s.is_music,"
                 "s.set_aside_reason,"
                 "s.path,s.processing_priority,s.music_override,"
                 "COALESCE(o.bpm,a.bpm) bpm,COALESCE(o.camelot,a.camelot) camelot,"
@@ -883,7 +886,7 @@ def add_routes(app, ctx) -> None:
         except OSError:
             return none
         # Checked before the 304 too, so a moving or oversized picture kept before the rule (and
-        # still held by a browser) is replaced by the generated tile (T-20261125-4054).
+        # still held by a browser) is replaced by the generated tile.
         if not art.servable(data):
             return none
         if _matches(request.headers.get("if-none-match"), headers["ETag"]):

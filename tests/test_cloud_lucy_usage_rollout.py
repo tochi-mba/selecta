@@ -9,13 +9,13 @@ from zoneinfo import ZoneInfo
 
 import pytest
 import sqlalchemy as sa
-from test_cloud_lucy_usage_mode import (  # noqa: F401
+from support.cloud_lucy_usage_mode import (
     NO_RULES,
     NOW,
     WORKSPACE,
-    engine,
+    fixture_engine,  # noqa: F401
+    fixture_shadow_build,  # noqa: F401
     grant,
-    shadow_build,
 )
 
 from selecta.ai import usage_mode, usage_rollout, usage_units
@@ -30,25 +30,25 @@ def at(text: str) -> float:
     return dt.datetime.fromisoformat(text).replace(tzinfo=dt.UTC).timestamp()
 
 
-def row(engine) -> dict:  # noqa: F811
+def row(engine) -> dict:
     with transaction(engine) as conn:
         found = conn.execute(sa.select(lucy_usage_state).where(
             lucy_usage_state.c.workspace_id == WORKSPACE)).mappings().first()
     return dict(found) if found else {}
 
 
-def seen(engine, now=NOW, plan="free") -> None:  # noqa: F811
+def seen(engine, now=NOW, plan="free") -> None:
     """The workspace has used Lucy once, so it has a row (shadow recording makes it)."""
     with transaction(engine, WORKSPACE) as conn:
         usage_units.ensure_state(conn, WORKSPACE, plan_id=plan, now=now)
 
 
-def run(engine, step, rules, now):  # noqa: F811
+def run(engine, step, rules, now):
     with transaction(engine) as conn:
         return step(conn, rules, now)
 
 
-def mode(engine, rules, now) -> str:  # noqa: F811
+def mode(engine, rules, now) -> str:
     with transaction(engine, WORKSPACE) as conn:
         return usage_mode.mode_for(conn, WORKSPACE, rules, now)
 
@@ -75,7 +75,7 @@ def test_the_switch_is_a_month_start_in_the_workspaces_zone_with_notice(now, zon
     assert found - at(now) >= usage_rollout.NOTICE_DAYS * DAY
 
 
-def test_a_grant_alone_changes_nothing(engine, shadow_build):  # noqa: F811
+def test_a_grant_alone_changes_nothing(engine, shadow_build):
     seen(engine)
     assert mode(engine, grant(WORKSPACE), NOW) == SHADOW
     assert row(engine)["cutover_at"] is None
@@ -84,7 +84,7 @@ def test_a_grant_alone_changes_nothing(engine, shadow_build):  # noqa: F811
 # Scheduling, applying, withdrawing ---------------------------------------------------------------
 
 
-def test_a_granted_workspace_is_given_its_month_start_once(engine, shadow_build):  # noqa: F811
+def test_a_granted_workspace_is_given_its_month_start_once(engine, shadow_build):
     seen(engine)
     rules = grant(WORKSPACE)
 
@@ -98,7 +98,7 @@ def test_a_granted_workspace_is_given_its_month_start_once(engine, shadow_build)
     assert mode(engine, rules, NOW + DAY) == SHADOW  # still on turns until the month start
 
 
-def test_a_workspace_with_no_grant_is_never_scheduled(engine, shadow_build):  # noqa: F811
+def test_a_workspace_with_no_grant_is_never_scheduled(engine, shadow_build):
     seen(engine)
     assert run(engine, usage_rollout.schedule, NO_RULES, NOW) == 0
     assert run(engine, usage_rollout.schedule, grant("someone-else"), NOW) == 0
@@ -106,7 +106,7 @@ def test_a_workspace_with_no_grant_is_never_scheduled(engine, shadow_build):  # 
     assert row(engine)["cutover_at"] is None
 
 
-def test_at_the_month_start_the_first_week_opens_with_nothing_used(engine, shadow_build):  # noqa: F811
+def test_at_the_month_start_the_first_week_opens_with_nothing_used(engine, shadow_build):
     seen(engine)
     rules = grant(WORKSPACE)
     run(engine, usage_rollout.schedule, rules, NOW)
@@ -125,7 +125,7 @@ def test_at_the_month_start_the_first_week_opens_with_nothing_used(engine, shado
     assert mode(engine, rules, switch + 60) == ENFORCED
 
 
-def test_a_switch_whose_grant_went_before_its_time_is_not_applied(engine, shadow_build):  # noqa: F811
+def test_a_switch_whose_grant_went_before_its_time_is_not_applied(engine, shadow_build):
     seen(engine)
     run(engine, usage_rollout.schedule, grant(WORKSPACE), NOW)
     switch = row(engine)["cutover_at"]
@@ -134,7 +134,7 @@ def test_a_switch_whose_grant_went_before_its_time_is_not_applied(engine, shadow
 
 
 def test_taking_the_grant_away_puts_the_workspace_back_and_a_new_grant_starts_again(
-    engine, shadow_build,  # noqa: F811
+    engine, shadow_build,
 ):
     seen(engine)
     rules = grant(WORKSPACE)
@@ -154,14 +154,14 @@ def test_taking_the_grant_away_puts_the_workspace_back_and_a_new_grant_starts_ag
     assert again == usage_rollout.next_month_start(later, cleared["time_zone"]) and again > switch
 
 
-def test_a_missing_rule_cache_never_undoes_a_rollout(engine, shadow_build):  # noqa: F811
+def test_a_missing_rule_cache_never_undoes_a_rollout(engine, shadow_build):
     seen(engine)
     run(engine, usage_rollout.schedule, grant(WORKSPACE), NOW)
     assert run(engine, usage_rollout.withdraw, None, NOW + DAY) == 0
     assert row(engine)["cutover_at"] is not None
 
 
-def test_one_maintenance_pass_does_all_three(engine, shadow_build):  # noqa: F811
+def test_one_maintenance_pass_does_all_three(engine, shadow_build):
     seen(engine)
     rules = grant(WORKSPACE)
     assert run(engine, usage_rollout.maintain, rules, NOW) == 1  # scheduled
@@ -175,7 +175,7 @@ def test_one_maintenance_pass_does_all_three(engine, shadow_build):  # noqa: F81
 
 
 def test_switch_now_opens_a_fresh_week_at_once_and_needs_the_grant_to_enforce(
-    engine, shadow_build,  # noqa: F811
+    engine, shadow_build,
 ):
     with transaction(engine, WORKSPACE) as conn:
         usage_rollout.switch_now(conn, WORKSPACE, NOW)
@@ -187,7 +187,7 @@ def test_switch_now_opens_a_fresh_week_at_once_and_needs_the_grant_to_enforce(
     assert mode(engine, NO_RULES, NOW + 1) == SHADOW
 
 
-def test_cancel_takes_the_switch_away_once(engine, shadow_build):  # noqa: F811
+def test_cancel_takes_the_switch_away_once(engine, shadow_build):
     with transaction(engine, WORKSPACE) as conn:
         usage_rollout.switch_now(conn, WORKSPACE, NOW)
         assert usage_rollout.cancel(conn, WORKSPACE, NOW + 5) is True

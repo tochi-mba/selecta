@@ -1,4 +1,5 @@
-import type { Position, Speaker } from '../devices/usePlaybackDevice';
+import { errorText } from '../errors';
+import type { Position, Speaker } from '../devices/playbackWire';
 import type { ResolvedTrack } from '../media/resolve';
 import { buildGraph, EngineGraph } from './graph';
 import { installLimiter, InstallLimiterOptions, LimiterInstall } from './limiter';
@@ -10,7 +11,7 @@ import { createScheduler, LoadedTrack, MergeOutcome, Scheduler, SchedulerClock, 
 import type { EditsProvider } from './schedulerEdits';
 import { BACKGROUND_TAB_NOTICE, createEngineStore, downgradeDeviceOutput, EngineState, EngineStore, hidingCostsSound, noticeWhilePlaying, OUTPUT_CHANGED_NOTICE, UnsupportedHere } from './state';
 
-/** The browser engine as an ADR-0415 playback device (ADR-0457, BF-0457-05).
+/** The browser engine as an ADR-0415 playback device (ADR-0457).
  *
  * BrowserSpeaker implements the Speaker interface that usePlaybackDevice drives, so Rooms,
  * remote control and take-over treat this engine like any other speaker. It never finds its own
@@ -196,7 +197,7 @@ export class BrowserSpeaker implements Speaker {
     try {
       source = await this.resolve(index);
     } catch (error) {
-      return { kind: 'failed', error: (error as Error).message || 'That song could not be found.' };
+      return { kind: 'failed', error: errorText(error) || 'That song could not be found.' };
     }
     if (this.disposed) return { kind: 'missing' };
     if (!source) {

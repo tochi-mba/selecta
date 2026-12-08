@@ -1,4 +1,4 @@
-"""Owner plan changes and staff contracts (ADR-0447 BZ-0447-10, -11, -13), behind
+"""Owner plan changes and staff contracts (ADR-0447), behind
 `business.billing`; mounted by `billing_routes`, which supplies `owner` and `stripe`.
 
 Owner and admin:

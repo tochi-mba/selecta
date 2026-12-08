@@ -4,7 +4,7 @@ Free, each with its date and a key that changes when the event does."""
 
 from __future__ import annotations
 
-from test_cloud_billing_fakes import PRICE_MAP, subscription
+from support.cloud_billing_fakes import PRICE_MAP, subscription
 
 from selecta.billing import standing
 from selecta.billing.schema import stripe_events

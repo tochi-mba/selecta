@@ -18,7 +18,7 @@ export const CONFIRM_COPY = {
   permanent: 'This can’t be undone.',
 } as const;
 
-export type ConfirmDialogProps = {
+type ConfirmDialogProps = {
   title: string;
   body: ReactNode;
   confirmLabel?: string;

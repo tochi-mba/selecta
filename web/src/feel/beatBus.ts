@@ -16,7 +16,7 @@ import { feelOn, onFeelChange } from './root';
  * It reads the same frames and runs the same feature tracker as the Listen visualizer
  * (feel/musicFeatures.ts), through the player's read-only taps or spectrum. Where the player has
  * none (the hosted dock's audio element, or the music playing on another device) it runs on the
- * song clock instead (flag `app.feel_ambient_clock`, T-20261203-e377): the ambient layer drifts at
+ * song clock instead (flag `app.feel_ambient_clock`): the ambient layer drifts at
  * a steady pace set by the song's analysed energy, and on each beat of the song's analysed grid,
  * when the Listen page has given it one, the chrome pulses and the layer swells. No beat is made
  * up: without a grid nothing pulses, and with the music stopped everything holds still.
@@ -30,7 +30,7 @@ export type BeatKind = 'ring' | 'edge' | 'row' | 'glow' | 'bars';
 
 type Animated = 'transform' | 'opacity';
 
-export type MusicMotion = {
+type MusicMotion = {
   /** The only properties the keyframes touch (a test holds this to transform and opacity). */
   properties: readonly Animated[];
   /** The longest the pulse lasts; it is also held under one beat. */
@@ -47,7 +47,7 @@ const fixed = (value: number) => String(Math.round(value * 1000) / 1000);
  * the same scaleY at rest, so a cancelled pulse lands exactly where the sheet already is. */
 export const BAR_REST = 0.3;
 /** The most an edge or glow may brighten on a beat. */
-export const MAX_LIFT = 0.5;
+const MAX_LIFT = 0.5;
 
 /** Each kind's pulse. Transform and opacity only, so every one is compositor work. */
 export const MUSIC_MOTIONS: Record<BeatKind, MusicMotion> = {
@@ -286,7 +286,8 @@ export function beatBusSync() {
   else halt();
 }
 
-function median(values: readonly number[]): number {
+/** The upper of the two middle values (not an averaged median): a gap that really occurred. */
+function middleOf(values: readonly number[]): number {
   const sorted = [...values].sort((a, b) => a - b);
   return sorted[sorted.length >> 1];
 }
@@ -345,7 +346,7 @@ function pulseAt(level: number, bands: readonly number[], now: number) {
   }
   lastEvent = now;
   beatCount += 1;
-  const beatMs = gaps.length >= 2 ? median(gaps) : null;
+  const beatMs = gaps.length >= 2 ? middleOf(gaps) : null;
   // a fast song pulses on every other beat, so the chrome never chatters
   if (beatMs !== null && 60000 / beatMs > FAST_BPM && beatCount % 2 === 1) return;
   if (now - lastPulse < PULSE_GAP_MS) return;
@@ -586,7 +587,7 @@ export function startBeatBus(next: PlayerLike): () => void {
 }
 
 /** Halt the bus and let the player go; registered targets stay registered and at rest. */
-export function stopBeatBus() {
+function stopBeatBus() {
   halt();
   player = null;
   source = null;
