@@ -1,6 +1,7 @@
 import { changes } from '../store';
 import { jsonInit } from '../api';
 import { flagOn } from '../flags';
+import { isPlaceholderArtist } from '../media/songMatch';
 import { fileSha256 } from '../media/identity';
 import type { MediaStore, StoredSong } from '../media/store';
 import type { Api } from './api';
@@ -397,7 +398,7 @@ async function bytesToSend(own: UploadQueueParts, j: UploadJournal): Promise<num
   return total;
 }
 
-type Read = { kind: 'ready'; file: File; row: UploadRow } | { kind: 'settled' } | { kind: 'choose' };
+type Read = { kind: 'ready'; file: File; row: UploadRow; artist?: string } | { kind: 'settled' } | { kind: 'choose' };
 
 const denied = (error: unknown) => ['NotAllowedError', 'SecurityError'].includes((error as { name?: string } | null)?.name ?? '');
 
@@ -410,7 +411,10 @@ async function readChecked(own: UploadQueueParts, j: UploadJournal, store: Media
     return { kind: 'settled' };
   }
   const known = verified.get(row.songId);
-  if (known) return { kind: 'ready', file: known, row };
+  if (known) {
+    const artist = song.identity.artist && !isPlaceholderArtist(song.identity.artist) ? song.identity.artist : undefined;
+    return { kind: 'ready', file: known, row, ...(artist ? { artist } : {}) };
+  }
   let file: File;
   const given = store.sessionFile(row.songId);
   if (given) file = given;
@@ -440,7 +444,8 @@ async function readChecked(own: UploadQueueParts, j: UploadJournal, store: Media
   verified.set(row.songId, file);
   const next = row.size === file.size ? row : { ...row, size: file.size };
   if (next !== row) await j.put(next);
-  return { kind: 'ready', file, row: next };
+  const artist = song.identity.artist && !isPlaceholderArtist(song.identity.artist) ? song.identity.artist : undefined;
+  return { kind: 'ready', file, row: next, ...(artist ? { artist } : {}) };
 }
 
 type PreviewAnswer = { files: { index: number; song_id: number | null; status: 'ok' | 'in_cloud_library' | 'refused'; reason: string | null }[] };
@@ -449,12 +454,12 @@ type PreviewAnswer = { files: { index: number; song_id: number | null; status: '
 async function planBatch(own: UploadQueueParts, j: UploadJournal, signal: AbortSignal): Promise<void> {
   const store = await own.openStore();
   const batch = j.all().filter((row) => row.state === 'waiting' && !row.choose).slice(0, PLAN_BATCH);
-  const ready: { row: UploadRow; file: File }[] = [];
+  const ready: { row: UploadRow; file: File; artist?: string }[] = [];
   for (const [at, row] of batch.entries()) {
     if (signal.aborted || j.meta.paused) return;
     refresh({ current: { songId: row.songId, title: row.title, stage: 'checking', partsDone: at, partCount: batch.length } });
     const read = await readChecked(own, j, store, row);
-    if (read.kind === 'ready') ready.push({ row: read.row, file: read.file });
+    if (read.kind === 'ready') ready.push({ row: read.row, file: read.file, ...(read.artist ? { artist: read.artist } : {}) });
   }
   if (!ready.length || signal.aborted || j.meta.paused) return;
   // a session an earlier run planned but never wrote down (a stop between the answer and the
@@ -469,8 +474,10 @@ async function planBatch(own: UploadQueueParts, j: UploadJournal, signal: AbortS
   if (!fresh.length) return;
   let preview: PreviewAnswer;
   try {
-    preview = await own.api<PreviewAnswer>('/uploads/preview', jsonInit('POST', { files: fresh.map(({ row, file }) => ({
-      name: row.fileName, size: file.size, sha256: row.sha, song_id: row.songId, ...(row.duration ? { duration: row.duration } : {}),
+    preview = await own.api<PreviewAnswer>('/uploads/preview', jsonInit('POST', { files: fresh.map(({ row, file, artist }) => ({
+      name: row.fileName, size: file.size, sha256: row.sha, song_id: row.songId,
+      ...(row.duration ? { duration: row.duration } : {}),
+      ...(artist ? { title: row.title, artist } : {}),
     })) }), own.workspaceId);
   } catch (error) {
     await trouble(own, j, error, null);
@@ -491,11 +498,13 @@ async function planBatch(own: UploadQueueParts, j: UploadJournal, signal: AbortS
   else if (full) await stopRun(j, 'quota');
 }
 
-async function plan(own: UploadQueueParts, j: UploadJournal, list: { row: UploadRow; file: File }[]): Promise<void> {
+async function plan(own: UploadQueueParts, j: UploadJournal, list: { row: UploadRow; file: File; artist?: string }[]): Promise<void> {
   let answer: { uploads: UploadEntry[] };
   try {
-    answer = await own.api<{ uploads: UploadEntry[] }>('/uploads/plan', jsonInit('POST', { files: list.map(({ row, file }) => ({
-      name: row.fileName, size: file.size, sha256: row.sha, song_id: row.songId, ...(file.type ? { content_type: file.type } : {}),
+    answer = await own.api<{ uploads: UploadEntry[] }>('/uploads/plan', jsonInit('POST', { files: list.map(({ row, file, artist }) => ({
+      name: row.fileName, size: file.size, sha256: row.sha, song_id: row.songId,
+      ...(file.type ? { content_type: file.type } : {}),
+      ...(artist ? { title: row.title, artist } : {}),
     })) }), own.workspaceId);
   } catch (error) {
     await trouble(own, j, error, null);
@@ -506,8 +515,8 @@ async function plan(own: UploadQueueParts, j: UploadJournal, list: { row: Upload
     if (!one) continue;
     const row = j.get(one.row.songId) ?? one.row;
     if (entry.refused || !entry.session) { await settle(own, j, row, 'refused', entry.refusal_code ?? entry.refused ?? 'not_started'); continue; }
-    if (entry.duplicate_of) {
-      // a copy is already stored: this session is let go, and the song is left as it is here
+    if (entry.duplicate_of || (entry.same_as && entry.same_song)) {
+      // a copy is already stored or queued: this session is let go, and the song is left as it is here
       forget(own, entry.session.id);
       await settle(own, j, row, 'in_cloud_library', null);
       continue;

@@ -1,6 +1,9 @@
 import { isAbort } from '../../errors';
 import { captureArt } from '../../media/art';
 import { fileSha256 } from '../../media/identity';
+import { displayNames } from '../../media/importer';
+import { betterUploadCandidate, isPlaceholderArtist, sameSong, type SongCandidate } from '../../media/songMatch';
+import { readFileTags } from '../../media/tags';
 import { announce } from '../../ui/controls';
 import { CloudError } from '../api';
 import { getConnection, isOnline, reportUnreachable, serviceAnswers, waitForOnline } from '../connection';
@@ -200,7 +203,7 @@ function queue(run: Run, id: number): void {
 
 // --- asking the cloud library about a few songs --------------------------------------------------
 
-type Spec = { name: string; size: number; content_type?: string; sha256: string };
+type Spec = { name: string; size: number; content_type?: string; sha256: string; title?: string; artist?: string };
 
 async function askMember(run: Run, wanted: Attestation, signal: AbortSignal): Promise<boolean> {
   const answer = new Promise<boolean>((resolve) => {
@@ -243,16 +246,23 @@ function queueSessions(run: Run): Set<string> {
   return new Set(uploadRows().map((row) => row.sessionId).filter((id): id is string => Boolean(id)));
 }
 
-function makeReady(run: Run, id: number, session: UploadSession, resumed: boolean): void {
+function makeReady(run: Run, id: number, session: UploadSession, resumed: boolean, songMeta?: SongCandidate): void {
   const entry = run.entries.get(id);
   if (!entry) return;
   entry.session = session;
   run.claimed.add(session.id);
+  if (songMeta && !isPlaceholderArtist(songMeta.artist)) run.claimedSongs.push(songMeta);
   patch(run, id, { resumed });
   queue(run, id);
 }
 
-async function takePlanned(run: Run, id: number, planned: UploadEntry): Promise<void> {
+async function takePlanned(
+  run: Run,
+  id: number,
+  planned: UploadEntry,
+  batchSessionIds: ReadonlySet<string>,
+  songMeta?: SongCandidate,
+): Promise<void> {
   const deps = run.deps!;
   const entry = run.entries.get(id);
   if (!entry) { if (planned.session) letGo(run, planned.session.id); return; }
@@ -266,11 +276,14 @@ async function takePlanned(run: Run, id: number, planned: UploadEntry): Promise<
   if (!session) { settle(run, id, { state: 'failed', why: 'other', detail: NOT_STARTED }); return; }
   if (planned.same_as) {
     letGo(run, session.id);
-    if (run.claimed.has(planned.same_as)) { settle(run, id, { state: 'already', held: false, detail: SAME_IN_LIST }); return; }
+    if (planned.same_song || batchSessionIds.has(planned.same_as) || run.claimed.has(planned.same_as)) {
+      settle(run, id, { state: 'already', held: false, detail: SAME_IN_LIST });
+      return;
+    }
     // an upload of the same bytes from before this run, which the list did not know: carry it on
     const earlier = await deps.api<UploadStatus>(`/uploads/${encodeURIComponent(planned.same_as)}`, {}, deps.workspaceId);
     if (earlier.upload.status === 'accepted') { settle(run, id, { state: 'already', held: false, detail: undefined }); return; }
-    makeReady(run, id, { ...session, id: planned.same_as, status: earlier.upload.status }, true);
+    makeReady(run, id, { ...session, id: planned.same_as, status: earlier.upload.status }, true, songMeta);
     return;
   }
   if (planned.duplicate_of && !entry.keepCopy && run.snapshot.duplicates !== 'keep') {
@@ -281,7 +294,7 @@ async function takePlanned(run: Run, id: number, planned: UploadEntry): Promise<
     if (first) announce('Some of these songs are already in your library. Choose to skip them or keep copies.');
     return;
   }
-  makeReady(run, id, session, false);
+  makeReady(run, id, session, false, songMeta);
 }
 
 /** Read the next few waiting songs and ask about them together. Every song it takes leaves
@@ -289,7 +302,7 @@ async function takePlanned(run: Run, id: number, planned: UploadEntry): Promise<
 async function prepare(run: Run, signal: AbortSignal): Promise<void> {
   const group = waitingIds(run).slice(0, UPLOAD_TUNING.planGroup);
   if (!group.length) return;
-  const fresh: { id: number; spec: Spec }[] = [];
+  const fresh: { id: number; spec: Spec; songMeta?: SongCandidate }[] = [];
   const taken = queueSessions(run);
   for (const id of group) {
     const entry = run.entries.get(id);
@@ -312,10 +325,35 @@ async function prepare(run: Run, signal: AbortSignal): Promise<void> {
     if (entry.stop.signal.aborted) continue;
     // Cache any embedded cover picture locally on idle (ADR-0478, library.art_embedded)
     captureArt(file, entry.sha);
+    const tags = await readFileTags(file).catch(() => null);
+    const named = displayNames(tags ?? {}, file.name);
+    const hasArtist = !isPlaceholderArtist(named.artist);
+    const songMeta: SongCandidate | undefined = hasArtist
+      ? { title: named.title, artist: named.artist, fileName: file.name, size: file.size }
+      : undefined;
+    // Cross-batch deduplication within the same run: skip if an equal-or-better copy was already claimed,
+    // while allowing a clean recording through when an earlier batch only claimed a (Mixed) copy.
+    if (songMeta && !entry.keepCopy) {
+      const prior = run.claimedSongs.find((c) => sameSong(c, songMeta));
+      if (prior && betterUploadCandidate(prior, songMeta) <= 0) {
+        settle(run, id, { state: 'already', held: false, detail: SAME_IN_LIST });
+        continue;
+      }
+    }
     const open = run.pending.filter((session) => !run.claimed.has(session.id) && !taken.has(session.id));
     const earlier = entry.keepCopy ? null : resumableFor(open, { size: file.size, sha256: entry.sha });
-    if (earlier) makeReady(run, id, earlier, true);
-    else fresh.push({ id, spec: { name: file.name, size: file.size, ...(file.type ? { content_type: file.type } : {}), sha256: entry.sha } });
+    if (earlier) makeReady(run, id, earlier, true, songMeta);
+    else fresh.push({
+      id,
+      songMeta,
+      spec: {
+        name: file.name,
+        size: file.size,
+        ...(file.type ? { content_type: file.type } : {}),
+        sha256: entry.sha,
+        ...(songMeta ? { title: songMeta.title, artist: songMeta.artist } : {}),
+      },
+    });
   }
   // the member stopped the run while these were read: back to waiting, nothing asked
   const backToWaiting = () => { for (const { id } of fresh) if (run.items.get(id)?.state === 'checking') patch(run, id, { state: 'waiting' }); };
@@ -325,11 +363,14 @@ async function prepare(run: Run, signal: AbortSignal): Promise<void> {
   for (let attempt = 1; ; attempt += 1) {
     try {
       const planned = await planGroup(run, live.map((one) => one.spec), signal);
+      const batchSessionIds = new Set(
+        planned.uploads.map((one) => one.session?.id).filter((sid): sid is string => Boolean(sid)),
+      );
       for (const one of planned.uploads) {
         const mine = live[one.index];
         if (!mine) { if (one.session) letGo(run, one.session.id); continue; }
         try {
-          await takePlanned(run, mine.id, one);
+          await takePlanned(run, mine.id, one, batchSessionIds, mine.songMeta);
         } catch (problem) {
           settle(run, mine.id, { state: 'failed', why: 'other', detail: problem instanceof CloudError ? plainMessage(problem) : NOT_STARTED });
         }
@@ -586,6 +627,7 @@ export async function drive(run: Run): Promise<void> {
   const signal = run.stopAll?.signal;
   if (!deps || !signal) return;
   run.ready = [];
+  run.claimedSongs = [];
   run.hadError = false;
   run.moved = 0;
   run.rateAt = 0;
