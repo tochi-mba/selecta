@@ -36,10 +36,13 @@ class _FakeResponse:
 
 def test_validate_staging_service_name_rejects_production() -> None:
     assert window.validate_staging_service_name("selecta-api-staging") == "selecta-api-staging"
+    assert window.validate_staging_name("selecta-db-staging", kind="database") == "selecta-db-staging"
     with pytest.raises(window.StagingWindowError):
         window.validate_staging_service_name("selecta-api")
     with pytest.raises(window.StagingWindowError):
         window.validate_staging_service_name("selecta-api-production")
+    with pytest.raises(window.StagingWindowError):
+        window.validate_staging_name("selecta-db-production", kind="database")
     with pytest.raises(window.StagingWindowError):
         window.validate_staging_service_name("")
 
@@ -63,7 +66,7 @@ def test_render_client_discover_wake_restart_and_suspend() -> None:
 
     def fake_opener(req: Any, timeout: float) -> _FakeResponse:
         calls.append((req.get_method(), req.full_url))
-        if req.get_method() == "GET":
+        if req.get_method() == "GET" and "/services?" in req.full_url:
             return _FakeResponse(
                 [
                     {
@@ -75,30 +78,63 @@ def test_render_client_discover_wake_restart_and_suspend() -> None:
                     }
                 ]
             )
+        if req.get_method() == "GET" and "/postgres?" in req.full_url:
+            return _FakeResponse(
+                [
+                    {
+                        "postgres": {
+                            "id": "dpg-123",
+                            "name": "selecta-db-staging",
+                            "status": "suspended",
+                            "suspended": "suspended",
+                        }
+                    }
+                ]
+            )
         return _FakeResponse(None)
 
     client = window.RenderClient("rnd_test", opener=fake_opener)
+    db = client.find_postgres_by_name("selecta-db-staging")
+    assert db.postgres_id == "dpg-123"
+    assert db.status == "suspended"
+
     svc = client.find_service_by_name("selecta-api-staging")
     assert svc.service_id == "srv-123"
     assert svc.suspended == "suspended"
 
+    client.resume_postgres(db)
     client.resume_service(svc)
     client.restart_service(svc)
     client.suspend_service(svc)
+    client.suspend_postgres(db)
 
     assert calls == [
+        ("GET", "https://api.render.com/v1/postgres?name=selecta-db-staging&limit=20"),
         ("GET", "https://api.render.com/v1/services?name=selecta-api-staging&limit=20"),
+        ("POST", "https://api.render.com/v1/postgres/dpg-123/resume"),
         ("POST", "https://api.render.com/v1/services/srv-123/resume"),
         ("POST", "https://api.render.com/v1/services/srv-123/restart"),
         ("POST", "https://api.render.com/v1/services/srv-123/suspend"),
+        ("POST", "https://api.render.com/v1/postgres/dpg-123/suspend"),
     ]
 
 
-def test_run_window_wakes_sleeps_and_suspends() -> None:
+def test_run_window_wakes_db_before_services_and_suspends_in_reverse() -> None:
     events: list[str] = []
     slept: list[float] = []
+    polls = 0
 
     class _FakeClient:
+        def resume_postgres(self, db: Any) -> None:
+            events.append(f"resume_db:{db.name}")
+
+        def get_postgres(self, postgres_id: str) -> Any:
+            nonlocal polls
+            polls += 1
+            events.append(f"poll_db:{polls}")
+            status = "available" if polls >= 2 else "unavailable"
+            return window.RenderDatabase(postgres_id, "selecta-db-staging", status, "not_suspended")
+
         def resume_service(self, svc: Any) -> None:
             events.append(f"resume:{svc.name}")
 
@@ -108,6 +144,10 @@ def test_run_window_wakes_sleeps_and_suspends() -> None:
         def suspend_service(self, svc: Any) -> None:
             events.append(f"suspend:{svc.name}")
 
+        def suspend_postgres(self, db: Any) -> None:
+            events.append(f"suspend_db:{db.name}")
+
+    databases = [window.RenderDatabase("dpg-1", "selecta-db-staging", "suspended", "suspended")]
     services = [
         window.RenderService("srv-1", "selecta-api-staging", "suspended"),
         window.RenderService("srv-2", "selecta-gateway-staging", "not_suspended"),
@@ -116,6 +156,7 @@ def test_run_window_wakes_sleeps_and_suspends() -> None:
     window.run_window(
         _FakeClient(),  # type: ignore[arg-type]
         services,
+        databases=databases,
         hours=5.0,
         restart=True,
         wait_ready=False,
@@ -124,12 +165,16 @@ def test_run_window_wakes_sleeps_and_suspends() -> None:
         out=logs.append,
     )
 
-    assert slept == [18000.0]
+    assert slept == [5.0, 18000.0]
     assert events == [
+        "resume_db:selecta-db-staging",
+        "poll_db:1",
+        "poll_db:2",
         "resume:selecta-api-staging",
         "restart:selecta-gateway-staging",
         "suspend:selecta-api-staging",
         "suspend:selecta-gateway-staging",
+        "suspend_db:selecta-db-staging",
     ]
     assert any("2026-12-09 23:00:00 UTC" in line for line in logs)
 
@@ -138,6 +183,10 @@ def test_run_window_dry_run_makes_no_mutating_calls() -> None:
     called = False
 
     class _FailClient:
+        def resume_postgres(self, db: Any) -> None:
+            nonlocal called
+            called = True
+
         def resume_service(self, svc: Any) -> None:
             nonlocal called
             called = True
@@ -146,11 +195,17 @@ def test_run_window_dry_run_makes_no_mutating_calls() -> None:
             nonlocal called
             called = True
 
+        def suspend_postgres(self, db: Any) -> None:
+            nonlocal called
+            called = True
+
+    databases = [window.RenderDatabase("dpg-1", "selecta-db-staging", "suspended", "suspended")]
     services = [window.RenderService("srv-1", "selecta-api-staging", "suspended")]
     logs: list[str] = []
     window.run_window(
         _FailClient(),  # type: ignore[arg-type]
         services,
+        databases=databases,
         hours=5.0,
         wait_ready=False,
         out=logs.append,

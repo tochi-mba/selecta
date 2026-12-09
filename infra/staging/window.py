@@ -9,9 +9,10 @@ Usage examples:
     python infra/staging/window.py run --hours 5 --dry-run
 
 Safety:
-    Only services whose names end with ``-staging`` (by default the three
-    staging services declared in ``infra/render/render.yaml``) are ever
-    targeted. Production services are refused.
+    Only resources whose names end with ``-staging`` (by default the staging
+    PostgreSQL database and three staging services declared in
+    ``infra/render/render.yaml``) are ever targeted. Production resources are
+    refused.
 
 Credentials:
     Reads ``RENDER_API_KEY`` (or ``SELECTA_RENDER_API_KEY``) from the
@@ -34,12 +35,17 @@ from pathlib import Path
 from typing import Any, Callable
 
 RENDER_API_BASE = "https://api.render.com/v1"
+DEFAULT_STAGING_DATABASES: tuple[str, ...] = ("selecta-db-staging",)
 DEFAULT_STAGING_SERVICES: tuple[str, ...] = (
     "selecta-api-staging",
     "selecta-gateway-staging",
     "selecta-maintain-staging",
 )
 DEFAULT_READY_URL = "https://api.staging.selectadj.app/api/ready"
+DEFAULT_READY_URLS: tuple[str, ...] = (
+    "https://api.staging.selectadj.app/api/ready",
+    "https://gateway.staging.selectadj.app/api/ready",
+)
 DEFAULT_HOURS = 5.0
 
 
@@ -54,14 +60,27 @@ class RenderService:
     suspended: str = "unknown"
 
 
-def validate_staging_service_name(name: str) -> str:
-    """Refuse any service name that is not explicitly a staging service."""
+@dataclass(frozen=True)
+class RenderDatabase:
+    postgres_id: str
+    name: str
+    status: str = "unknown"
+    suspended: str = "unknown"
+
+
+def validate_staging_name(name: str, *, kind: str = "resource") -> str:
+    """Refuse any resource name that is not explicitly a staging resource."""
     cleaned = name.strip()
     if not cleaned or not cleaned.endswith("-staging"):
         raise StagingWindowError(
-            f"Refusing non-staging service {name!r}: only '*-staging' services are allowed."
+            f"Refusing non-staging {kind} {name!r}: only '*-staging' resources are allowed."
         )
     return cleaned
+
+
+def validate_staging_service_name(name: str) -> str:
+    """Refuse any service name that is not explicitly a staging service."""
+    return validate_staging_name(name, kind="service")
 
 
 def resolve_api_key(
@@ -104,7 +123,7 @@ def resolve_api_key(
 
 
 class RenderClient:
-    """Minimal stdlib HTTP client for Render's v1 service lifecycle endpoints."""
+    """Minimal stdlib HTTP client for Render's v1 service & Postgres lifecycle endpoints."""
 
     def __init__(
         self,
@@ -164,6 +183,43 @@ class RenderClient:
                 )
         raise StagingWindowError(f"Staging service {safe_name!r} was not found in Render.")
 
+    def find_postgres_by_name(self, name: str) -> RenderDatabase:
+        safe_name = validate_staging_name(name, kind="database")
+        query = urllib.parse.urlencode({"name": safe_name, "limit": 20})
+        payload = self._request("GET", f"/postgres?{query}")
+        if not isinstance(payload, list):
+            raise StagingWindowError(f"Unexpected Render response when looking up database {safe_name!r}.")
+        for item in payload:
+            pg = item.get("postgres", item) if isinstance(item, dict) else {}
+            if pg.get("name") == safe_name and pg.get("id"):
+                return RenderDatabase(
+                    postgres_id=str(pg["id"]),
+                    name=safe_name,
+                    status=str(pg.get("status", "unknown")),
+                    suspended=str(pg.get("suspended", "unknown")),
+                )
+        raise StagingWindowError(f"Staging database {safe_name!r} was not found in Render.")
+
+    def get_postgres(self, postgres_id: str) -> RenderDatabase:
+        payload = self._request("GET", f"/postgres/{postgres_id}")
+        if not isinstance(payload, dict):
+            raise StagingWindowError(f"Unexpected Render response for database {postgres_id!r}.")
+        pg = payload.get("postgres", payload)
+        return RenderDatabase(
+            postgres_id=str(pg.get("id", postgres_id)),
+            name=validate_staging_name(str(pg.get("name", "")), kind="database"),
+            status=str(pg.get("status", "unknown")),
+            suspended=str(pg.get("suspended", "unknown")),
+        )
+
+    def resume_postgres(self, db: RenderDatabase) -> None:
+        validate_staging_name(db.name, kind="database")
+        self._request("POST", f"/postgres/{db.postgres_id}/resume")
+
+    def suspend_postgres(self, db: RenderDatabase) -> None:
+        validate_staging_name(db.name, kind="database")
+        self._request("POST", f"/postgres/{db.postgres_id}/suspend")
+
     def resume_service(self, service: RenderService) -> None:
         validate_staging_service_name(service.name)
         self._request("POST", f"/services/{service.service_id}/resume")
@@ -186,7 +242,7 @@ def wait_for_ready(
     clock_fn: Callable[[], float] = time.monotonic,
     opener: Callable[[urllib.request.Request, float], Any] | None = None,
 ) -> bool:
-    """Poll the staging readiness endpoint until HTTP 200 or timeout."""
+    """Poll a staging readiness endpoint until HTTP 200 or timeout."""
     deadline = clock_fn() + timeout_s
     while True:
         req = urllib.request.Request(url, method="GET")
@@ -202,6 +258,35 @@ def wait_for_ready(
         sleep_fn(interval_s)
 
 
+def wait_for_databases_available(
+    client: RenderClient,
+    databases: list[RenderDatabase],
+    *,
+    timeout_s: float = 180.0,
+    interval_s: float = 5.0,
+    sleep_fn: Callable[[float], None] = time.sleep,
+    clock_fn: Callable[[], float] = time.monotonic,
+    out: Callable[[str], None] = print,
+) -> None:
+    """Wait until every staging Postgres instance reports status=available."""
+    deadline = clock_fn() + timeout_s
+    pending = {db.postgres_id: db for db in databases}
+    while pending:
+        for pg_id in list(pending):
+            current = client.get_postgres(pg_id)
+            if current.status == "available" and current.suspended == "not_suspended":
+                out(f"[ready] database {current.name} ({current.postgres_id}) is available.")
+                del pending[pg_id]
+        if not pending:
+            return
+        if clock_fn() >= deadline:
+            names = ", ".join(db.name for db in pending.values())
+            raise StagingWindowError(
+                f"Timed out waiting for staging database(s) to become available: {names}"
+            )
+        sleep_fn(interval_s)
+
+
 def resolve_services(
     client: RenderClient,
     service_names: tuple[str, ...],
@@ -209,14 +294,50 @@ def resolve_services(
     return [client.find_service_by_name(validate_staging_service_name(name)) for name in service_names]
 
 
+def resolve_databases(
+    client: RenderClient,
+    database_names: tuple[str, ...],
+) -> list[RenderDatabase]:
+    return [
+        client.find_postgres_by_name(validate_staging_name(name, kind="database"))
+        for name in database_names
+    ]
+
+
 def wake_staging(
     client: RenderClient,
     services: list[RenderService],
     *,
+    databases: list[RenderDatabase] = (),  # type: ignore[assignment]
     restart: bool = False,
+    wait_db: bool = True,
     dry_run: bool = False,
+    sleep_fn: Callable[[float], None] = time.sleep,
+    clock_fn: Callable[[], float] = time.monotonic,
     out: Callable[[str], None] = print,
 ) -> None:
+    resumed_dbs: list[RenderDatabase] = []
+    for db in databases:
+        if db.suspended == "not_suspended" and db.status == "available":
+            out(f"[ok] database {db.name} ({db.postgres_id}) already available")
+            continue
+        if dry_run:
+            out(f"[dry-run] Would resume database {db.name} ({db.postgres_id})")
+            continue
+        client.resume_postgres(db)
+        out(f"[ok] resumed database {db.name} ({db.postgres_id})")
+        resumed_dbs.append(db)
+
+    if resumed_dbs and wait_db and not dry_run:
+        out("[wait] Waiting for staging database(s) to become available before waking services...")
+        wait_for_databases_available(
+            client,
+            resumed_dbs,
+            sleep_fn=sleep_fn,
+            clock_fn=clock_fn,
+            out=out,
+        )
+
     for svc in services:
         action = "restart" if (restart and svc.suspended == "not_suspended") else "resume"
         if dry_run:
@@ -233,6 +354,7 @@ def sleep_staging(
     client: RenderClient,
     services: list[RenderService],
     *,
+    databases: list[RenderDatabase] = (),  # type: ignore[assignment]
     dry_run: bool = False,
     out: Callable[[str], None] = print,
 ) -> None:
@@ -243,46 +365,67 @@ def sleep_staging(
         client.suspend_service(svc)
         out(f"[ok] suspended {svc.name} ({svc.service_id})")
 
+    for db in databases:
+        if dry_run:
+            out(f"[dry-run] Would suspend database {db.name} ({db.postgres_id})")
+            continue
+        client.suspend_postgres(db)
+        out(f"[ok] suspended database {db.name} ({db.postgres_id})")
+
 
 def run_window(
     client: RenderClient,
     services: list[RenderService],
     *,
+    databases: list[RenderDatabase] = (),  # type: ignore[assignment]
     hours: float,
     restart: bool = False,
     wait_ready: bool = True,
-    ready_url: str = DEFAULT_READY_URL,
+    ready_url: str | None = None,
+    ready_urls: tuple[str, ...] = DEFAULT_READY_URLS,
     dry_run: bool = False,
     sleep_fn: Callable[[float], None] = time.sleep,
+    clock_fn: Callable[[], float] = time.monotonic,
     now_fn: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
     out: Callable[[str], None] = print,
 ) -> None:
     if hours <= 0:
         raise StagingWindowError("--hours must be greater than 0.")
 
-    wake_staging(client, services, restart=restart, dry_run=dry_run, out=out)
+    wake_staging(
+        client,
+        services,
+        databases=databases,
+        restart=restart,
+        dry_run=dry_run,
+        sleep_fn=sleep_fn,
+        clock_fn=clock_fn,
+        out=out,
+    )
 
+    urls = (ready_url,) if ready_url else ready_urls
     if wait_ready and not dry_run:
-        out(f"[wait] Waiting for {ready_url} ...")
-        if wait_for_ready(ready_url, sleep_fn=sleep_fn):
-            out(f"[ready] {ready_url} is online.")
-        else:
-            out(f"[warn] {ready_url} did not return 200 within the wait timeout; continuing window.")
+        for url in urls:
+            out(f"[wait] Waiting for {url} ...")
+            if wait_for_ready(url, sleep_fn=sleep_fn, clock_fn=clock_fn):
+                out(f"[ready] {url} is online.")
+            else:
+                out(f"[warn] {url} did not return 200 within the wait timeout; continuing window.")
 
     duration_s = hours * 3600.0
     sleep_at = now_fn() + timedelta(seconds=duration_s)
     out(f"[window] Staging will stay online for {hours:g}h until {sleep_at.strftime('%Y-%m-%d %H:%M:%S UTC')}.")
 
     if dry_run:
-        out(f"[dry-run] Would sleep {duration_s:.0f}s then suspend staging services.")
-        sleep_staging(client, services, dry_run=True, out=out)
+        out(f"[dry-run] Would sleep {duration_s:.0f}s then suspend staging.")
+        sleep_staging(client, services, databases=databases, dry_run=True, out=out)
         return
 
     try:
         sleep_fn(duration_s)
     except KeyboardInterrupt:
-        out("[interrupt] Interrupted early; suspending staging services now...")
-    sleep_staging(client, services, dry_run=False, out=out)
+        out("[interrupt] Interrupted early; suspending staging now...")
+    sleep_staging(client, services, databases=databases, dry_run=False, out=out)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -296,6 +439,17 @@ def build_parser() -> argparse.ArgumentParser:
         help="Staging service name(s) to target (must end with '-staging'). Defaults to all 3 staging services.",
     )
     parser.add_argument(
+        "--database",
+        action="append",
+        dest="databases",
+        help="Staging Postgres database name(s) to target (must end with '-staging'). Defaults to selecta-db-staging.",
+    )
+    parser.add_argument(
+        "--no-databases",
+        action="store_true",
+        help="Skip resuming/suspending the staging Postgres database.",
+    )
+    parser.add_argument(
         "--dry-run",
         action="store_true",
         help="Show what would happen without calling Render mutating endpoints.",
@@ -306,13 +460,13 @@ def build_parser() -> argparse.ArgumentParser:
     run_cmd.add_argument("--hours", type=float, default=DEFAULT_HOURS, help="Hours to keep staging online (default: 5).")
     run_cmd.add_argument("--restart", action="store_true", help="Restart services that are already running.")
     run_cmd.add_argument("--no-wait-ready", action="store_true", help="Skip polling /api/ready after waking.")
-    run_cmd.add_argument("--ready-url", default=DEFAULT_READY_URL, help="Readiness URL to poll.")
+    run_cmd.add_argument("--ready-url", default=None, help="Override readiness URL to poll.")
 
-    wake_cmd = sub.add_parser("wake", help="Resume (or restart) staging services immediately.")
+    wake_cmd = sub.add_parser("wake", help="Resume (or restart) staging databases and services immediately.")
     wake_cmd.add_argument("--restart", action="store_true", help="Restart services that are already running.")
 
-    sub.add_parser("sleep", help="Suspend staging services immediately.")
-    sub.add_parser("status", help="Show current Render suspend status of staging services.")
+    sub.add_parser("sleep", help="Suspend staging services and databases immediately.")
+    sub.add_parser("status", help="Show current Render suspend status of staging databases and services.")
     return parser
 
 
@@ -320,25 +474,34 @@ def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     service_names = tuple(args.services) if args.services else DEFAULT_STAGING_SERVICES
+    database_names: tuple[str, ...] = (
+        () if args.no_databases else (tuple(args.databases) if args.databases else DEFAULT_STAGING_DATABASES)
+    )
     for name in service_names:
         validate_staging_service_name(name)
+    for name in database_names:
+        validate_staging_name(name, kind="database")
 
     try:
         api_key = resolve_api_key()
         client = RenderClient(api_key)
+        databases = resolve_databases(client, database_names)
         services = resolve_services(client, service_names)
 
         if args.command == "status":
+            for db in databases:
+                print(f"{db.name} ({db.postgres_id}): status={db.status} suspended={db.suspended}")
             for svc in services:
                 print(f"{svc.name} ({svc.service_id}): suspended={svc.suspended}")
         elif args.command == "wake":
-            wake_staging(client, services, restart=args.restart, dry_run=args.dry_run)
+            wake_staging(client, services, databases=databases, restart=args.restart, dry_run=args.dry_run)
         elif args.command == "sleep":
-            sleep_staging(client, services, dry_run=args.dry_run)
+            sleep_staging(client, services, databases=databases, dry_run=args.dry_run)
         elif args.command == "run":
             run_window(
                 client,
                 services,
+                databases=databases,
                 hours=args.hours,
                 restart=args.restart,
                 wait_ready=not args.no_wait_ready,

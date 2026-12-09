@@ -42,9 +42,9 @@ tasks, and for `sse` a k6 built with xk6-sse
 
 ## Timed staging window (wake & auto-sleep)
 
-To bring the Render staging services (`selecta-api-staging`, `selecta-gateway-staging`,
-`selecta-maintain-staging`) online for a fixed window and automatically suspend them again
-when the window ends:
+To bring the Render staging database (`selecta-db-staging`) and services
+(`selecta-api-staging`, `selecta-gateway-staging`, `selecta-maintain-staging`) online for a
+fixed window and automatically suspend them again when the window ends:
 
     python infra/staging/window.py run --hours 5            # wake for 5h, then suspend
     python infra/staging/window.py run --hours 5 --restart  # also restart already-running services
