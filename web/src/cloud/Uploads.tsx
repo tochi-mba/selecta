@@ -1,6 +1,9 @@
 import { errorText } from '../errors';
 import type { Request as RightsRequest } from '../api';
 import { ChangeEvent, CSSProperties, DragEvent, ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { displayNames } from '../media/importer';
+import { isPlaceholderArtist } from '../media/songMatch';
+import { readFileTags } from '../media/tags';
 import { feelOn, feelParts, onFeelChange } from '../feel/root';
 import { flagListed, useFlag } from '../flags';
 import { Icon } from '../ui/Icon';
@@ -166,7 +169,7 @@ function EarlierUploadsPanel({ api, workspaceId, setError, setNotice, blocked, o
     const chosen = files.map((file) => file.name);
     try {
       const pending = await unfinishedUploads(api, workspaceId).catch(() => [] as UploadSession[]);
-      const fresh: { file: File; spec: { name: string; size: number; content_type?: string; sha256: string } }[] = [];
+      const fresh: { file: File; spec: { name: string; size: number; content_type?: string; sha256: string; title?: string; artist?: string } }[] = [];
       for (let index = 0; index < files.length; index += 1) {
         const file = files[index];
         setProgress(`Checking ${index + 1} of ${files.length}`);
@@ -176,7 +179,10 @@ function EarlierUploadsPanel({ api, workspaceId, setError, setNotice, blocked, o
           await send(file, earlier, file.name, next);
           setItems([...next]);
         } else {
-          fresh.push({ file, spec: { name: file.name, size: file.size, content_type: file.type || undefined, sha256: digest } });
+          const tags = await readFileTags(file).catch(() => null);
+          const named = displayNames(tags ?? {}, file.name);
+          const meta = !isPlaceholderArtist(named.artist) ? { title: named.title, artist: named.artist } : {};
+          fresh.push({ file, spec: { name: file.name, size: file.size, content_type: file.type || undefined, sha256: digest, ...meta } });
         }
       }
       if (fresh.length) {
@@ -195,6 +201,9 @@ function EarlierUploadsPanel({ api, workspaceId, setError, setNotice, blocked, o
           const batch = await api<{ batch_id: string }>('/business/uploads/attestation', { method: 'POST', body: JSON.stringify({ file_count: fresh.length, statement_version: detail.statement_version, attested: true }) }, workspaceId);
           planned = await plan({ 'X-Upload-Batch': batch.batch_id });
         }
+        const batchSessionIds = new Set(
+          planned.uploads.map((item) => item.session?.id).filter((id): id is string => Boolean(id)),
+        );
         const one = async (entry: UploadEntry) => {
           if (entry.refused) { next.push({ name: entry.name, status: 'Skipped', detail: entry.refused, outcome: 'skipped' }); return; }
           let session = entry.session;
@@ -211,6 +220,11 @@ function EarlierUploadsPanel({ api, workspaceId, setError, setNotice, blocked, o
           }
           if (entry.same_as) {
             await api(`/uploads/${session.id}`, { method: 'DELETE' }, workspaceId);
+            if (entry.same_song || batchSessionIds.has(entry.same_as)) {
+              next.push({ name: entry.name, status: 'Already in your library', detail: 'This file matches another upload in this batch.', outcome: 'already' });
+              setItems([...next]);
+              return;
+            }
             const resumed = await api<UploadStatus>(`/uploads/${entry.same_as}`, {}, workspaceId);
             if (resumed.upload.status === 'accepted') {
               next.push({ name: entry.name, status: 'Already in your library', detail: 'This file matches another upload in this batch.', outcome: 'already' });

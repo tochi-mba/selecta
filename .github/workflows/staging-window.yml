@@ -1,0 +1,82 @@
+name: staging-window
+
+# Wake or suspend SelectaDJ staging on Render without storing RENDER_API_KEY on developer laptops.
+# Uses the protected `staging` GitHub Environment secret (`RENDER_API_KEY`).
+# Trigger from CLI: `gh workflow run staging-window.yml -f action=run -f hours=5 -f restart=true`
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: Action to run against staging services
+        required: true
+        default: run
+        type: choice
+        options:
+          - run
+          - wake
+          - sleep
+          - status
+      hours:
+        description: Hours to keep staging online before auto-suspending (used by `run`, max 5.5)
+        required: false
+        default: "5"
+        type: string
+      restart:
+        description: Restart services that are already running (used by `run` and `wake`)
+        required: false
+        default: true
+        type: boolean
+
+permissions: {}
+
+concurrency:
+  group: staging-window
+  cancel-in-progress: false
+
+jobs:
+  staging-window:
+    name: Manage staging window
+    runs-on: ubuntu-latest
+    # GitHub-hosted runner max is 360 minutes (6h); leaves headroom for a 5h window + readiness wait.
+    timeout-minutes: 360
+    environment:
+      name: staging
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Run staging window CLI
+        env:
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          INPUT_ACTION: ${{ inputs.action }}
+          INPUT_HOURS: ${{ inputs.hours }}
+          INPUT_RESTART: ${{ inputs.restart }}
+        run: |
+          set -euo pipefail
+          case "${INPUT_ACTION}" in
+            run)
+              args=(run --hours "${INPUT_HOURS}")
+              if [ "${INPUT_RESTART}" = "true" ]; then
+                args+=(--restart)
+              fi
+              python3 infra/staging/window.py "${args[@]}"
+              ;;
+            wake)
+              args=(wake)
+              if [ "${INPUT_RESTART}" = "true" ]; then
+                args+=(--restart)
+              fi
+              python3 infra/staging/window.py "${args[@]}"
+              ;;
+            sleep|status)
+              python3 infra/staging/window.py "${INPUT_ACTION}"
+              ;;
+            *)
+              echo "Unsupported action: ${INPUT_ACTION}" >&2
+              exit 1
+              ;;
+          esac

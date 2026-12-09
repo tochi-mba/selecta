@@ -1,4 +1,5 @@
 import { changes } from '../../store';
+import type { SongCandidate } from '../../media/songMatch';
 import type { Api } from '../api';
 import type { UploadRights } from '../uploadConsent';
 import type { UploadSession } from '../uploadParts';
@@ -238,6 +239,8 @@ export type Run = {
   pending: UploadSession[];
   /** Sessions this run is sending into. */
   claimed: Set<string>;
+  /** Song identities already queued or sent in this run, for cross-batch dedupe. */
+  claimedSongs: SongCandidate[];
   /** Uploads songs of a list kept from an earlier visit were going into: never listed as ones that
    * did not finish, and carried on when their song's turn comes (`cloud.upload_keeps_going`). */
   remembered: Set<string>;
@@ -283,7 +286,7 @@ export function runFor(scope: string): Run {
   if (!run) {
     run = {
       scope, deps: null, order: [], items: new Map(), entries: new Map(), keys: new Set(), snapshot: EMPTY_RUN, stopAll: null, ready: [],
-      preparing: null, pending: [], claimed: new Set(), remembered: new Set(), batchId: null, answer: null, hadError: false, active: 0, idle: null, moved: 0,
+      preparing: null, pending: [], claimed: new Set(), claimedSongs: [], remembered: new Set(), batchId: null, answer: null, hadError: false, active: 0, idle: null, moved: 0,
       rateAt: 0, rateMoved: 0, samples: 0, rough: null, acceptedTimer: null, checks: new Map(), flushTimer: null, movedAt: 0, startedAt: 0,
     };
     runs.set(scope, run);

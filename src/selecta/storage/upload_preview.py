@@ -30,14 +30,15 @@ from sqlalchemy.engine import Connection, Engine
 
 from selecta import hosted_caps, hosted_limits
 from selecta.identity.tokens import Claims
-from selecta.local_media import store
+from selecta.local_media import versions
 from selecta.persistence import transaction
 from selecta.storage import upload_identity
+from selecta.storage.catalogue_link import UNKNOWN_ARTIST, title_and_artist
 from selecta.storage.names import display_name, sha256_hex
 from selecta.storage.parts import MAX_FILE_BYTES
 from selecta.storage.ports import PlanLimits, PlanLimitsPort
 from selecta.storage.schema import assets
-from selecta.storage.uploads import MAX_BATCH
+from selecta.storage.uploads import MAX_BATCH, _is_lossless_name
 from selecta.usage import quota
 
 OK, IN_CLOUD, REFUSED = "ok", "in_cloud_library", "refused"
@@ -54,6 +55,8 @@ class PreviewFile(BaseModel):
     song_id: int | None = Field(default=None, gt=0)
     duration: float | None = Field(default=None, gt=0)
     audio_id: str | None = Field(default=None, max_length=67)
+    title: str | None = Field(default=None, max_length=512)
+    artist: str | None = Field(default=None, max_length=512)
 
 
 class PreviewRequest(BaseModel):
@@ -103,6 +106,17 @@ def measure_days(conn: Connection, workspace_id: str, songs: int) -> int | None:
     return 1 + math.ceil((songs - today) / allowance.limit)
 
 
+def _preview_meta(item: PreviewFile) -> tuple[str, str, bool]:
+    fn_title, fn_artist = title_and_artist(item.name)
+    raw_title = (item.title or "").strip() or fn_title
+    raw_artist = (item.artist or "").strip()
+    if not raw_artist or versions.is_placeholder_artist(raw_artist):
+        raw_artist = fn_artist
+    if raw_artist == UNKNOWN_ARTIST:
+        raw_artist = ""
+    return raw_title, raw_artist, versions.is_mixed(raw_title, file_name=item.name)
+
+
 def preview(conn: Connection, workspace_id: str, files: list[PreviewFile],
             limits: PlanLimits) -> dict[str, Any]:
     """The answer for these files in this workspace. Reads only."""
@@ -121,14 +135,91 @@ def preview(conn: Connection, workspace_id: str, files: list[PreviewFile],
         song_id = upload_identity.plan_song(conn, workspace_id, item.song_id, sha,
                                             upload_identity.clean_audio_id(item.audio_id))
         found.append((sha, song_id, None if song_id is not None else upload_identity.MISMATCH))
-    # one read for every song's cloud copy, under any of its hashes (`store.cloud_copies`)
-    copies = store.cloud_copies(conn, workspace_id, [song for _sha, song, _r in found if song])
+    # One read for every song's version-group cloud copies, and one read for song-name matches
+    # (respecting clean > mixed upgrades).
+    group_copies = versions.cloud_group_copies(
+        conn, workspace_id, [song for _sha, song, _r in found if song]
+    )
     uploaded = _uploaded_files(conn, workspace_id, [sha for sha, song, _r in found if not song])
-    for index, (item, (sha, song_id, reason)) in enumerate(zip(files, found, strict=True)):
+
+    metas = [_preview_meta(item) for item in files]
+    song_candidates = []
+    for index, (item, (_sha, song_id, reason)) in enumerate(zip(files, found, strict=True)):
+        if reason is not None or (song_id is not None and song_id in group_copies):
+            continue
+        raw_title, raw_artist, _ = metas[index]
+        song_candidates.append((index, raw_title, raw_artist, item.duration, item.name))
+    song_dupes = (
+        versions.find_cloud_song_duplicates(conn, workspace_id, song_candidates)
+        if song_candidates
+        else {}
+    )
+
+    in_cloud_flags: list[bool] = []
+    for index, (_item, (sha, song_id, reason)) in enumerate(zip(files, found, strict=True)):
+        raw_title, raw_artist, cand_mixed = metas[index]
+        is_stored = False
+        if reason is None:
+            if song_id is not None and song_id in group_copies:
+                # Allow a clean copy through if the group's cloud copy is only (Mixed).
+                is_stored = group_copies[song_id] or cand_mixed
+            elif song_id is None and sha in uploaded:
+                is_stored = True
+            elif index in song_dupes:
+                is_stored = True
+        in_cloud_flags.append(is_stored)
+
+    # Deduplicate within the preview batch itself (non-mixed > lossless > larger > earlier index)
+    eligible: list[tuple[int, str, str, float | None, str, bool]] = []
+    for index, item in enumerate(files):
+        _sha, _song_id, reason = found[index]
+        if reason is not None or in_cloud_flags[index] or _refusal(item, limits) is not None:
+            continue
+        raw_title, raw_artist, cand_mixed = metas[index]
+        if versions.title_key(raw_title, raw_artist) and versions.artist_tokens(
+            raw_artist, raw_title
+        ):
+            eligible.append((index, raw_title, raw_artist, item.duration, item.name, cand_mixed))
+    if len(eligible) >= 2:
+        n = len(eligible)
+        visited = [False] * n
+        for i in range(n):
+            if visited[i]:
+                continue
+            component = [eligible[i]]
+            stack = [i]
+            visited[i] = True
+            while stack:
+                cur = stack.pop()
+                _, t1, a1, d1, fn1, _ = eligible[cur]
+                for j in range(n):
+                    if visited[j]:
+                        continue
+                    _, t2, a2, d2, fn2, _ = eligible[j]
+                    if versions.same_song(
+                        t1, a1, d1, t2, a2, d2, file_name_a=fn1, file_name_b=fn2
+                    ):
+                        visited[j] = True
+                        stack.append(j)
+                        component.append(eligible[j])
+            if len(component) < 2:
+                continue
+            component.sort(
+                key=lambda c: (
+                    1 if c[5] else 0,
+                    0 if _is_lossless_name(c[4]) else 1,
+                    -files[c[0]].size,
+                    c[0],
+                )
+            )
+            for loser in component[1:]:
+                in_cloud_flags[loser[0]] = True
+
+    for index, (item, (_sha, song_id, reason)) in enumerate(zip(files, found, strict=True)):
         answer: dict[str, Any] = {"index": index, "name": display_name(item.name),
                                   "song_id": song_id, "status": OK, "reason": None, "notes": []}
         answers.append(answer)
-        if reason is None and (song_id in copies if song_id else sha in uploaded):
+        if reason is None and in_cloud_flags[index]:
             answer["status"] = IN_CLOUD
             continue
         reason = reason or _refusal(item, limits)
