@@ -57,6 +57,10 @@ when the window ends:
 `RENDER_API_KEY` (or `SELECTA_RENDER_API_KEY`) from the environment or the local
 `setup_cloud.py` staging vault.
 
+To run it without any Render key on your laptop (using the `staging` GitHub Environment secret):
+
+    gh workflow run staging-window.yml -f action=run -f hours=5 -f restart=true
+
 ## Notes per task
 
 **Rollout order.** Register the candidate with `rollout_percent` 0, run `lucy-eval` with
