@@ -71,4 +71,33 @@ def database_current() -> None:
         engine.dispose()
 
 
+@database_app.command("clean-titles")
+def database_clean_titles(
+    apply: bool = typer.Option(False, "--apply", help="Write the clean names; else only count."),
+    show: int = typer.Option(10, help="How many example changes to print."),
+) -> None:
+    """Count, then with --apply clean, stored song titles and artists (`library.clean_titles`)."""
+    from selecta.storage.catalogue_link import clean_titles_on
+    from selecta.storage.clean_titles_repair import plan, repair
+
+    if not clean_titles_on():
+        console.print("library.clean_titles is off: nothing to clean.")
+        raise typer.Exit(1)
+    engine = cloud_database_engine()
+    try:
+        with engine.begin() as conn:
+            changes = plan(conn)
+            console.print(f"{len(changes)} songs would be renamed.", highlight=False)
+            for change in changes[:show]:
+                console.print(f"  {change.artist[0]} - {change.title[0]}  ->  "
+                              f"{change.artist[1]} - {change.title[1]}",
+                              highlight=False, markup=False)
+            if not apply:
+                console.print("Dry run: nothing written. Run again with --apply to write them.")
+                return
+            console.print(f"Renamed {repair(conn, changes)} songs.")
+    finally:
+        engine.dispose()
+
+
 __all__ = ["cloud_database_engine", "database_app"]

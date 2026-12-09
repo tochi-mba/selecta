@@ -254,6 +254,17 @@ function actionPlace(view: LucyView, action: ChatAction): { key: number; order: 
   return asked ? { key: asked.seq, order: 1.5 } : { key: Number.MAX_SAFE_INTEGER, order: 3 };
 }
 
+/** Whether an action's state changed after a message that sits below its card was written: then
+ * the card's state line says when, so "Done" above Lucy's later "press Apply" reads in order. */
+function changedAfterLater(view: LucyView, action: ChatAction, key: number): boolean {
+  if (action.updated_at <= action.created_at) return false;
+  return view.messages.some((message) => {
+    if (message.seq <= key) return false;
+    const at = typeof message.created_at === 'number' ? message.created_at : Date.parse(message.created_at) / 1000;
+    return Number.isFinite(at) && at < action.updated_at;
+  });
+}
+
 export function Transcript({ view, still, pending, empty, canBranch, onBranch, onRetry, onDecide, onEdit, onRate, onOlder, onExtra, actions, rootRef, scrollTail }: {
   /** The transcript's own element, for `chatScroll.useChatScroll`. */
   rootRef?: (node: HTMLElement | null) => void;
@@ -307,7 +318,7 @@ export function Transcript({ view, still, pending, empty, canBranch, onBranch, o
   if (actionsOn && actions) {
     for (const action of view.actions) {
       const place = actionPlace(view, action);
-      entries.push({ ...place, node: <li key={`action-${action.id}`} className="lucy-log-action" data-arrive={fresh.other(`action-${action.id}`) || undefined}><ActionCard action={action} handlers={actions} /></li> });
+      entries.push({ ...place, node: <li key={`action-${action.id}`} className="lucy-log-action" data-arrive={fresh.other(`action-${action.id}`) || undefined}><ActionCard action={action} handlers={actions} changedLater={changedAfterLater(view, action, place.key)} /></li> });
     }
   }
   // ADR-0483 rule 3: a lighter Lucy says so once a session. That notice is a live event, which a

@@ -4,6 +4,7 @@ import { finishOnPage, heldFor, LOST_WORDS, needsPage, release, sendAccept, send
 import type { ActionKind, ActionOption, ActionOptionId, ActionPreview, ActionSong, ActionStatus, ChatAction } from '../lucy/types';
 import type { PlayerLike } from '../playerContract';
 import { Action, Status, type StatusKind } from '../ui/controls';
+import { shownNames } from '../media/songNames';
 import '../styles/lucy-actions.css';
 
 /** One of Lucy's one-click actions in her chat (lucy.actions, docs/engineering/lucy-actions.md §5).
@@ -62,6 +63,19 @@ const KIND_WORDS: Record<ActionKind, string> = {
   'playback.moveTo': 'Move the music',
 };
 
+/** A state line that says when it was reached ("Applied 16:14"), for a card whose state changed
+ * after later messages: the card stays where it was offered, so the time puts it in order. */
+const SETTLED_WORDS: Partial<Record<Shown, string>> = {
+  applied: 'Applied', undone: 'Undone', declined: 'Declined', replaced: 'Replaced', failed: 'Didn’t work', expired: 'Expired',
+};
+
+function clockOf(seconds: number): string {
+  const at = new Date(seconds * 1000);
+  const today = new Date().toDateString() === at.toDateString();
+  const time = at.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+  return today ? time : `${at.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })} ${time}`;
+}
+
 const MUTED: ReadonlySet<Shown> = new Set(['declined', 'replaced', 'undone', 'expired']);
 
 const isCount = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0;
@@ -69,8 +83,8 @@ const isCount = (value: unknown): value is number => typeof value === 'number' &
 /** A song as the card names it: "Rihanna - Umbrella". */
 function songWords(song: ActionSong | null | undefined): string {
   if (!song) return '';
-  const title = (song.title ?? '').trim();
-  const artist = (song.artist ?? '').trim();
+  // `library.clean_titles`: a song stored with its file's clutter reads clean here too
+  const { title, artist } = shownNames((song.title ?? '').trim(), (song.artist ?? '').trim());
   return artist && title ? `${artist} - ${title}` : title || artist;
 }
 
@@ -140,7 +154,13 @@ function answered(action: ChatAction): boolean {
   return held.op === 'accept' ? action.status !== 'pending' && !needsPage(action) : action.status !== 'applied';
 }
 
-export function ActionCard({ action, handlers, inBooth = false }: { action: ChatAction; handlers: ActionHandlers; inBooth?: boolean }) {
+export function ActionCard({ action, handlers, inBooth = false, changedLater = false }: {
+  action: ChatAction;
+  handlers: ActionHandlers;
+  inBooth?: boolean;
+  /** The card's state changed after a later message in the chat: its state line says when. */
+  changedLater?: boolean;
+}) {
   const headingId = useId();
   const offlineId = useId();
   const online = useOnline();
@@ -214,6 +234,8 @@ export function ActionCard({ action, handlers, inBooth = false }: { action: Chat
   const lost = local?.state === 'lost' ? local : null;
   const working = shown === 'applying' || (sending !== null && sending.op !== 'decline' && sending.op !== 'undo');
   const state = working ? STATE.applying : STATE[shown];
+  const settled = !working && changedLater ? SETTLED_WORDS[shown] : undefined;
+  const stateWords = settled && Number.isFinite(action.updated_at) && action.updated_at > 0 ? `${settled} ${clockOf(action.updated_at)}` : state.words;
   const blocked = !online || !!sending || shown === 'applying';
   const preview = previewWords(action.preview);
   const nextUp = songWords(action.result?.next_up);
@@ -231,7 +253,7 @@ export function ActionCard({ action, handlers, inBooth = false }: { action: Chat
       aria-busy={working || undefined}
     >
       <header className="lucy-action-head">
-        <Status kind={state.kind}>{state.words}</Status>
+        <Status kind={state.kind}>{stateWords}</Status>
         <h4 id={headingId} className="lucy-action-title" dir="auto">{title}</h4>
       </header>
       {action.summary && <p className="lucy-action-summary" dir="auto">{action.summary}</p>}

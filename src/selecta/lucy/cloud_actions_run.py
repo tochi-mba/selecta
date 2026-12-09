@@ -36,6 +36,7 @@ from fastapi import HTTPException
 from selecta.lucy import cloud_cards, policy
 from selecta.numbers import songs_word
 from selecta.persistence import db_now, new_id, transaction
+from selecta.storage.catalogue_link import clean_names, clean_titles_on
 
 log = logging.getLogger("selecta.lucy.cloud")
 
@@ -181,8 +182,11 @@ def playing_index(session: Any, order: Sequence[int]) -> int | None:
 
 def song_words(mixes: Any, song_id: int) -> dict[str, str]:
     row = mixes.songs_by_id([song_id]).get(song_id) or {}
-    return {"title": policy.clean_text(row.get("title")) or "Untitled",
-            "artist": policy.clean_text(row.get("artist")) or "Unknown artist"}
+    title, artist = policy.clean_text(row.get("title")), policy.clean_text(row.get("artist"))
+    if clean_titles_on() and title:
+        # `library.clean_titles`: a row stored before the import cleaned it reads clean too
+        title, artist = clean_names(title, artist or "")
+    return {"title": title or "Untitled", "artist": artist or "Unknown artist"}
 
 
 def next_up(mixes: Any, before: Sequence[Sequence[Any]], after: Sequence[Sequence[Any]],

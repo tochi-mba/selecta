@@ -31,7 +31,7 @@ UNKNOWN_ARTIST = "Unknown artist"
 _EXTENSION = re.compile(r"\.[A-Za-z0-9]{2,5}$")
 # Leading track numbers from ripped filenames ("015. Harry Styles - ...", "01 - Wizkid - ...",
 # "04_Burna Boy - ...") without touching numeric artist names like "21 Savage" or "50 Cent".
-_LEADING_TRACK = re.compile(r"^(?:\d{1,3}(?:\.\s*|_\s*|\)\s*|\s+[-–]\s+))+")
+_LEADING_TRACK = re.compile(r"^(?:\d{1,3}(?:\.\s*|_\s*|\)\s*|\s+[-\u2013]\s+))+")
 
 
 def clean_leading_track(value: str) -> str:
@@ -56,6 +56,77 @@ def tidy_title(title: str, artist: str) -> str:
     return cleaned or original
 
 
+CLEAN_TITLES = "library.clean_titles"
+_DASHES = (" - ", " \u2013 ", " \u2014 ")
+_BARE_NUMBER = re.compile(r"^\d{1,4}$")
+# what may follow an artist's name at the start of a title that still names the artist:
+# "Coolio, L.V. - Gangsta's Paradise" by Coolio
+_MORE_ARTISTS = re.compile(r"^(?:$|\s*[,&/+]|\s+(?:x|and|feat\.?|ft\.?|featuring|with|vs\.?)\s)",
+                           re.IGNORECASE)
+# words kept in capitals inside a title that was all capitals
+_ACRONYMS = frozenset({"DJ", "MC", "UK", "US", "USA", "TV", "LA", "NYC", "OG", "EP", "LP",
+                       "II", "III", "IV", "VI", "VII", "VIII", "IX", "XI", "XTC", "DND", "R&B"})
+_CAPITAL_AFTER = "-(/.\"["
+
+
+def clean_titles_on() -> bool:
+    """`library.clean_titles`: titles and artists lose a file's clutter on the way in and out."""
+    from selecta import flags
+
+    return flags.on_if_known(CLEAN_TITLES)
+
+
+def _title_case(value: str) -> str:
+    """"WHAT DO I KNOW" is "What Do I Know"; a value with any small letter is left as it is, and
+    so is a short one-word acronym ("DND", "XTC")."""
+    letters = [ch for ch in value if ch.isalpha()]
+    if not letters or any(ch.islower() for ch in letters):
+        return value
+    if " " not in value.strip() and 2 <= len(letters) <= 4:
+        return value
+    words = []
+    for word in value.split(" "):
+        if word.strip(".,()[]!?'\"") in _ACRONYMS:
+            words.append(word)
+            continue
+        out, capital = [], True
+        for ch in word.lower():
+            out.append(ch.upper() if capital and ch.isalpha() else ch)
+            if ch.isalpha():
+                capital = False
+            elif ch in _CAPITAL_AFTER:
+                capital = True
+        words.append("".join(out))
+    return " ".join(words)
+
+
+def _names_artist(head: str, artist: str) -> bool:
+    """Whether the part of a title before its dash names the song's artist."""
+    head, name = head.strip().casefold(), artist.strip().casefold()
+    return bool(name) and head.startswith(name) and bool(_MORE_ARTISTS.match(head[len(name):]))
+
+
+def clean_names(title: str, artist: str) -> tuple[str, str]:
+    """A song's title and artist without the file's clutter (`library.clean_titles`): a leading
+    track number goes from both ("34. ", "42 - ", "04_"), keeping "21 Savage"; "Artist - Title"
+    is split when it starts with the artist, or when the artist is only a number; and all
+    capitals become title case, leaving a short acronym ("DND") alone. The same rules as
+    `web/src/media/songNames.ts`."""
+    original_title, original_artist = (title or "").strip(), (artist or "").strip()
+    title = clean_leading_track(original_title)
+    artist = clean_leading_track(original_artist) if original_artist else original_artist
+    for sep in _DASHES:
+        head, found, rest = title.partition(sep)
+        if not (found and head.strip() and rest.strip()):
+            continue
+        if _BARE_NUMBER.match(artist) or not artist or artist == UNKNOWN_ARTIST:
+            title, artist = rest.strip(), clean_leading_track(head)
+        elif _names_artist(head, artist):
+            title = rest.strip()
+        break
+    return (_title_case(title) or original_title, _title_case(artist) or original_artist)
+
+
 def title_and_artist(file_name: str) -> tuple[str, str]:
     """("Call on Me", "Adekunle Gold") from "015. Adekunle Gold - Call on Me.mp3"."""
     stem = _EXTENSION.sub("", file_name.strip()).strip() or "Untitled"
@@ -76,6 +147,8 @@ def named(file_name: str, tags: dict[str, str] | None) -> dict[str, object]:
     if tags.get("artist"):
         artist = tags["artist"][:512]
     title = tidy_title(title, artist)
+    if clean_titles_on():
+        title, artist = clean_names(title, artist)
     found: dict[str, object] = {"title": title, "artist": artist}
     if tags.get("album"):
         found["album"] = tags["album"][:512]
@@ -209,4 +282,5 @@ def names_of(conn: Connection, workspace_id: str,
     return found
 
 
-__all__ = ["UNKNOWN_ARTIST", "named", "names_of", "register_upload", "title_and_artist"]
+__all__ = ["CLEAN_TITLES", "UNKNOWN_ARTIST", "clean_names", "clean_titles_on", "named", "names_of",
+           "register_upload", "title_and_artist"]

@@ -5,6 +5,7 @@ import { assertNoPath, fileSha256, normalise } from './identity';
 import { AUDIO_ID_PATTERN, fileIdentity } from './audioIdentity';
 import { flagOn } from '../flags';
 import { readFileTags, TAGS_READ } from './tags';
+import { shownNames } from './songNames';
 import { captureArt } from './art';
 import { isQuotaError, MediaStore } from './store';
 import { withSource, type DirectoryHandleLike, type FileHandleLike, type FileRef, type SongSource } from './store';
@@ -203,6 +204,12 @@ const PLACEHOLDER_ARTIST = /^\s*(?:<?unknown(?:\s+artist)?>?|various(?:\s+artist
  * name of that shape is split, so "Adekunle Gold - Call on Me.mp3" is Call on Me by Adekunle Gold
  * rather than the whole name by Unknown Artist. */
 export function displayNames(tags: { title?: string; artist?: string }, fileName: string): { title: string; artist: string } {
+  const named = tagNames(tags, fileName);
+  // `library.clean_titles`: track numbers, an artist repeated in the title and all capitals go
+  return shownNames(named.title, named.artist);
+}
+
+function tagNames(tags: { title?: string; artist?: string }, fileName: string): { title: string; artist: string } {
   const fromName = namesFromFilename(fileName);
   const tagArtist = tags.artist && !PLACEHOLDER_ARTIST.test(tags.artist) ? tags.artist : undefined;
   if (tagArtist) return { title: tags.title ? tidyTitle(tags.title, tagArtist) : fromName.title, artist: tagArtist };
@@ -359,11 +366,11 @@ export async function registrationOf(
     if (found.how === 'computed') await fingerprints.keepDuration(content_sha256, measured);
     await fingerprints.log(name, file, found, tagsMs, knownDuration !== undefined ? 'reused' : measured && measured > 0 ? 'measured' : 'unknown');
   }
-  const normalised = normalise({
-    title: tags.title ?? stemOf(name),
-    artist: tags.artist ?? 'Unknown artist',
-    album: tags.album,
-  });
+  // `library.clean_titles`: a reader's tags, or a file with none, named like the default reader's
+  const given = flagOn('library.clean_titles')
+    ? (tags.title ? shownNames(tags.title, tags.artist ?? 'Unknown artist') : displayNames({ artist: tags.artist }, name))
+    : { title: tags.title ?? stemOf(name), artist: tags.artist ?? 'Unknown artist' };
+  const normalised = normalise({ ...given, album: tags.album });
   // Tag readers are allowed to return blank or whitespace-only values. Cloud requires
   // non-empty display metadata, so recover locally instead of turning a readable file
   // into a 422 that rejects its whole registration batch.

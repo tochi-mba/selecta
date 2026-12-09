@@ -134,6 +134,14 @@
       "cloud_surface_kind": "headless",
       "cloud_surface_reason": "Song identity underneath the library; it adds no page or control of its own."
     },
+    "library.clean_titles": {
+      "label": "Clean song titles",
+      "about": "Titles and artists lose a ripped file's clutter: a leading track number (\"34. \", \"42 - \", \"04_\") goes, keeping names like \"21 Savage\"; \"Artist - Title\" is split when it starts with the artist or the artist tag is only a number; all capitals become title case, leaving short acronyms like DND alone. Used when a device or upload registers a song and when Lucy's chat and cards name one; `selecta db clean-titles` counts, then repairs, rows stored before. The same rules run in Python and in the browser. Off: titles and artists are stored and shown as their tags give them, as before.",
+      "kind": "release",
+      "owner": "library",
+      "cloud_surface_kind": "headless",
+      "cloud_surface_reason": "Words underneath every song name; it adds no page or control of its own."
+    },
     "library.moved_files": {
       "label": "Moved files stay the same song",
       "about": "On Desktop, a file moved or renamed inside a library folder keeps its song: when a scan finds a new file whose audio id matches exactly one song whose file has gone from that folder, that song takes the new path, with its analysis, corrections and ratings (docs/engineering/audio-identity.md). Never when the old file is still there, two songs share the audio, or two new files do. Off: a moved file is a new song and the old one is forgotten, as before.",
