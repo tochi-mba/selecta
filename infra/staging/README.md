@@ -40,6 +40,23 @@ tasks, and for `sse` a k6 built with xk6-sse
 | `business_rule_change` | BZ-0454-11 | ST9: the fleet runs while a person tightens an organisation's rules at peak; writes `business_rule_change.json` | `STAGING_BASE_URL`, `BUSINESS_SEED` (the seed file from `tests/load/business_scenarios.py seed`), `BUSINESS_OWNER_TOKEN` (the pilot owner's bearer token) | `MINUTES` (default 60) |
 | `business_soak` | BZ-0454-11 | ST10: the fleet runs for 72 hours (`MINUTES=4320`) while a person flaps the network on 10% of kiosks; writes `business_soak.json` | `STAGING_BASE_URL`, `BUSINESS_SEED` (the seed file from `tests/load/business_scenarios.py seed`), `BUSINESS_OWNER_TOKEN` (the pilot owner's bearer token) | `MINUTES` (default 60) |
 
+## Timed staging window (wake & auto-sleep)
+
+To bring the Render staging services (`selecta-api-staging`, `selecta-gateway-staging`,
+`selecta-maintain-staging`) online for a fixed window and automatically suspend them again
+when the window ends:
+
+    python infra/staging/window.py run --hours 5            # wake for 5h, then suspend
+    python infra/staging/window.py run --hours 5 --restart  # also restart already-running services
+    python infra/staging/window.py status                   # check suspend state
+    python infra/staging/window.py wake                     # resume immediately
+    python infra/staging/window.py sleep                    # suspend immediately
+    python infra/staging/window.py run --hours 5 --dry-run  # preview without mutating Render
+
+`window.py` refuses any service name that does not end with `-staging`. It reads
+`RENDER_API_KEY` (or `SELECTA_RENDER_API_KEY`) from the environment or the local
+`setup_cloud.py` staging vault.
+
 ## Notes per task
 
 **Rollout order.** Register the candidate with `rollout_percent` 0, run `lucy-eval` with
