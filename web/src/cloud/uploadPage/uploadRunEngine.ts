@@ -325,6 +325,7 @@ async function prepare(run: Run, signal: AbortSignal): Promise<void> {
     if (entry.stop.signal.aborted) continue;
     // Cache any embedded cover picture locally on idle (ADR-0478, library.art_embedded)
     captureArt(file, entry.sha);
+    // Fall back to filename parsing when embedded audio tags cannot be read.
     const tags = await readFileTags(file).catch(() => null);
     const named = displayNames(tags ?? {}, file.name);
     const hasArtist = !isPlaceholderArtist(named.artist);

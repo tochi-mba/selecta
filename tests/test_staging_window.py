@@ -5,7 +5,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -36,7 +36,9 @@ class _FakeResponse:
 
 def test_validate_staging_service_name_rejects_production() -> None:
     assert window.validate_staging_service_name("selecta-api-staging") == "selecta-api-staging"
-    assert window.validate_staging_name("selecta-db-staging", kind="database") == "selecta-db-staging"
+    assert (
+        window.validate_staging_name("selecta-db-staging", kind="database") == "selecta-db-staging"
+    )
     with pytest.raises(window.StagingWindowError):
         window.validate_staging_service_name("selecta-api")
     with pytest.raises(window.StagingWindowError):
@@ -161,7 +163,7 @@ def test_run_window_wakes_db_before_services_and_suspends_in_reverse() -> None:
         restart=True,
         wait_ready=False,
         sleep_fn=slept.append,
-        now_fn=lambda: datetime(2026, 12, 9, 18, 0, 0, tzinfo=timezone.utc),
+        now_fn=lambda: datetime(2026, 12, 9, 18, 0, 0, tzinfo=UTC),
         out=logs.append,
     )
 

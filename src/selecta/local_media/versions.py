@@ -58,7 +58,7 @@ RULE_VERSION = 2
 GENERIC_TITLES = frozenset({"intro", "outro", "interlude", "skit", "track", "untitled"})
 
 _PLACEHOLDER_ARTIST = re.compile(
-    r"^\s*(?:<?unknown(?:\s+artist)?>?|various(?:\s+artists?)?|va|artist|none|n/a|-)?\s*$",
+    r"^(?:<?unknown(?:\s+artist)?>?|various(?:\s+artists?)?|va|artist|none|n/a|-)$",
     re.IGNORECASE,
 )
 
@@ -134,7 +134,8 @@ def _strip_accents(text: str) -> str:
 
 
 def is_placeholder_artist(artist: str | None) -> bool:
-    return bool(_PLACEHOLDER_ARTIST.match(artist or ""))
+    s = (artist or "").strip()
+    return not s or bool(_PLACEHOLDER_ARTIST.match(s))
 
 
 def is_mixed(title: str, *, file_name: str | None = None) -> bool:

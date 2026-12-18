@@ -6,13 +6,13 @@
  * `(Single Version)`, `(Mixed)`, etc.), swapped collaborator order, and non-mixed > mixed priority.
  */
 
-export const VERSION_TOLERANCE_S = 3.0;
-export const MIXED_TOLERANCE_S = 120.0;
-export const MIXED_MIN_DURATION_S = 30.0;
+const VERSION_TOLERANCE_S = 3.0;
+const MIXED_TOLERANCE_S = 120.0;
+const MIXED_MIN_DURATION_S = 30.0;
 
 const GENERIC_TITLES = new Set(['intro', 'outro', 'interlude', 'skit', 'track', 'untitled']);
 
-const PLACEHOLDER_ARTIST = /^\s*(?:<?unknown(?:\s+artist)?>?|various(?:\s+artists?)?|va|artist|none|n\/a|-)?\s*$/i;
+const PLACEHOLDER_ARTIST = /^(?:<?unknown(?:\s+artist)?>?|various(?:\s+artists?)?|va|artist|none|n\/a|-)$/i;
 const MIXED_MARKER = /[(\[]\s*mixed\s*[)\]]/i;
 const TRAILING_DATE = /[\s_-]*\d{2}-\d{2}-\d{4}$/;
 const LEADING_TRACK = /^(?:(?:\d\s+\d{2}\s+)|(?:0\d{2}\s+)|(?:\d{1,3}(?:\.\s*|_\s*|\)\s*|\s+[-\u2013\u2014]\s+)))+/;
@@ -54,7 +54,8 @@ function stripAccents(text: string): string {
 }
 
 export function isPlaceholderArtist(artist: string | null | undefined): boolean {
-  return PLACEHOLDER_ARTIST.test(artist ?? '');
+  const s = (artist ?? '').trim();
+  return !s || PLACEHOLDER_ARTIST.test(s);
 }
 
 export function isMixedTitle(title: string, fileName?: string): boolean {
@@ -63,7 +64,7 @@ export function isMixedTitle(title: string, fileName?: string): boolean {
   return false;
 }
 
-export function resolveArtistTitle(title: string, artist: string): { title: string; artist: string } {
+function resolveArtistTitle(title: string, artist: string): { title: string; artist: string } {
   let t = (title || '').trim();
   let a = (artist || '').trim();
   if (isPlaceholderArtist(a)) {
@@ -139,7 +140,7 @@ export function artistTokens(artist: string, title = ''): string[] {
   return [...toks].sort();
 }
 
-export function primaryArtist(artist: string, title = ''): string {
+function primaryArtist(artist: string, title = ''): string {
   const resolved = resolveArtistTitle(title, artist);
   if (!resolved.artist) return '';
   const low = stripAccents(resolved.artist).toLowerCase().replace(/_/g, ' ');
@@ -151,7 +152,7 @@ export function primaryArtist(artist: string, title = ''): string {
   return toks[0] ?? '';
 }
 
-export function sameRecordingLength(
+function sameRecordingLength(
   one?: number | null,
   other?: number | null,
   oneMixed = false,

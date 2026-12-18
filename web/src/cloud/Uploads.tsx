@@ -179,6 +179,7 @@ function EarlierUploadsPanel({ api, workspaceId, setError, setNotice, blocked, o
           await send(file, earlier, file.name, next);
           setItems([...next]);
         } else {
+          // Fall back to filename parsing when embedded audio tags cannot be read.
           const tags = await readFileTags(file).catch(() => null);
           const named = displayNames(tags ?? {}, file.name);
           const meta = !isPlaceholderArtist(named.artist) ? { title: named.title, artist: named.artist } : {};
