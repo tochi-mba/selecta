@@ -24,6 +24,7 @@ from selecta.persistence import db_now, transaction
 from selecta.playback import default_speaker
 from selecta.playback.schema import devices as playback_devices
 from selecta.playback.schema import playback_sessions
+from selecta.storage.catalogue_link import tidy_title
 from selecta.work import outbox
 
 # A library of 20,000 songs is 20 pages: the Library is waiting on the whole list (staging
@@ -145,6 +146,39 @@ class NeverRequest(BaseModel):
         return self
 
 
+def _touched_titles(songs: list[Any]) -> set[str]:
+    touched: set[str] = set()
+    for song in songs:
+        if song.fill_only or not (song.title or song.artist):
+            continue
+        for cand in (song.title, tidy_title(song.title, song.artist)):
+            tk = versions.title_key(cand, song.artist)
+            if tk:
+                touched.add(tk)
+    return touched
+
+
+def _regroup_touched_songs(
+    conn: Any,
+    workspace_id: str,
+    songs: list[Any],
+    answers: list[dict[str, Any]],
+) -> None:
+    touched_titles = _touched_titles(songs)
+    if not touched_titles:
+        return
+    versions.regroup_versions(conn, workspace_id, only_titles=touched_titles)
+    parents = versions.duplicate_parents(
+        conn, workspace_id, [answer["song_id"] for answer in answers]
+    )
+    for answer in answers:
+        parent = parents.get(answer["song_id"])
+        if parent is None:
+            answer.pop("duplicate_of", None)
+        else:
+            answer["duplicate_of"] = parent
+
+
 def install_routes(
     app: FastAPI,
     *,
@@ -175,14 +209,9 @@ def install_routes(
                 [song.model_dump() for song in body.songs],
                 audio_ids=audio_ids,
             )
-            # a re-registered file may carry new tags, which can change its song
-            touched = {
-                versions.name_key(song.title, song.artist)
-                for song in body.songs
-                if (song.title or song.artist) and not song.fill_only
-            }
-            if touched:
-                versions.regroup_versions(conn, workspace_id, only_names=touched)
+            # a re-registered file may carry new tags, or a clean copy may promote over an
+            # earlier (Mixed) cut, which changes who is primary in its group
+            _regroup_touched_songs(conn, workspace_id, body.songs, answers)
         return {"songs": answers}
 
     @app.post("/api/local-media/songs/never")

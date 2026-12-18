@@ -95,5 +95,5 @@ def test_uploading_again_names_a_song_that_was_named_from_its_file_name(cloud_en
         register_upload(conn, "ws", sha256="c" * 64, file_name="013 Victony FRE$H.flac",
                         duration_s=1.0, codec="flac", sample_rate=44_100, tags=tags)
         again = conn.execute(sa.select(local_songs.c.title, local_songs.c.artist)).all()
-    assert tuple(first) == ("013 Victony FRE$H", UNKNOWN_ARTIST)
+    assert tuple(first) == ("Victony FRE$H", UNKNOWN_ARTIST)
     assert [tuple(row) for row in again] == [("FRE$H", "VICTONY")]

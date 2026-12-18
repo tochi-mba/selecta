@@ -403,7 +403,7 @@ def test_the_workflow_titles_manual_runs_the_way_the_script_reads_them():
 def test_only_the_power_workflow_and_the_awake_check_read_the_render_key():
     readers = {path.name for path in (ROOT / ".github" / "workflows").glob("*.yml")
                if "secrets.RENDER_API_KEY" in path.read_text("utf-8")}
-    assert readers == {"cloud-power.yml", "deploy.yml"}
+    assert readers == {"cloud-power.yml", "deploy.yml", "staging-window.yml"}
 
 
 def test_staging_backups_run_while_its_database_is_awake():

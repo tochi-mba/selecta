@@ -310,3 +310,72 @@ describe('songs on their way in (cloud.upload_pipeline)', () => {
     expect(by('notes.mp3')).toMatchObject({ state: 'skipped', code: 'not_audio' });
   });
 });
+
+describe('song-level deduplication in upload runs', () => {
+  it('settles same_song duplicates returned out of order without uploading mismatched bytes', async () => {
+    const fake = fakeApi();
+    const api = (async (path: string, init?: RequestInit) => {
+      if (path === '/uploads/plan') {
+        const { files } = JSON.parse(String(init?.body)) as { files: { name: string; size: number; sha256: string }[] };
+        fake.planned.push(files.map((f) => f.name));
+        // Winner is index 1 (clean FLAC); index 0 (Mixed) points same_as -> winner with same_song: true
+        const winnerId = 'up-winner-clean';
+        return {
+          uploads: [
+            {
+              index: 0,
+              name: files[0].name,
+              refused: null,
+              duplicate_of: null,
+              same_as: winnerId,
+              same_song: true,
+              session: { id: 'up-loser-mixed', name: files[0].name, size: files[0].size, sha256: files[0].sha256, part_size: PART, part_count: 1, status: 'uploading' },
+            },
+            {
+              index: 1,
+              name: files[1].name,
+              refused: null,
+              duplicate_of: null,
+              same_as: null,
+              session: { id: winnerId, name: files[1].name, size: files[1].size, sha256: files[1].sha256, part_size: PART, part_count: 1, status: 'uploading' },
+            },
+          ],
+        };
+      }
+      return fake.api(path, init);
+    }) as Api;
+
+    bindUploads(SCOPE, { api, workspaceId: 'ws' });
+    addFiles(SCOPE, [
+      song('Asake - Active (Mixed).flac', 'mixed-bytes'),
+      song('Asake - Active.flac', 'clean-bytes'),
+    ]);
+    startUploads(SCOPE);
+    await settled();
+
+    expect(stateBy('Asake - Active (Mixed).flac')).toBe('already');
+    expect(stateBy('Asake - Active.flac')).toBe('added');
+    expect(fake.deleted).toContain('up-loser-mixed');
+  });
+
+  it('deduplicates across plan batches while letting a clean track upgrade an earlier mixed track', async () => {
+    UPLOAD_TUNING.planGroup = 1;
+    const fake = fakeApi();
+    bindUploads(SCOPE, { api: fake.api, workspaceId: 'ws' });
+    addFiles(SCOPE, [
+      song('Asake - Active.flac', 'clean-flac'),
+      song('ASAKE - ACTIVE (Mixed).mp3', 'mixed-mp3'),
+      song('Omah Lay - Holy Ghost (Mixed).flac', 'omah-mixed'),
+      song('Omah Lay - Holy Ghost.flac', 'omah-clean'),
+    ]);
+    startUploads(SCOPE);
+    await settled();
+
+    // First clean Active wins; subsequent Mixed Active is skipped cross-batch without hitting /uploads/plan
+    expect(stateBy('Asake - Active.flac')).toBe('added');
+    expect(stateBy('ASAKE - ACTIVE (Mixed).mp3')).toBe('already');
+    expect(fake.planned.flat()).not.toContain('ASAKE - ACTIVE (Mixed).mp3');
+    // Earlier Mixed Holy Ghost does NOT block the later Clean Holy Ghost
+    expect(stateBy('Omah Lay - Holy Ghost.flac')).toBe('added');
+  });
+});

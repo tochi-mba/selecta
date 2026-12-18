@@ -29,9 +29,13 @@ log = logging.getLogger(__name__)
 
 UNKNOWN_ARTIST = "Unknown artist"
 _EXTENSION = re.compile(r"\.[A-Za-z0-9]{2,5}$")
+_TRAILING_DATE = re.compile(r"[\s_-]*\d{2}-\d{2}-\d{4}$")
 # Leading track numbers from ripped filenames ("015. Harry Styles - ...", "01 - Wizkid - ...",
-# "04_Burna Boy - ...") without touching numeric artist names like "21 Savage" or "50 Cent".
-_LEADING_TRACK = re.compile(r"^(?:\d{1,3}(?:\.\s*|_\s*|\)\s*|\s+[-–]\s+))+")
+# "04_Burna Boy - ...", disc+track "1 02 Nakupenda", zero-padded "030 Davido ...") without
+# touching numeric artist names or titles like "21 Savage", "50 Cent", or "99".
+_LEADING_TRACK = re.compile(
+    r"^(?:(?:\d\s+\d{2}\s+(?=[A-Za-z0-9]))|(?:0\d{2}\s+(?=[A-Za-z0-9]))|(?:\d{1,3}(?:\.\s*|_\s*|\)\s*|\s+[-\u2013\u2014]\s+)))+"
+)
 
 
 def clean_leading_track(value: str) -> str:
@@ -59,6 +63,7 @@ def tidy_title(title: str, artist: str) -> str:
 def title_and_artist(file_name: str) -> tuple[str, str]:
     """("Call on Me", "Adekunle Gold") from "015. Adekunle Gold - Call on Me.mp3"."""
     stem = _EXTENSION.sub("", file_name.strip()).strip() or "Untitled"
+    stem = _TRAILING_DATE.sub("", stem).strip() or stem
     stem = clean_leading_track(stem) or stem
     artist, sep, title = stem.partition(" - ")
     if sep and artist.strip() and title.strip():
@@ -66,17 +71,29 @@ def title_and_artist(file_name: str) -> tuple[str, str]:
     return stem[:512], UNKNOWN_ARTIST
 
 
+def _resolve_tag_names(file_name: str, tags: dict[str, str]) -> tuple[str, str]:
+    from selecta.local_media import versions
+
+    title, artist = title_and_artist(file_name)
+    raw_artist = (tags.get("artist") or "").strip()
+    if raw_artist and not versions.is_placeholder_artist(raw_artist):
+        return (tags["title"][:512] if tags.get("title") else title), raw_artist[:512]
+    if not tags.get("title"):
+        return title, artist
+    split_t, split_a = title_and_artist(f"{tags['title']}.tag")
+    if split_a != UNKNOWN_ARTIST:
+        return split_t, split_a
+    stem = _EXTENSION.sub("", file_name.strip()).strip()
+    if artist == UNKNOWN_ARTIST or tags["title"].strip() != stem:
+        title = tags["title"][:512]
+    return title, artist
+
+
 def named(file_name: str, tags: dict[str, str] | None) -> dict[str, object]:
     """What an uploaded song is called: its own tags first, the file name for what they lack."""
     tags = tags or {}
-    title, artist = title_and_artist(file_name)
-    if tags.get("title"):
-        # a tagged title with no artist tag keeps the artist the file name gave, if any
-        title = tags["title"][:512]
-    if tags.get("artist"):
-        artist = tags["artist"][:512]
-    title = tidy_title(title, artist)
-    found: dict[str, object] = {"title": title, "artist": artist}
+    title, artist = _resolve_tag_names(file_name, tags)
+    found: dict[str, object] = {"title": tidy_title(title, artist), "artist": artist}
     if tags.get("album"):
         found["album"] = tags["album"][:512]
     if tags.get("genre"):
@@ -124,17 +141,25 @@ def register_upload(
     (`upload_identity.register`)."""
     import sqlalchemy as sa
 
-    from selecta.local_media import store
+    from selecta.local_media import store, versions
     from selecta.local_media.schema import local_songs
     from selecta.storage import upload_identity
 
+    meta = named(file_name, tags)
+
+    def _regroup_uploaded() -> None:
+        tk = versions.title_key(str(meta["title"]), str(meta["artist"]))
+        if tk:
+            versions.regroup_versions(conn, workspace_id, only_titles={tk})
+
     if upload_identity.on():
-        new = {"content_sha256": sha256.lower(), **named(file_name, tags),
+        new = {"content_sha256": sha256.lower(), **meta,
                "duration_s": duration_s, "codec": codec, "sample_rate": sample_rate}
         try:
             with conn.begin_nested():
                 found = upload_identity.register(conn, workspace_id, sha=sha256.lower(), new=new,
                                                  song_id=song_id, audio_id=audio_id)
+                _regroup_uploaded()
             _name_from_tags(conn, workspace_id, found, file_name, tags)
             return found
         except Exception:  # the stored file must not be lost over its listing
@@ -150,11 +175,12 @@ def register_upload(
     if known is not None and known.deleted_at is None:
         _name_from_tags(conn, workspace_id, int(known.id), file_name, tags)
         return int(known.id)
-    song = {"content_sha256": sha256.lower(), **named(file_name, tags),
+    song = {"content_sha256": sha256.lower(), **meta,
             "duration_s": duration_s, "codec": codec, "sample_rate": sample_rate}
     try:
         with conn.begin_nested():
             answers = store.register_songs(conn, workspace_id, [song])
+            _regroup_uploaded()
     except Exception:  # the stored file must not be lost over its listing
         log.exception("upload.catalogue_link failed for workspace %s", workspace_id)
         return None

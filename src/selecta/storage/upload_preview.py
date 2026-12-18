@@ -30,14 +30,15 @@ from sqlalchemy.engine import Connection, Engine
 
 from selecta import hosted_caps, hosted_limits
 from selecta.identity.tokens import Claims
-from selecta.local_media import store
+from selecta.local_media import versions
 from selecta.persistence import transaction
 from selecta.storage import upload_identity
+from selecta.storage.catalogue_link import UNKNOWN_ARTIST, title_and_artist
 from selecta.storage.names import display_name, sha256_hex
 from selecta.storage.parts import MAX_FILE_BYTES
 from selecta.storage.ports import PlanLimits, PlanLimitsPort
 from selecta.storage.schema import assets
-from selecta.storage.uploads import MAX_BATCH
+from selecta.storage.uploads import MAX_BATCH, _is_lossless_name
 from selecta.usage import quota
 
 OK, IN_CLOUD, REFUSED = "ok", "in_cloud_library", "refused"
@@ -54,6 +55,8 @@ class PreviewFile(BaseModel):
     song_id: int | None = Field(default=None, gt=0)
     duration: float | None = Field(default=None, gt=0)
     audio_id: str | None = Field(default=None, max_length=67)
+    title: str | None = Field(default=None, max_length=512)
+    artist: str | None = Field(default=None, max_length=512)
 
 
 class PreviewRequest(BaseModel):
@@ -103,15 +106,112 @@ def measure_days(conn: Connection, workspace_id: str, songs: int) -> int | None:
     return 1 + math.ceil((songs - today) / allowance.limit)
 
 
-def preview(conn: Connection, workspace_id: str, files: list[PreviewFile],
-            limits: PlanLimits) -> dict[str, Any]:
-    """The answer for these files in this workspace. Reads only."""
-    usage = quota.usage(conn, workspace_id)
-    left = 0 if usage.read_only else usage.available_bytes
-    room = left
-    answers: list[dict[str, Any]] = []
-    needed = fit = 0
-    full = False  # like the upload queue, the first file that won't fit stops the rest
+def _preview_meta(item: PreviewFile) -> tuple[str, str, bool]:
+    fn_title, fn_artist = title_and_artist(item.name)
+    raw_title = (item.title or "").strip() or fn_title
+    raw_artist = (item.artist or "").strip()
+    if not raw_artist or versions.is_placeholder_artist(raw_artist):
+        raw_artist = fn_artist
+    if raw_artist == UNKNOWN_ARTIST:
+        raw_artist = ""
+    return raw_title, raw_artist, versions.is_mixed(raw_title, file_name=item.name)
+
+
+def _resolve_in_cloud_flags(
+    conn: Connection,
+    workspace_id: str,
+    files: list[PreviewFile],
+    found: list[tuple[str, int | None, str | None]],
+    metas: list[tuple[str, str, bool]],
+) -> list[bool]:
+    group_copies = versions.cloud_group_copies(
+        conn, workspace_id, [song for _sha, song, _r in found if song]
+    )
+    uploaded = _uploaded_files(conn, workspace_id, [sha for sha, song, _r in found if not song])
+    song_candidates = [
+        (idx, metas[idx][0], metas[idx][1], item.duration, item.name)
+        for idx, (item, (_sha, song_id, reason)) in enumerate(zip(files, found, strict=True))
+        if reason is None and not (song_id is not None and song_id in group_copies)
+    ]
+    song_dupes = (
+        versions.find_cloud_song_duplicates(conn, workspace_id, song_candidates)
+        if song_candidates
+        else {}
+    )
+    flags: list[bool] = []
+    for index, (sha, song_id, reason) in enumerate(found):
+        if reason is not None:
+            flags.append(False)
+        elif song_id is not None and song_id in group_copies:
+            flags.append(group_copies[song_id] or metas[index][2])
+        else:
+            flags.append((song_id is None and sha in uploaded) or index in song_dupes)
+    return flags
+
+
+def _dedupe_preview_batch(
+    files: list[PreviewFile],
+    found: list[tuple[str, int | None, str | None]],
+    metas: list[tuple[str, str, bool]],
+    in_cloud_flags: list[bool],
+    limits: PlanLimits,
+) -> None:
+    eligible = [
+        (idx, metas[idx][0], metas[idx][1], item.duration, item.name, metas[idx][2])
+        for idx, item in enumerate(files)
+        if found[idx][2] is None
+        and not in_cloud_flags[idx]
+        and _refusal(item, limits) is None
+        and versions.title_key(metas[idx][0], metas[idx][1])
+        and versions.artist_tokens(metas[idx][1], metas[idx][0])
+    ]
+    n = len(eligible)
+    if n < 2:
+        return
+    visited = [False] * n
+    for i in range(n):
+        if visited[i]:
+            continue
+        comp = _collect_preview_component(eligible, visited, i)
+        if len(comp) < 2:
+            continue
+        comp.sort(
+            key=lambda c: (
+                1 if c[5] else 0,
+                0 if _is_lossless_name(c[4]) else 1,
+                -files[c[0]].size,
+                c[0],
+            )
+        )
+        for loser in comp[1:]:
+            in_cloud_flags[loser[0]] = True
+
+
+def _collect_preview_component(
+    eligible: list[tuple[int, str, str, float | None, str, bool]],
+    visited: list[bool],
+    start: int,
+) -> list[tuple[int, str, str, float | None, str, bool]]:
+    comp = [eligible[start]]
+    stack = [start]
+    visited[start] = True
+    while stack:
+        _, t1, a1, d1, fn1, _ = eligible[stack.pop()]
+        for j, cand in enumerate(eligible):
+            if visited[j]:
+                continue
+            if versions.same_song(
+                t1, a1, d1, cand[1], cand[2], cand[3], file_name_a=fn1, file_name_b=cand[4]
+            ):
+                visited[j] = True
+                stack.append(j)
+                comp.append(cand)
+    return comp
+
+
+def _resolve_found(
+    conn: Connection, workspace_id: str, files: list[PreviewFile]
+) -> list[tuple[str, int | None, str | None]]:
     found: list[tuple[str, int | None, str | None]] = []
     for item in files:
         sha = sha256_hex(item.sha256)
@@ -121,14 +221,28 @@ def preview(conn: Connection, workspace_id: str, files: list[PreviewFile],
         song_id = upload_identity.plan_song(conn, workspace_id, item.song_id, sha,
                                             upload_identity.clean_audio_id(item.audio_id))
         found.append((sha, song_id, None if song_id is not None else upload_identity.MISMATCH))
-    # one read for every song's cloud copy, under any of its hashes (`store.cloud_copies`)
-    copies = store.cloud_copies(conn, workspace_id, [song for _sha, song, _r in found if song])
-    uploaded = _uploaded_files(conn, workspace_id, [sha for sha, song, _r in found if not song])
-    for index, (item, (sha, song_id, reason)) in enumerate(zip(files, found, strict=True)):
+    return found
+
+
+def preview(conn: Connection, workspace_id: str, files: list[PreviewFile],
+            limits: PlanLimits) -> dict[str, Any]:
+    """The answer for these files in this workspace. Reads only."""
+    usage = quota.usage(conn, workspace_id)
+    left = 0 if usage.read_only else usage.available_bytes
+    room = left
+    answers: list[dict[str, Any]] = []
+    needed = fit = 0
+    full = False  # like the upload queue, the first file that won't fit stops the rest
+    found = _resolve_found(conn, workspace_id, files)
+    metas = [_preview_meta(item) for item in files]
+    in_cloud_flags = _resolve_in_cloud_flags(conn, workspace_id, files, found, metas)
+    _dedupe_preview_batch(files, found, metas, in_cloud_flags, limits)
+
+    for index, (item, (_sha, song_id, reason)) in enumerate(zip(files, found, strict=True)):
         answer: dict[str, Any] = {"index": index, "name": display_name(item.name),
                                   "song_id": song_id, "status": OK, "reason": None, "notes": []}
         answers.append(answer)
-        if reason is None and (song_id in copies if song_id else sha in uploaded):
+        if reason is None and in_cloud_flags[index]:
             answer["status"] = IN_CLOUD
             continue
         reason = reason or _refusal(item, limits)

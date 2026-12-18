@@ -127,6 +127,13 @@ class BatchTooLarge(UploadError, ValueError):
     """More files than one batch may plan."""
 
 
+from selecta.storage.upload_dedupe import dedupe_batch_songs as _dedupe_batch_songs  # noqa: E402
+from selecta.storage.upload_dedupe import (  # noqa: E402, F401
+    is_lossless_name as _is_lossless_name,
+)
+from selecta.storage.upload_dedupe import spec_song_info as _spec_song_info  # noqa: E402
+
+
 @dataclass(frozen=True)
 class FileSpec:
     """One file as the browser describes it, before anything is trusted."""
@@ -138,6 +145,10 @@ class FileSpec:
     # The catalogue song it is for and its audio id, read only with storage.upload_identity.
     song_id: int | None = None
     audio_id: str | None = None
+    # Optional display metadata (from client-side tags or filename) for song-level deduplication.
+    title: str | None = None
+    artist: str | None = None
+    duration_s: float | None = None
 
 
 @dataclass(frozen=True)
@@ -188,6 +199,7 @@ class PlannedFile:
     duplicate_of: str | None = None
     same_as: str | None = None
     refusal_code: str | None = None
+    same_song: bool = False
 
 
 @dataclass(frozen=True)
@@ -336,7 +348,7 @@ class Uploads:
                 song_id=song_id,
             )
             results.append(PlannedFile(index, name, session, None, duplicate_of))
-        results = self._flag_duplicates(conn, workspace_id, results)
+        results = self._flag_duplicates(conn, workspace_id, results, files, venue_id=venue_id)
         results = self._reserve_all(conn, workspace_id, results)
         kept = [r.session for r in results if r.session is not None]
         live = self._live_sessions_with(conn, workspace_id, {s.sha256 for s in kept if s.sha256})
@@ -348,6 +360,9 @@ class Uploads:
                 same_as = in_batch.get(sha) or live.get(sha)
                 in_batch.setdefault(sha, result.session.id)
                 results[position] = replace(result, same_as=same_as)
+        results = _dedupe_batch_songs(
+            conn, workspace_id, results, files, active_statuses=ACTIVE, venue_id=venue_id
+        )
         # R2 first, then every session in one insert at the status it ended up at: no update
         # per file (2026-12-06; a plan was eleven statements a file before)
         started = self._start_all(kept)
@@ -363,15 +378,21 @@ class Uploads:
         return results
 
     def _flag_duplicates(
-        self, conn: Connection, workspace_id: str, results: list[PlannedFile]
+        self,
+        conn: Connection,
+        workspace_id: str,
+        results: list[PlannedFile],
+        files: Sequence[FileSpec] = (),
+        *,
+        venue_id: str | None = None,
     ) -> list[PlannedFile]:
-        """Name what the workspace already has with each file's bytes, for "skip or keep both",
-        asking once for the whole plan."""
+        """Name what the workspace already has with each file's bytes or song identity, for
+        "skip or keep both", asking once for the whole plan."""
+        if self.duplicates is None:
+            return results
         asking = [r.session.sha256 for r in results
                   if r.session is not None and r.session.sha256 and r.duplicate_of is None]
-        if self.duplicates is None or not asking:
-            return results
-        known = self.duplicates.find_by_sha256s(conn, workspace_id, asking)
+        known = self.duplicates.find_by_sha256s(conn, workspace_id, asking) if asking else {}
         flagged: list[PlannedFile] = []
         for result in results:
             found = known.get(result.session.sha256 or "") if result.session else None
@@ -379,7 +400,42 @@ class Uploads:
                 result = replace(result, duplicate_of=found,
                                  session=replace(result.session, duplicate_of=found))
             flagged.append(result)
-        return flagged
+
+        return self._flag_song_duplicates(conn, workspace_id, flagged, files, venue_id=venue_id)
+
+    def _flag_song_duplicates(
+        self,
+        conn: Connection,
+        workspace_id: str,
+        flagged: list[PlannedFile],
+        files: Sequence[FileSpec],
+        *,
+        venue_id: str | None = None,
+    ) -> list[PlannedFile]:
+        find_by_songs = getattr(self.duplicates, "find_by_songs", None)
+        if not callable(find_by_songs) or not files:
+            return flagged
+        candidates = [
+            (r.index, *_spec_song_info(files[r.index]))
+            for r in flagged
+            if r.session is not None and r.duplicate_of is None
+        ]
+        song_dupes = (
+            find_by_songs(conn, workspace_id, candidates, venue_id=venue_id) if candidates else {}
+        )
+        if not song_dupes:
+            return flagged
+        updated: list[PlannedFile] = []
+        for result in flagged:
+            found = song_dupes.get(result.index)
+            if found and result.session is not None:
+                result = replace(
+                    result,
+                    duplicate_of=found,
+                    session=replace(result.session, duplicate_of=found),
+                )
+            updated.append(result)
+        return updated
 
     def _reserve_all(
         self, conn: Connection, workspace_id: str, results: list[PlannedFile]

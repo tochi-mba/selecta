@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { assertNoPath } from './identity';
-import { FIRST_BATCH, isAudioName, runImport } from './importer';
+import { displayNames, FIRST_BATCH, isAudioName, runImport } from './importer';
 import type { ImportEvent, TagReader } from './importer';
 import { MediaStore } from './store';
 import { bytesFile, captureRequest, fakeDirectory, fakeHandle } from '../test/mediaFixtures';
@@ -234,5 +234,22 @@ describe('isAudioName', () => {
   it('accepts the audio family and refuses the rest', () => {
     for (const name of ['a.mp3', 'b.FLAC', 'c.wav', 'd.m4a', 'e.ogg', 'f.opus', 'g.aiff']) expect(isAudioName(name)).toBe(true);
     for (const name of ['cover.jpg', 'cue.txt', 'noext', 'archive.zip']) expect(isAudioName(name)).toBe(false);
+  });
+});
+
+describe('displayNames edge cases', () => {
+  it('strips disc+track prefixes, repeated artist prefixes, and trailing ripper dates', () => {
+    expect(displayNames({}, '01 - Stevie Wonder - Stevie Wonder - Isn\'t She Lovely.flac')).toEqual({
+      artist: 'Stevie Wonder',
+      title: 'Isn\'t She Lovely',
+    });
+    expect(displayNames({}, 'Adekunle Gold - Call on Me_27-10-2019.mp3')).toEqual({
+      artist: 'Adekunle Gold',
+      title: 'Call on Me',
+    });
+    expect(displayNames({ artist: 'Unknown Artist', title: '1 02 Burna Boy - Laho II' }, '1 02 Burna Boy - Laho II.flac')).toEqual({
+      artist: 'Burna Boy',
+      title: 'Laho II',
+    });
   });
 });

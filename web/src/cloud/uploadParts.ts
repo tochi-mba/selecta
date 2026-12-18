@@ -16,7 +16,10 @@ export type UploadSession = {
    * (epoch seconds). */
   song_id?: number; expires_at?: number | null;
 };
-export type UploadEntry = { index: number; name: string; refused: string | null; duplicate_of: string | null; same_as: string | null; session: UploadSession | null; refusal_code?: string };
+export type UploadEntry = {
+  index: number; name: string; refused: string | null; duplicate_of: string | null; same_as: string | null;
+  session: UploadSession | null; refusal_code?: string; same_song?: boolean;
+};
 export type UploadStatus = { upload: { id: string; name: string; size: number; status: string; error: string | null; song_id?: number }; uploaded_parts: { number: number; etag: string; size: number }[] };
 /** What `/complete` answers. */
 export type UploadDone = { status: string; error?: string | null; asset_id?: string | null; rejection_code?: string; upload?: { song_id?: number } };

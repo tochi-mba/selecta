@@ -179,6 +179,85 @@ def test_a_room_offers_one_row_per_song_held_through_any_version(party, local_me
     assert catalog.is_requestable(workspace, copy["song_id"]) is True
 
 
+# -- edge cases & mixed prioritisation -----------------------------------------------------------
+
+
+def test_normalisation_catches_case_accents_punctuation_feats_and_swapped_collabs(
+    party, local_media_on
+):
+    first, case_copy, accent_copy, feat_copy, swapped_a, swapped_b = _register(
+        party,
+        [
+            song(10, title="FATÚMATA", artist="Naira Marley & Didi B", seconds=200.0),
+            song(11, title="fatumata (Official Video)", artist="naira marley", seconds=201.0),
+            song(12, title="Fatumata [Single Version]", artist="NAIRA MARLEY", seconds=200.5),
+            song(13, title="Fatumata (feat. Didi B)", artist="Naira Marley", seconds=200.2),
+            song(14, title="Laho II", artist="Burna Boy & Shallipopi", seconds=210.0),
+            song(15, title="LAHO II", artist="SHALLIPOPI & BURNA BOY", seconds=211.0),
+        ],
+    )
+    assert case_copy["duplicate_of"] == first["song_id"]
+    assert accent_copy["duplicate_of"] == first["song_id"]
+    assert feat_copy["duplicate_of"] == first["song_id"]
+    assert swapped_b["duplicate_of"] == swapped_a["song_id"]
+
+
+def test_ing_contractions_unknown_artist_and_symbol_artists_group_cleanly(
+    party, local_media_on
+):
+    rock1, rock2, unk1, unk2, ys1, ys2 = _register(
+        party,
+        [
+            song(
+                20, title="Rockin' Around The Christmas Tree", artist="Brenda Lee", seconds=126.0
+            ),
+            song(
+                21,
+                title="Rocking Around the Christmas Tree (Single Version)",
+                artist="Brenda Lee",
+                seconds=126.5,
+            ),
+            song(22, title="Adekunle Gold - Call on Me", artist="Unknown Artist", seconds=190.0),
+            song(23, title="Call on Me (Official Video)", artist="ADEKUNLE GOLD", seconds=191.0),
+            song(24, title="CARNIVAL (feat. Rich The Kid)", artist="¥$, Kanye West", seconds=264.0),
+            song(25, title="Carnival", artist="¥$", seconds=264.5),
+        ],
+    )
+    assert rock2["duplicate_of"] == rock1["song_id"]
+    assert unk2["duplicate_of"] == unk1["song_id"]
+    assert ys2["duplicate_of"] == ys1["song_id"]
+
+
+def test_clean_track_promotes_over_earlier_mixed_version_and_distinct_versions_stay_separate(
+    party, local_media_on
+):
+    workspace = party.workspaces[ALICE]
+    # Mixed cut imported first (shorter blended DJ edit), then clean studio recording later
+    mixed_first, clean_second, remix, other_artist = _register(
+        party,
+        [
+            song(30, title="Active (Mixed)", artist="Asake & Travis Scott", seconds=130.0),
+            song(31, title="Active", artist="ASAKE", seconds=185.0),
+            song(32, title="Active (Remix)", artist="Asake", seconds=185.0),
+            song(33, title="Active", artist="Wizkid", seconds=185.0),
+        ],
+    )
+    assert "duplicate_of" not in clean_second
+    assert mixed_first["song_id"] != clean_second["song_id"]
+    assert "duplicate_of" not in remix
+    assert "duplicate_of" not in other_artist
+    with transaction(party.engine, workspace) as conn:
+        listed = [
+            row.id
+            for row in conn.execute(versions.listed_songs(workspace, local_songs.c.id))
+        ]
+        mixed_row = store.get_song(conn, workspace, mixed_first["song_id"])
+    assert mixed_row["duplicate_of"] == clean_second["song_id"]
+    assert sorted(listed) == sorted(
+        [clean_second["song_id"], remix["song_id"], other_artist["song_id"]]
+    )
+
+
 # -- the guard -----------------------------------------------------------------------------------
 
 # Modules that may name `local_songs`, and why. A new one either reads by id or by content hash

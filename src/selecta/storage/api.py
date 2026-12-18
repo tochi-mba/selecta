@@ -65,6 +65,10 @@ class UploadFileInput(BaseModel):
     # the flag off both are dropped unread.
     song_id: int | None = Field(default=None, gt=0)
     audio_id: str | None = Field(default=None, max_length=67)
+    # Optional display metadata (from client-side tags or filename) for song-level deduplication.
+    title: str | None = Field(default=None, max_length=512)
+    artist: str | None = Field(default=None, max_length=512)
+    duration_s: float | None = Field(default=None, gt=0)
 
 
 def _file_spec(item: UploadFileInput) -> FileSpec:
@@ -190,6 +194,20 @@ class _DuplicateAdapter(DuplicatePort):
             found.update(upload_identity.cloud_copies_of_hashes(conn, workspace_id, missing))
         return found
 
+    def find_by_songs(
+        self,
+        conn: Connection,
+        workspace_id: str,
+        candidates: Sequence[tuple[int, str, str, float | None, str | None]],
+        *,
+        venue_id: str | None = None,
+    ) -> dict[int, str]:
+        from selecta.local_media import versions
+
+        return versions.find_cloud_song_duplicates(
+            conn, workspace_id, candidates, venue_id=venue_id
+        )
+
 
 def uploads_for(client: ObjectClient) -> Uploads:
     """The upload protocol over `client`, with the Cloud's quota, plan limits and duplicate
@@ -229,6 +247,7 @@ def _planned_json(result: PlannedFile) -> dict[str, Any]:
         "duplicate_of": result.duplicate_of,
         "same_as": result.same_as,
         "session": _session_json(result.session) if result.session else None,
+        **({"same_song": True} if result.same_song else {}),
         **({"refusal_code": result.refusal_code} if result.refusal_code else {}),
     }
 

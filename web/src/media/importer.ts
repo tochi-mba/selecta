@@ -165,15 +165,24 @@ export function stemOf(name: string): string {
 }
 
 /** Names from the filename alone: "Artist - Title" patterns, with a leading track number
- * ("01." or "001 - ") dropped from either slot, else the stem as the title. */
+ * ("01.", "001 - ", "1 02 ", "030 ") and trailing ripper dates dropped, else the stem as the title. */
 function namesFromFilename(name: string): { artist: string; title: string } {
   const trackNumber = /^\s*\d{1,4}\s*[.)-]?\s*$/;
-  const split = stemOf(name).split(' - ').filter((part) => part.trim());
+  const trailingDate = /[\s_-]*\d{2}-\d{2}-\d{4}$/;
+  const leadingTrack = /^(?:(?:\d\s+\d{2}\s+(?=[A-Za-z0-9]))|(?:0\d{2}\s+(?=[A-Za-z0-9]))|(?:\d{1,4}[.)]\s+))/;
+  const stem = stemOf(name).replace(trailingDate, '').trim();
+  const split = stem.split(' - ').filter((part) => part.trim());
   if (split.length && trackNumber.test(split[0])) split.shift();
-  const title = (split.length >= 2 ? split.slice(1).join(' - ') : split[0] ?? '').replace(/^\s*\d{1,4}[.)]\s+/, '').trim();
+  if (split.length >= 2) {
+    split[0] = split[0].replace(leadingTrack, '').trim();
+    if (split.length >= 3 && split[0].toLowerCase() === split[1].trim().toLowerCase()) {
+      split.splice(1, 1);
+    }
+  }
+  const title = (split.length >= 2 ? split.slice(1).join(' - ') : split[0] ?? '').replace(leadingTrack, '').trim();
   // "001. Morgan Wallen - Last Night": the number belongs to the file, not to the artist
   return split.length >= 2
-    ? { artist: split[0].replace(/^\s*\d{1,4}[.)]\s+/, '').trim(), title }
+    ? { artist: split[0], title }
     : { artist: 'Unknown artist', title };
 }
 
@@ -182,7 +191,7 @@ function namesFromFilename(name: string): { artist: string; title: string } {
  * the same for older devices and uploads). A title that is only a number or the artist stays. */
 function tidyTitle(title: string, artist: string): string {
   const original = title.trim();
-  let cleaned = original.replace(/^(?:\d{1,3}(?:\.\s*|_\s*|\)\s*|\s+[-\u2013]\s+))+/, '').trim();
+  let cleaned = original.replace(/^(?:(?:\d\s+\d{2}\s+(?=[A-Za-z0-9]))|(?:0\d{2}\s+(?=[A-Za-z0-9]))|(?:\d{1,3}(?:\.\s*|_\s*|\)\s*|\s+[-\u2013]\s+)))+/, '').trim();
   const name = artist.trim().toLowerCase();
   for (const sep of [' - ', ' \u2013 ', ' \u2014 ']) {
     const at = cleaned.indexOf(sep);
