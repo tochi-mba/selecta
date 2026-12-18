@@ -128,6 +128,9 @@ class BatchTooLarge(UploadError, ValueError):
 
 
 from selecta.storage.upload_dedupe import dedupe_batch_songs as _dedupe_batch_songs  # noqa: E402
+from selecta.storage.upload_dedupe import (  # noqa: E402, F401
+    is_lossless_name as _is_lossless_name,
+)
 from selecta.storage.upload_dedupe import spec_song_info as _spec_song_info  # noqa: E402
 
 
