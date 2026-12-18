@@ -69,7 +69,7 @@ _TRAILING_DATE = re.compile(r"[\s_-]*\d{2}-\d{2}-\d{4}$")
 # Leading track prefixes ("01. ", "01 - ", "016. ", disc+track "1 02 ", zero-padded "030 ")
 # without corrupting numeric titles like "99", "1999", "24K Magic", or "4:44".
 _LEADING_TRACK = re.compile(
-    r"^(?:(?:\d\s+\d{2}\s+)|(?:0\d{2}\s+)|(?:\d{1,3}(?:\.\s*|_\s*|\)\s*|\s+[-–—]\s+)))+"
+    r"^(?:(?:\d\s+\d{2}\s+)|(?:0\d{2}\s+)|(?:\d{1,3}(?:\.\s*|_\s*|\)\s*|\s+[-\u2013\u2014]\s+)))+"
 )
 
 _FEAT_CLAUSE = re.compile(
@@ -146,27 +146,32 @@ def is_mixed(title: str, *, file_name: str | None = None) -> bool:
     return bool(file_name and _MIXED_MARKER.search(file_name))
 
 
+def _split_placeholder_artist(title: str) -> tuple[str, str]:
+    for sep in _SEPARATORS:
+        head, found, rest = title.partition(sep)
+        if found and head.strip() and rest.strip() and not is_placeholder_artist(head):
+            return rest.strip(), head.strip()
+    return title, ""
+
+
+def _strip_artist_prefix(title: str, artist: str) -> str:
+    a_fold = artist.casefold()
+    for sep in _SEPARATORS:
+        head, found, rest = title.partition(sep)
+        if found and head.strip().casefold() == a_fold and rest.strip():
+            return rest.strip()
+    return title
+
+
 def resolve_artist_title(title: str, artist: str) -> tuple[str, str]:
     """Resolve placeholder artists ("Unknown Artist" with "Artist - Title" in title) and strip
     a repeated artist prefix from the title."""
     t = (title or "").strip()
     a = (artist or "").strip()
     if is_placeholder_artist(a):
-        for sep in _SEPARATORS:
-            head, found, rest = t.partition(sep)
-            if found and head.strip() and rest.strip() and not is_placeholder_artist(head):
-                a = head.strip()
-                t = rest.strip()
-                break
-        else:
-            a = ""
+        t, a = _split_placeholder_artist(t)
     if a:
-        a_fold = a.casefold()
-        for sep in _SEPARATORS:
-            head, found, rest = t.partition(sep)
-            if found and head.strip().casefold() == a_fold and rest.strip():
-                t = rest.strip()
-                break
+        t = _strip_artist_prefix(t, a)
     return t, a
 
 
@@ -199,6 +204,17 @@ def _norm_artist_piece(piece: str) -> str:
     return " ".join(cleaned.split())
 
 
+def _token_from_part(part: str) -> str | None:
+    norm = _norm_artist_piece(part)
+    if len(norm) >= 2:
+        return norm
+    if not norm:
+        sym = " ".join(part.split())
+        if sym and not is_placeholder_artist(sym):
+            return sym
+    return None
+
+
 def artist_tokens(artist: str, title: str = "") -> frozenset[str]:
     """Every normalised collaborator artist name from `artist` and any `feat.`/`with` clause in
     `title`. Symbol-only artists like "¥$" keep their trimmed lowercase form so they are never
@@ -211,15 +227,7 @@ def artist_tokens(artist: str, title: str = "") -> frozenset[str]:
     extras = _FEAT_EXTRACT.findall(title_low) + _WITH_EXTRACT.findall(title_low)
     if extras:
         combined = f"{combined}, {', '.join(extras)}"
-    tokens: set[str] = set()
-    for part in _ARTIST_SPLIT.split(combined):
-        norm = _norm_artist_piece(part)
-        if len(norm) >= 2:
-            tokens.add(norm)
-        elif not norm:
-            sym = " ".join(part.split())
-            if sym and not is_placeholder_artist(sym):
-                tokens.add(sym)
+    tokens = {tok for part in _ARTIST_SPLIT.split(combined) if (tok := _token_from_part(part))}
     if not tokens:
         fallback = " ".join(_strip_accents(resolved_a).lower().split())
         if fallback and not is_placeholder_artist(fallback):
@@ -360,6 +368,91 @@ def _primary_sort_key(row: Any) -> tuple[int, int]:
     return (1 if is_mixed(row.title) else 0, int(row.id))
 
 
+def _collect_filter_titles(
+    only_titles: set[str] | None,
+    only_names: set[tuple[str, str]] | None,
+) -> set[str] | None:
+    if only_titles is None and only_names is None:
+        return None
+    titles = {t for t in (only_titles or ()) if t}
+    for t, a in only_names or ():
+        tk = title_key(t, a)
+        if tk:
+            titles.add(tk)
+    return titles
+
+
+def _collect_version_component(group_rows: list[Any], visited: list[bool], start: int) -> list[Any]:
+    component: list[Any] = []
+    stack = [start]
+    visited[start] = True
+    while stack:
+        r1 = group_rows[stack.pop()]
+        component.append(r1)
+        for j, r2 in enumerate(group_rows):
+            if not visited[j] and same_song(
+                r1.title, r1.artist, r1.duration_s, r2.title, r2.artist, r2.duration_s
+            ):
+                visited[j] = True
+                stack.append(j)
+    return component
+
+
+def _group_rows_by_title(rows: list[Any]) -> tuple[dict[str, list[Any]], dict[int, int | None]]:
+    by_title: dict[str, list[Any]] = {}
+    desired: dict[int, int | None] = {}
+    for row in rows:
+        tk = title_key(row.title, row.artist)
+        if tk:
+            by_title.setdefault(tk, []).append(row)
+        else:
+            desired[int(row.id)] = None
+    return by_title, desired
+
+
+def _compute_desired_groups(rows: list[Any]) -> dict[int, int | None]:
+    by_title, desired = _group_rows_by_title(rows)
+    for group_rows in by_title.values():
+        if len(group_rows) == 1:
+            desired[int(group_rows[0].id)] = None
+            continue
+        visited = [False] * len(group_rows)
+        for i in range(len(group_rows)):
+            if visited[i]:
+                continue
+            comp = _collect_version_component(group_rows, visited, i)
+            comp.sort(key=_primary_sort_key)
+            primary_id = int(comp[0].id)
+            desired[primary_id] = None
+            for member in comp[1:]:
+                desired[int(member.id)] = primary_id
+    return desired
+
+
+def _apply_desired_groups(
+    conn: Connection,
+    workspace_id: str,
+    rows: list[Any],
+    desired: dict[int, int | None],
+) -> dict[str, int]:
+    made = {"checked": len(rows), "now_versions": 0, "now_songs": 0, "moved": 0}
+    for row in rows:
+        row_id = int(row.id)
+        want = desired.get(row_id)
+        had = int(row.duplicate_of) if row.duplicate_of is not None else None
+        if want == had:
+            continue
+        conn.execute(
+            local_songs.update()
+            .where(local_songs.c.workspace_id == workspace_id)
+            .where(local_songs.c.id == row_id)
+            .values(duplicate_of=want)
+        )
+        key = "now_versions" if had is None else ("now_songs" if want is None else "moved")
+        made[key] += 1
+    return made
+
+
 def regroup_versions(
     conn: Connection,
     workspace_id: str,
@@ -374,17 +467,7 @@ def regroup_versions(
     each connected component of matching versions, non-mixed beats `(Mixed)` / `[Mixed]` and
     the earliest id wins ties.
     """
-    filter_titles: set[str] | None = None
-    if only_titles is not None or only_names is not None:
-        filter_titles = set()
-        if only_titles:
-            filter_titles.update(t for t in only_titles if t)
-        if only_names:
-            for t, a in only_names:
-                tk = title_key(t, a)
-                if tk:
-                    filter_titles.add(tk)
-
+    filter_titles = _collect_filter_titles(only_titles, only_names)
     rows = conn.execute(
         sa.select(
             local_songs.c.id, local_songs.c.title, local_songs.c.artist,
@@ -396,69 +479,8 @@ def regroup_versions(
     ).all()
     if filter_titles is not None:
         rows = [row for row in rows if title_key(row.title, row.artist) in filter_titles]
-
-    by_title: dict[str, list[Any]] = {}
-    untimed_empty: list[Any] = []
-    for row in rows:
-        tk = title_key(row.title, row.artist)
-        if tk:
-            by_title.setdefault(tk, []).append(row)
-        else:
-            untimed_empty.append(row)
-
-    desired: dict[int, int | None] = {int(row.id): None for row in untimed_empty}
-    for group_rows in by_title.values():
-        n = len(group_rows)
-        if n == 1:
-            desired[int(group_rows[0].id)] = None
-            continue
-        # Connected components via same_song; within each component pick best primary.
-        visited = [False] * n
-        for i in range(n):
-            if visited[i]:
-                continue
-            component: list[Any] = []
-            stack = [i]
-            visited[i] = True
-            while stack:
-                cur = stack.pop()
-                component.append(group_rows[cur])
-                r1 = group_rows[cur]
-                for j in range(n):
-                    if visited[j]:
-                        continue
-                    r2 = group_rows[j]
-                    if same_song(
-                        r1.title, r1.artist, r1.duration_s,
-                        r2.title, r2.artist, r2.duration_s,
-                    ):
-                        visited[j] = True
-                        stack.append(j)
-            component.sort(key=_primary_sort_key)
-            primary_id = int(component[0].id)
-            desired[primary_id] = None
-            for member in component[1:]:
-                desired[int(member.id)] = primary_id
-
-    made = {"checked": len(rows), "now_versions": 0, "now_songs": 0, "moved": 0}
-    for row in rows:
-        row_id = int(row.id)
-        want = desired.get(row_id)
-        had = int(row.duplicate_of) if row.duplicate_of is not None else None
-        if want == had:
-            continue
-        conn.execute(
-            local_songs.update()
-            .where(local_songs.c.workspace_id == workspace_id)
-            .where(local_songs.c.id == row_id)
-            .values(duplicate_of=want)
-        )
-        if had is None:
-            made["now_versions"] += 1
-        elif want is None:
-            made["now_songs"] += 1
-        else:
-            made["moved"] += 1
+    desired = _compute_desired_groups(rows)
+    made = _apply_desired_groups(conn, workspace_id, rows, desired)
     if made["now_versions"] or made["now_songs"] or made["moved"]:
         log.info(
             "song versions regrouped for workspace %s: %d checked, %d became versions of an "
@@ -549,6 +571,24 @@ def duplicate_parents(
     }
 
 
+def _collect_usable_candidates(
+    candidates: Sequence[tuple[int, str, str, float | None, str | None]],
+) -> tuple[list[tuple[int, str, str, float | None, str | None, str, bool]], set[str]]:
+    usable: list[tuple[int, str, str, float | None, str | None, str, bool]] = []
+    wanted_titles: set[str] = set()
+    for index, title, artist, duration_s, file_name in candidates:
+        resolved_t, resolved_a = resolve_artist_title(title, artist)
+        nt = normalize_title(resolved_t)
+        if not nt or not artist_tokens(resolved_a, resolved_t):
+            continue
+        usable.append((
+            index, resolved_t, resolved_a, duration_s, file_name, nt,
+            is_mixed(title, file_name=file_name),
+        ))
+        wanted_titles.add(nt)
+    return usable, wanted_titles
+
+
 def find_cloud_song_duplicates(
     conn: Connection,
     workspace_id: str,
@@ -565,19 +605,7 @@ def find_cloud_song_duplicates(
     """
     from selecta.storage.schema import assets
 
-    usable: list[tuple[int, str, str, float | None, str | None, str, bool]] = []
-    wanted_titles: set[str] = set()
-    for index, title, artist, duration_s, file_name in candidates:
-        resolved_t, resolved_a = resolve_artist_title(title, artist)
-        nt = normalize_title(resolved_t)
-        toks = artist_tokens(resolved_a, resolved_t)
-        if not nt or not toks:
-            continue
-        usable.append((
-            index, resolved_t, resolved_a, duration_s, file_name, nt,
-            is_mixed(title, file_name=file_name),
-        ))
-        wanted_titles.add(nt)
+    usable, wanted_titles = _collect_usable_candidates(candidates)
     if not usable:
         return {}
 
@@ -637,26 +665,34 @@ def find_cloud_song_duplicates(
 
     found: dict[int, str] = {}
     for index, title, artist, duration_s, file_name, nt, cand_mixed in usable:
-        clean_asset: str | None = None
-        mixed_asset: str | None = None
-        for row in by_title.get(nt, ()):
-            if not same_song(
-                row.title, row.artist, row.duration_s,
-                title, artist, duration_s,
-                file_name_b=file_name,
-            ):
-                continue
-            if is_mixed(row.title):
-                if mixed_asset is None:
-                    mixed_asset = str(row.asset_id)
-            else:
-                if clean_asset is None:
-                    clean_asset = str(row.asset_id)
-        if clean_asset is not None:
-            found[index] = clean_asset
-        elif cand_mixed and mixed_asset is not None:
-            found[index] = mixed_asset
+        matched = _match_cloud_asset(
+            by_title.get(nt, ()), title, artist, duration_s, file_name, cand_mixed
+        )
+        if matched is not None:
+            found[index] = matched
     return found
+
+
+def _match_cloud_asset(
+    rows: Sequence[Any],
+    title: str,
+    artist: str,
+    duration_s: float | None,
+    file_name: str | None,
+    cand_mixed: bool,
+) -> str | None:
+    clean_asset: str | None = None
+    mixed_asset: str | None = None
+    for row in rows:
+        if not same_song(
+            row.title, row.artist, row.duration_s, title, artist, duration_s, file_name_b=file_name
+        ):
+            continue
+        if is_mixed(row.title):
+            mixed_asset = mixed_asset or str(row.asset_id)
+        else:
+            clean_asset = clean_asset or str(row.asset_id)
+    return clean_asset if clean_asset is not None else (mixed_asset if cand_mixed else None)
 
 
 def cloud_group_copies(

@@ -401,30 +401,41 @@ class Uploads:
                                  session=replace(result.session, duplicate_of=found))
             flagged.append(result)
 
+        return self._flag_song_duplicates(conn, workspace_id, flagged, files, venue_id=venue_id)
+
+    def _flag_song_duplicates(
+        self,
+        conn: Connection,
+        workspace_id: str,
+        flagged: list[PlannedFile],
+        files: Sequence[FileSpec],
+        *,
+        venue_id: str | None = None,
+    ) -> list[PlannedFile]:
         find_by_songs = getattr(self.duplicates, "find_by_songs", None)
-        if callable(find_by_songs) and files:
-            candidates = []
-            for result in flagged:
-                if result.session is None or result.duplicate_of is not None:
-                    continue
-                spec = files[result.index]
-                title, artist, dur, fn = _spec_song_info(spec)
-                candidates.append((result.index, title, artist, dur, fn))
-            if candidates:
-                song_dupes = find_by_songs(conn, workspace_id, candidates, venue_id=venue_id)
-                if song_dupes:
-                    updated: list[PlannedFile] = []
-                    for result in flagged:
-                        found = song_dupes.get(result.index)
-                        if found and result.duplicate_of is None and result.session is not None:
-                            result = replace(
-                                result,
-                                duplicate_of=found,
-                                session=replace(result.session, duplicate_of=found),
-                            )
-                        updated.append(result)
-                    return updated
-        return flagged
+        if not callable(find_by_songs) or not files:
+            return flagged
+        candidates = [
+            (r.index, *_spec_song_info(files[r.index]))
+            for r in flagged
+            if r.session is not None and r.duplicate_of is None
+        ]
+        song_dupes = (
+            find_by_songs(conn, workspace_id, candidates, venue_id=venue_id) if candidates else {}
+        )
+        if not song_dupes:
+            return flagged
+        updated: list[PlannedFile] = []
+        for result in flagged:
+            found = song_dupes.get(result.index)
+            if found and result.session is not None:
+                result = replace(
+                    result,
+                    duplicate_of=found,
+                    session=replace(result.session, duplicate_of=found),
+                )
+            updated.append(result)
+        return updated
 
     def _reserve_all(
         self, conn: Connection, workspace_id: str, results: list[PlannedFile]

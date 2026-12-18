@@ -146,6 +146,39 @@ class NeverRequest(BaseModel):
         return self
 
 
+def _touched_titles(songs: list[Any]) -> set[str]:
+    touched: set[str] = set()
+    for song in songs:
+        if song.fill_only or not (song.title or song.artist):
+            continue
+        for cand in (song.title, tidy_title(song.title, song.artist)):
+            tk = versions.title_key(cand, song.artist)
+            if tk:
+                touched.add(tk)
+    return touched
+
+
+def _regroup_touched_songs(
+    conn: Any,
+    workspace_id: str,
+    songs: list[Any],
+    answers: list[dict[str, Any]],
+) -> None:
+    touched_titles = _touched_titles(songs)
+    if not touched_titles:
+        return
+    versions.regroup_versions(conn, workspace_id, only_titles=touched_titles)
+    parents = versions.duplicate_parents(
+        conn, workspace_id, [answer["song_id"] for answer in answers]
+    )
+    for answer in answers:
+        parent = parents.get(answer["song_id"])
+        if parent is None:
+            answer.pop("duplicate_of", None)
+        else:
+            answer["duplicate_of"] = parent
+
+
 def install_routes(
     app: FastAPI,
     *,
@@ -178,26 +211,7 @@ def install_routes(
             )
             # a re-registered file may carry new tags, or a clean copy may promote over an
             # earlier (Mixed) cut, which changes who is primary in its group
-            touched_titles = set()
-            for song in body.songs:
-                if (song.title or song.artist) and not song.fill_only:
-                    tk_raw = versions.title_key(song.title, song.artist)
-                    tk_tidy = versions.title_key(tidy_title(song.title, song.artist), song.artist)
-                    if tk_raw:
-                        touched_titles.add(tk_raw)
-                    if tk_tidy:
-                        touched_titles.add(tk_tidy)
-            if touched_titles:
-                versions.regroup_versions(conn, workspace_id, only_titles=touched_titles)
-                parents = versions.duplicate_parents(
-                    conn, workspace_id, [answer["song_id"] for answer in answers]
-                )
-                for answer in answers:
-                    parent = parents.get(answer["song_id"])
-                    if parent is None:
-                        answer.pop("duplicate_of", None)
-                    else:
-                        answer["duplicate_of"] = parent
+            _regroup_touched_songs(conn, workspace_id, body.songs, answers)
         return {"songs": answers}
 
     @app.post("/api/local-media/songs/never")

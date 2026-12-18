@@ -34,7 +34,7 @@ _TRAILING_DATE = re.compile(r"[\s_-]*\d{2}-\d{2}-\d{4}$")
 # "04_Burna Boy - ...", disc+track "1 02 Nakupenda", zero-padded "030 Davido ...") without
 # touching numeric artist names or titles like "21 Savage", "50 Cent", or "99".
 _LEADING_TRACK = re.compile(
-    r"^(?:(?:\d\s+\d{2}\s+(?=[A-Za-z0-9]))|(?:0\d{2}\s+(?=[A-Za-z0-9]))|(?:\d{1,3}(?:\.\s*|_\s*|\)\s*|\s+[-–—]\s+)))+"
+    r"^(?:(?:\d\s+\d{2}\s+(?=[A-Za-z0-9]))|(?:0\d{2}\s+(?=[A-Za-z0-9]))|(?:\d{1,3}(?:\.\s*|_\s*|\)\s*|\s+[-\u2013\u2014]\s+)))+"
 )
 
 
@@ -71,29 +71,29 @@ def title_and_artist(file_name: str) -> tuple[str, str]:
     return stem[:512], UNKNOWN_ARTIST
 
 
-def named(file_name: str, tags: dict[str, str] | None) -> dict[str, object]:
-    """What an uploaded song is called: its own tags first, the file name for what they lack."""
+def _resolve_tag_names(file_name: str, tags: dict[str, str]) -> tuple[str, str]:
     from selecta.local_media import versions
 
-    tags = tags or {}
     title, artist = title_and_artist(file_name)
     raw_artist = (tags.get("artist") or "").strip()
     if raw_artist and not versions.is_placeholder_artist(raw_artist):
-        artist = raw_artist[:512]
-        if tags.get("title"):
-            title = tags["title"][:512]
-    elif tags.get("title"):
-        split_t, split_a = title_and_artist(f"{tags['title']}.tag")
-        if split_a != UNKNOWN_ARTIST:
-            title, artist = split_t, split_a
-        elif artist != UNKNOWN_ARTIST:
-            stem = _EXTENSION.sub("", file_name.strip()).strip()
-            if tags["title"].strip() != stem:
-                title = tags["title"][:512]
-        else:
-            title = tags["title"][:512]
-    title = tidy_title(title, artist)
-    found: dict[str, object] = {"title": title, "artist": artist}
+        return (tags["title"][:512] if tags.get("title") else title), raw_artist[:512]
+    if not tags.get("title"):
+        return title, artist
+    split_t, split_a = title_and_artist(f"{tags['title']}.tag")
+    if split_a != UNKNOWN_ARTIST:
+        return split_t, split_a
+    stem = _EXTENSION.sub("", file_name.strip()).strip()
+    if artist == UNKNOWN_ARTIST or tags["title"].strip() != stem:
+        title = tags["title"][:512]
+    return title, artist
+
+
+def named(file_name: str, tags: dict[str, str] | None) -> dict[str, object]:
+    """What an uploaded song is called: its own tags first, the file name for what they lack."""
+    tags = tags or {}
+    title, artist = _resolve_tag_names(file_name, tags)
+    found: dict[str, object] = {"title": tidy_title(title, artist), "artist": artist}
     if tags.get("album"):
         found["album"] = tags["album"][:512]
     if tags.get("genre"):

@@ -220,11 +220,11 @@ def test_tags_without_an_artist_leave_the_name_the_file_gave(world):
         apply(engine, ws, ref, result)
     kept = song_row(engine, ws, upload.song_id)
     assert (kept.title, kept.artist, kept.genre) == (
-        "013 Victony FRE$H", catalogue_link.UNKNOWN_ARTIST, None)
+        "Victony FRE$H", catalogue_link.UNKNOWN_ARTIST, None)
     # an artist tag with no title keeps the title the file name gave
     apply(engine, ws, ref, {"tags": {"artist": "VICTONY"}})
     named = song_row(engine, ws, upload.song_id)
-    assert (named.title, named.artist) == ("013 Victony FRE$H", "VICTONY")
+    assert (named.title, named.artist) == ("Victony FRE$H", "VICTONY")
 
 
 def test_a_garbled_answer_fails_the_job(world):
@@ -313,7 +313,7 @@ def test_the_hosted_card_hears_what_the_catalogue_calls_each_song(world):
              for key, entry in by_id.items()}
     assert words == {
         tagged.asset_id: ("track01.flac", "Essence", "Wizkid"),
-        unknown.asset_id: ("013 Victony FRE$H.flac", "013 Victony FRE$H", None),
+        unknown.asset_id: ("013 Victony FRE$H.flac", "Victony FRE$H", None),
         loose.asset_id: ("Loose.flac", None, None),
         other.asset_id: ("Night Drive (edit).flac", "Night Drive", "Rex"),
         removed.asset_id: ("Rex - Gone.flac", None, None),

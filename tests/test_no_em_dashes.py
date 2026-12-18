@@ -13,7 +13,7 @@ SRC = Path(__file__).resolve().parents[1] / "src" / "selecta"
 DASH = chr(0x2014)
 ESCAPES = ("\\u2014", "chr(0x2014)", "chr(8212)")
 # Reads titles people typed, which may hold an em dash; it never writes one.
-PARSES_INPUT = {"storage/catalogue_link.py"}
+PARSES_INPUT = {"local_media/versions.py", "storage/catalogue_link.py"}
 TEXT = {".py", ".json", ".md", ".txt", ".html", ".j2", ".toml", ".yaml", ".yml"}
 
 
