@@ -41,3 +41,5 @@ moves.
 - Never delete an item. `dropped` with a note says why it was not done.
 - An item for the owner says exactly what they need to do or decide, in plain words.
 - `tests/test_todo.py` fails if any item is malformed.
+- An item that asks a person to listen, or to try something on a real phone or in a real room, also gets a
+  try-out card (`tryout/STRATEGY.md`) with the item's id in the card's `todos`.

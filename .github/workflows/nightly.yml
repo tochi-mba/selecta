@@ -49,8 +49,13 @@ jobs:
         run: >-
           uv export --locked --no-hashes --no-emit-project --format requirements-txt
           | sed -E 's/\+cpu//' > locked.txt
+      # Ignored on 2026-12-22 by the owner's decision: GHSA-rr9w-vmjp-9cg9 (Pillow's ImageMath) has
+      # no fixed version yet, and nothing here uses ImageMath (the one Pillow use reads cover
+      # colours, src/selecta/catalog/service.py). Take the flag out when Pillow ships a fix.
       - name: Check them against the Python advisory databases
-        run: uvx pip-audit --requirement locked.txt --no-deps --disable-pip --strict --progress-spinner off
+        run: >-
+          uvx pip-audit --requirement locked.txt --no-deps --disable-pip --strict
+          --progress-spinner off --ignore-vuln GHSA-rr9w-vmjp-9cg9
 
   web-dependencies:
     name: Audit / web dependencies

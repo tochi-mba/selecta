@@ -445,6 +445,8 @@ def separate_window(
         [
             "ffmpeg",
             "-y",
+            "-protocol_whitelist",  # local files only, as in selecta.audio.decode
+            "file,pipe",
             "-ss",
             str(max(0.0, start)),
             "-t",

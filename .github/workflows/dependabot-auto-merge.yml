@@ -29,9 +29,13 @@ jobs:
         with:
           github-token: ${{ github.token }}
       - name: Enable auto-merge for a patch or minor update
+        # Not actions or base images: those run in jobs that can publish and deploy, so a
+        # person reads each of their updates.
         if: >-
-          steps.meta.outputs.update-type == 'version-update:semver-patch'
-          || steps.meta.outputs.update-type == 'version-update:semver-minor'
+          steps.meta.outputs.package-ecosystem != 'github_actions'
+          && steps.meta.outputs.package-ecosystem != 'docker'
+          && (steps.meta.outputs.update-type == 'version-update:semver-patch'
+          || steps.meta.outputs.update-type == 'version-update:semver-minor')
         run: gh pr merge --auto --merge --match-head-commit "$HEAD_SHA" "$PR_URL"
         env:
           PR_URL: ${{ github.event.pull_request.html_url }}

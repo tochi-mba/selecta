@@ -6,6 +6,7 @@ import { beatModel, stemModel } from './models.vite.ts';
 import { roomPages } from './rooms.vite.ts';
 import { helpPages } from './helpPages.vite.ts';
 import { shellFiles } from './shellFiles.vite.ts';
+import { thirdPartyNotices } from './notices.vite.ts';
 
 const CLOUDFLARE_MAX_ASSET_BYTES = 25 * 1024 * 1024;
 
@@ -30,7 +31,7 @@ function cloudflareAssetLimit(): Plugin {
 // everything else. dev.cmd says which server to use.
 export default defineConfig({
   // the Rooms guest page and big-screen display are their own tiny entries (rooms.vite.ts)
-  plugins: [react(), slimFlagRegistry(), roomPages(import.meta.dirname), helpPages(resolve(import.meta.dirname, '..')), cloudflareAssetLimit(), shellFiles(), beatModel(import.meta.dirname), stemModel(import.meta.dirname)],
+  plugins: [react(), slimFlagRegistry(), roomPages(import.meta.dirname), helpPages(resolve(import.meta.dirname, '..')), cloudflareAssetLimit(), shellFiles(), thirdPartyNotices(import.meta.dirname), beatModel(import.meta.dirname), stemModel(import.meta.dirname)],
   build: {
     rollupOptions: {
       output: {
