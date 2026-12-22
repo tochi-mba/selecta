@@ -139,7 +139,8 @@ def validate_welcome(text: Any) -> str | None:
 def validate_logo_url(url: Any) -> str | None:
     if url is None or url == "":
         return None
-    if not isinstance(url, str) or len(url) > 500 or not url.startswith(("https://", "/")):
+    if not isinstance(url, str) or len(url) > 500 or not url.startswith(("https://", "/")) \
+            or url.startswith("//"):  # "//host/..." is another site, over whatever scheme
         raise BusinessInvalid("The logo must be an https address.", code="bad_logo")
     return url
 

@@ -33,7 +33,9 @@ def decode(
     The seek is placed after the input so it is sample accurate rather than keyframe accurate.
     """
     # the extended form for a song past Windows' old 260-character limit (selecta.longpaths)
-    cmd = ["ffmpeg", "-v", "error", "-nostdin", "-i", longpaths.os_path(path)]
+    # only local files: a playlist script renamed to .mp3 must not make ffmpeg fetch an address
+    cmd = ["ffmpeg", "-v", "error", "-nostdin", "-protocol_whitelist", "file,pipe",
+           "-i", longpaths.os_path(path)]
     if start:
         cmd += ["-ss", f"{start:.6f}"]
     if duration is not None:

@@ -26,6 +26,7 @@ from selecta.authz.check import Actor, active_assignments, authorize
 from selecta.authz.roles import ROLE_PERMISSIONS, StaffRole
 from selecta.authz.schema import audit_events, role_assignments
 from selecta.authz.scopes import ResourceRef, Scope
+from selecta.business.playlog import safe_cell
 from selecta.identity.schema import email_of, privileged_sessions, users
 from selecta.persistence import db_now, new_id
 from selecta.work.sql import upsert
@@ -377,7 +378,9 @@ def export_audit(conn: Connection, actor: Actor, *, actor_id: str | None, action
     writer = csv.DictWriter(out, fieldnames=fields, extrasaction="ignore")
     writer.writeheader()
     for row in rows:
-        writer.writerow({k: row.get(k) for k in fields})
+        # free text (a reason, a caller's request id) must not open as a formula in a spreadsheet
+        writer.writerow({k: safe_cell(row[k]) if isinstance(row.get(k), str) else row.get(k)
+                         for k in fields})
     safety.record(conn, actor, "audit.export", resource_type="audit_events", resource_id=None,
                   workspace_id=None, reason="audit export", rows=len(rows),
                   filters={"actor_id": actor_id, "action": action, "result": result})

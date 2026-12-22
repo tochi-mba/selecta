@@ -22,7 +22,7 @@ async function member(page: Page, request: APIRequestContext, name: string) {
   return { user, auth: { Authorization: `Bearer e2e:${user}`, Origin: String(test.info().project.use.baseURL) } };
 }
 
-test('joining Labs plays the account's music from its devices, and leaving returns it', async ({ page, request }) => {
+test('joining Labs plays the account\'s music from its devices, and leaving returns it', async ({ page, request }) => {
   const { auth } = await member(page, request, 'labs-join');
   const before = await (await request.get('/api/account', { headers: auth })).json();
   expect(before.features['cloud.local_first'], 'the catch-all leaves a new member out').toBe(false);

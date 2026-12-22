@@ -62,6 +62,13 @@ Thumbs.db
 .claude/
 .env
 .env.*
+# Keys and infrastructure state never belong in the repo.
+*.pem
+*.key
+*.tfstate
+*.tfstate.*
+.terraform/
+*.auto.tfvars
 # Explicit local exports from setup_cloud.py (the encrypted vault is outside the repo).
 selecta-cloud-*.env
 
