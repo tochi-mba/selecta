@@ -13,14 +13,14 @@ or main runs.
 | Service image | Ubuntu | The Cloud service Docker image builds (no push) |
 | Lint | Ubuntu | Ruff, the 1,000-line rule, no live secret committed |
 | Checklist evidence | Ubuntu | No checklist task is ticked without its evidence |
-| Python shards 1/2 and 2/2 | Separate Windows runners, Python 3.12, FFmpeg | Locked dependencies, complete distributed pytest collection (cloud tests on SQLite) |
+| Python shards 1/4 to 4/4 | Separate Windows runners, Python 3.12, FFmpeg | Locked dependencies, complete distributed pytest collection (cloud tests on SQLite) |
 | Cloud shards 1/4 to 4/4 | Ubuntu with PostgreSQL 16 and an S3 server (SeaweedFS) | `tests/test_cloud_*.py` and the gateway, room and flag tests on SQLite **and** PostgreSQL: row locks, LISTEN/NOTIFY, advisory locks and row-level security |
 | Cloud rest | Ubuntu with PostgreSQL 16 | Every other test file that uses the `cloud_engine` fixture, on PostgreSQL, plus the PostgreSQL-only race and fencing tests outside `tests/test_cloud_*`; found by the fixture, so a new file joins by itself |
 | Python advisories | Ubuntu | `pip-audit` over the locked dependencies (`uv export`). Reported by verify but **not yet required**: the owner makes it required once it is green |
 | Web | Ubuntu, Node 22, pnpm 10 | Frozen dependencies, all unit tests, TypeScript, production build |
-| Edge shards 1/2 and 2/2 | Separate Windows runners, real muted Edge and FFmpeg | All Playwright E2E tests, real audio, accessibility checks, error recovery |
+| Edge shards 1/4 to 4/4 | Separate Windows runners, real muted Edge and FFmpeg | All Playwright E2E tests, real audio, accessibility checks, error recovery |
 | Feature-flag sweep shards 1/2 and 2/2 | Separate Windows runners, real muted Edge | Every feature turned off in turn: each page it shows up on still fits, passes axe, links to nothing that's gone, says nothing about it, asks the server nothing about it and closes up around it. Screenshots uploaded as `flags-sweep-*` |
-| Cloud E2E shards 1/2 and 2/2 | Ubuntu 24.04 | The Cloud site in a browser against a real Cloud server |
+| Cloud E2E shards 1/4 to 4/4 | Ubuntu 24.04 | The Cloud site in a browser against a real Cloud server |
 | verify | Ubuntu | Every prerequisite above (except Python advisories) succeeded **and** combined Python coverage reached at least 70% |
 
 A failed, skipped, missing, or cancelled prerequisite fails the final verify gate.
@@ -34,7 +34,7 @@ Historically the full Python suite required around 18 minutes on one Windows
 runner. Every collected test node ID, including each parametrized instance, is
 assigned deterministically using SHA-256 to exactly one of two isolated
 runners. The helper is tested for exhaustive and disjoint partitioning. Slow
-tests remain opt-in as before; standard tests run once across the two shards.
+tests remain opt-in as before; standard tests run once across the four shards.
 
 Each runner uploads its actual coverage data with relative source paths, not
 its percentage. The Ubuntu verifier combines **both** files and runs
