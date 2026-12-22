@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Selecta try-out checklist</title>
+<style>
+  :root { --bg:#0b0b0e; --panel:#14141a; --panel-2:#1c1c24; --line:#2b2b38; --ink:#ececf2; --muted:#a0a0b4; --accent:#7aa2ff; --pass:#4cc38a; --fail:#ff6b6b; --skip:#b095ff; --todo:#f5b942; }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:24px; background:var(--bg); color:var(--ink); font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif; }
+  header, main { max-width:1120px; margin:0 auto; }
+  h1 { margin:0 0 6px; font-size:26px; }
+  .sub, .stats { color:var(--muted); margin:0 0 14px; }
+  .bar { display:flex; flex-wrap:wrap; gap:8px; margin:10px 0 14px; align-items:center; }
+  .chip { background:var(--panel); color:var(--ink); border:1px solid var(--line); border-radius:999px; padding:6px 12px; cursor:pointer; font:inherit; }
+  .chip.active { background:var(--accent); color:#09090d; border-color:var(--accent); font-weight:600; }
+  .search { background:var(--panel); color:var(--ink); border:1px solid var(--line); border-radius:8px; padding:8px 12px; min-width:240px; font:inherit; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:14px 16px; margin-bottom:12px; }
+  .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .badge { font-size:12px; padding:2px 9px; border-radius:999px; background:var(--panel-2); border:1px solid var(--line); color:var(--muted); }
+  .st-untested { border-color:var(--todo); color:var(--todo); }
+  .st-passed { border-color:var(--pass); color:var(--pass); }
+  .st-needs-fix { border-color:var(--fail); color:var(--fail); }
+  .st-skipped { border-color:var(--skip); color:var(--skip); }
+  .title { font-size:16px; font-weight:600; margin:6px 0; }
+  details { margin-top:8px; }
+  summary { cursor:pointer; color:var(--accent); }
+  pre { white-space:pre-wrap; word-break:break-word; background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:12px; color:var(--ink); font:13px/1.45 ui-monospace,Consolas,monospace; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Selecta try-out checklist</h1>
+  <p class="sub">Untested cards never hide features. Filter by session or gear to plan a test pass.</p>
+  <div class="bar"><input id="q" class="search" type="search" placeholder="Filter by id, title, area, or todo..." aria-label="Search cards"></div>
+  <div id="session-bar" class="bar" role="group" aria-label="Session filters"></div>
+  <div id="gear-bar" class="bar" role="group" aria-label="Gear filters"></div>
+  <div id="status-bar" class="bar" role="group" aria-label="Status filters"></div>
+  <div id="stats" class="stats"></div>
+</header>
+<main id="cards"></main>
+<script>
+const DATA = __DATA__;
+const SESSIONS = __SESSIONS__;
+const GEARS = __GEARS__;
+const STATUSES = __STATUSES__;
+const state = { session: "all", gear: "all", status: "all", q: "" };
+function makeChip(label, value, key, host) {
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "chip" + (state[key] === value ? " active" : "");
+  b.textContent = label; b.addEventListener("click", () => { state[key] = value; render(); });
+  host.appendChild(b);
+}
+function badge(text, cls) {
+  const s = document.createElement("span");
+  s.className = cls ? "badge " + cls : "badge"; s.textContent = text; return s;
+}
+function renderFilters() {
+  const sb = document.getElementById("session-bar"), gb = document.getElementById("gear-bar"), tb = document.getElementById("status-bar");
+  sb.replaceChildren(); gb.replaceChildren(); tb.replaceChildren();
+  makeChip("All sessions", "all", "session", sb); SESSIONS.forEach(s => makeChip(s, s, "session", sb));
+  makeChip("All gear", "all", "gear", gb); GEARS.forEach(g => makeChip(g, g, "gear", gb));
+  makeChip("All statuses", "all", "status", tb); STATUSES.forEach(st => makeChip(st, st, "status", tb));
+}
+function renderCards() {
+  const host = document.getElementById("cards"); host.replaceChildren();
+  const q = state.q.trim().toLowerCase();
+  const visible = DATA.filter(c =>
+    (state.session === "all" || c.session === state.session) &&
+    (state.gear === "all" || c.gear.includes(state.gear)) &&
+    (state.status === "all" || c.status === state.status) &&
+    (!q || [c.id, c.title, c.area, c.session, c.todos.join(" "), c.body].join(" ").toLowerCase().includes(q))
+  );
+  document.getElementById("stats").textContent = "Showing " + visible.length + " of " + DATA.length + " try-out cards";
+  visible.forEach(c => {
+    const card = document.createElement("article"); card.className = "card";
+    const row = document.createElement("div"); row.className = "row";
+    row.append(badge("P" + c.priority), badge(c.status, "st-" + c.status), badge(c.session), badge(c.area));
+    c.gear.forEach(g => row.appendChild(badge(g)));
+    const title = document.createElement("div"); title.className = "title"; title.textContent = c.title + " (" + c.id + ")";
+    const details = document.createElement("details"), sum = document.createElement("summary"), pre = document.createElement("pre");
+    sum.textContent = "Steps, setup & edge cases"; pre.textContent = c.body;
+    details.append(sum, pre); card.append(row, title, details); host.appendChild(card);
+  });
+}
+function render() { renderFilters(); renderCards(); }
+document.getElementById("q").addEventListener("input", e => { state.q = e.target.value; renderCards(); });
+render();
+</script>
+</body>
+</html>

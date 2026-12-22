@@ -21,11 +21,13 @@ Read this before changing anything. It is the one entry point for any AI working
 | `docs/todo/items/` | every open piece of work, one file each; `docs/todo/owner-sheet.md` lists what only the owner can do |
 | `docs/flags.md` | the flag catalogue, generated |
 | `tools/`, `scripts/` | dev tools; `scripts/todo.py` manages to-dos, `tools/smell_scan.py` scans for duplicate and dead code |
+| `tryout/` | cards for what only a person can judge (ears, real phones, a real room); `scripts/tryout.py` plans and records them, see `tryout/STRATEGY.md` |
 
 ## The rules
 
 **Work and tracking**
 - Every piece of work and every finding is a to-do: `python scripts/todo.py add "Title" --area <area> --priority <now|high|normal|later> --who <claude|owner|either> --source "..." --body "what is wrong, where, what good looks like"`. Close with `todo.py done <id> --commit <sha> --note "what changed; which test passed"`; drop with `set --status dropped --note "why"`. Never delete an item file. Run `todo.py check` after editing items.
+- A change whose feel, sound or behaviour on real hardware no test can settle gets a try-out card in the same change: `python scripts/tryout.py add <id> --title "..." --area <area> --gear <gear> --session <session>`, then fill in its four sections. A card never gates a feature. Record a hand check with `tryout.py pass|fail|skip <id> --note "..."`; `fail --make-todo` opens the to-do. Run `tryout.py check` after editing cards.
 - Plan from the items and the code, not from another branch's CI failures.
 - `--who owner` is only for money, keys, accounts, legal text, real phones or venues, and listening by ear. Everything else is the agent's.
 - Nothing ships as "not yet": no placeholder copy, stub routes or "coming soon" rows. Finish it or file it.
