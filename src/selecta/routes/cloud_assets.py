@@ -218,7 +218,9 @@ def install_routes(
         claims: Claims = Depends(current_claims),  # noqa: B008
     ) -> dict[str, Any]:
         require_id(asset_id, {"code": "asset_not_found"})
-        workspace_id = workspace(request, claims)
+        # the same permission as its bulk twin below: a view-only member can't delete music
+        workspace_id = allowed_principal(principal_for, engine, request, claims,
+                                         WorkspaceAction.LIBRARY_WRITE).workspace.id
         with transaction(engine, workspace_id) as conn:
             try:
                 result = tombstone(
