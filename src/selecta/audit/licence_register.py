@@ -101,6 +101,23 @@ def load(path: Path = REGISTER) -> dict:
     return json.loads(path.read_text("utf-8"))
 
 
+def _reread(name: str, version: str, row: dict, licence: str) -> str:
+    """The licence for a row whose version moved, which may reopen the row.
+
+    A new version can change its licence, so the old row's answer isn't carried over blind: this
+    reads what the installed package declares now, and when that differs, an "allowed" row is
+    only still allowed if the new licence is plainly permissive.
+    """
+    declared = installed_licence(name)
+    if not declared or declared == licence:
+        return licence
+    if row.get("status") == "allowed" and not plainly_permissive(declared):
+        row["status"] = "review"
+        row["note"] = (f"Licence changed to {declared!r} at {version}; "
+                       f"{row.get('note') or 'check it before shipping.'}")
+    return declared
+
+
 def refreshed(register: dict, lock: Path = LOCK) -> dict:
     """The register with one row per locked package, keeping hand-written statuses and notes."""
     rows = register.get("packages", {})
@@ -109,16 +126,7 @@ def refreshed(register: dict, lock: Path = LOCK) -> dict:
         row = dict(rows.get(name, {}))
         licence = row.get("licence") or installed_licence(name) or "Not declared"
         if row and row.get("version") != version:
-            # A new version can change its licence, so the old row's answer isn't carried over
-            # blind: read what the installed package declares now, and when that differs, an
-            # "allowed" row is only still allowed if the new licence is plainly permissive.
-            declared = installed_licence(name)
-            if declared and declared != licence:
-                licence = declared
-                if row.get("status") == "allowed" and not plainly_permissive(declared):
-                    row["status"] = "review"
-                    row["note"] = (f"Licence changed to {declared!r} at {version}; "
-                                   f"{row.get('note') or 'check it before shipping.'}")
+            licence = _reread(name, version, row, licence)
         row.setdefault("status", default_status(licence))
         packages[name] = {**row, "version": version, "licence": licence}
         packages[name] = {key: packages[name][key] for key in sorted(packages[name])}

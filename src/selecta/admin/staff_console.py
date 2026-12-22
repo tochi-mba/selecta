@@ -358,6 +358,11 @@ def end_banner(conn: Connection, actor: Actor, banner_id: str, *,
 # --- audit export ------------------------------------------------------------------------------
 
 
+def _csv_cell(value: Any) -> Any:
+    """Free text (a reason, a caller's request id) must not open as a formula in a spreadsheet."""
+    return safe_cell(value) if isinstance(value, str) else value
+
+
 def export_audit(conn: Connection, actor: Actor, *, actor_id: str | None, action: str | None,
                  result: str | None, since: float | None, intent: safety.Intent) -> str:
     authorize(conn, actor, "audit.read")
@@ -378,9 +383,7 @@ def export_audit(conn: Connection, actor: Actor, *, actor_id: str | None, action
     writer = csv.DictWriter(out, fieldnames=fields, extrasaction="ignore")
     writer.writeheader()
     for row in rows:
-        # free text (a reason, a caller's request id) must not open as a formula in a spreadsheet
-        writer.writerow({k: safe_cell(row[k]) if isinstance(row.get(k), str) else row.get(k)
-                         for k in fields})
+        writer.writerow({k: _csv_cell(row.get(k)) for k in fields})
     safety.record(conn, actor, "audit.export", resource_type="audit_events", resource_id=None,
                   workspace_id=None, reason="audit export", rows=len(rows),
                   filters={"actor_id": actor_id, "action": action, "result": result})
