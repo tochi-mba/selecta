@@ -356,6 +356,9 @@ jobs:
           cache-dependency-path: web/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
         working-directory: web
+      - name: Every shipped web package is permissively licensed
+        run: pnpm check:licences
+        working-directory: web
       - run: pnpm test
         working-directory: web
       - run: pnpm build
