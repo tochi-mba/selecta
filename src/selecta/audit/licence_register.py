@@ -10,7 +10,10 @@ package has no row, a row's version is stale, or a weights loader skips the mode
 
 Run `python src/selecta/audit/licence_register.py --write` after changing dependencies: it adds
 rows for new packages (status `review` unless the licence is plainly permissive), drops rows
-for packages that left the lock, and keeps every hand-written status and note.
+for packages that left the lock, and keeps every hand-written status and note. Run it in the
+project's environment after `uv sync`: when a package's version moved it reads the licence the
+installed package declares now, and sends an "allowed" row back to `review` if that changed to
+something that isn't plainly permissive.
 """
 
 from __future__ import annotations
@@ -27,10 +30,14 @@ LOCK = ROOT / "uv.lock"
 REGISTER = ROOT / "src" / "selecta" / "modes" / "licence_register.json"
 EXTRAS = ("observability", "autoscale")
 STATUSES = ("allowed", "review", "blocked")
-PERMISSIVE = re.compile(
-    r"^(MIT|MIT-0|BSD|BSD-2-Clause|BSD-3-Clause|0BSD|ISC|Apache|Apache-2\.0|PSF|Zlib|CC0|"
-    r"Apache Software License|BSD License|MIT License|ISC License|Python Software Foundation)",
-)
+PERMISSIVE = frozenset({
+    "MIT", "MIT-0", "MIT License", "BSD", "BSD License", "BSD-2-Clause", "BSD-3-Clause", "0BSD",
+    "ISC", "ISC License", "ISC License (ISCL)", "Apache", "Apache-2.0", "Apache Software License",
+    "PSF", "PSF-2.0", "Python Software Foundation License", "Zlib", "CC0", "CC0-1.0", "BSL-1.0",
+})
+# An SPDX expression or a classifier list is split on these; " WITH <exception>" only loosens.
+_JOINS = re.compile(r"\s+(?:AND|OR)\s+|\s*;\s*")
+_EXCEPTION = re.compile(r"\s+WITH\s+\S+$")
 
 
 def locked_packages(lock: Path = LOCK) -> dict[str, str]:
@@ -71,10 +78,23 @@ def installed_licence(name: str) -> str:
     return (meta.get("License") or "").strip().splitlines()[0][:80] if meta.get("License") else ""
 
 
+def plainly_permissive(licence: str) -> bool:
+    """Whether every licence the text names is on the permissive list.
+
+    Each part must match a whole name: "MIT AND CC-BY-NC-4.0" starts with an allowed name and
+    is still not permissive.
+    """
+    parts = []
+    for part in _JOINS.split(licence.strip()):
+        part = part.strip().lstrip("(").strip()
+        if "(" not in part:  # the closing bracket of an SPDX group, not of "ISC License (ISCL)"
+            part = part.rstrip(")").strip()
+        parts.append(_EXCEPTION.sub("", part))
+    return bool(licence.strip()) and all(part in PERMISSIVE for part in parts)
+
+
 def default_status(licence: str) -> str:
-    if licence and PERMISSIVE.match(licence) and "GPL" not in licence:
-        return "allowed"
-    return "review"
+    return "allowed" if plainly_permissive(licence) else "review"
 
 
 def load(path: Path = REGISTER) -> dict:
@@ -88,6 +108,17 @@ def refreshed(register: dict, lock: Path = LOCK) -> dict:
     for name, version in locked_packages(lock).items():
         row = dict(rows.get(name, {}))
         licence = row.get("licence") or installed_licence(name) or "Not declared"
+        if row and row.get("version") != version:
+            # A new version can change its licence, so the old row's answer isn't carried over
+            # blind: read what the installed package declares now, and when that differs, an
+            # "allowed" row is only still allowed if the new licence is plainly permissive.
+            declared = installed_licence(name)
+            if declared and declared != licence:
+                licence = declared
+                if row.get("status") == "allowed" and not plainly_permissive(declared):
+                    row["status"] = "review"
+                    row["note"] = (f"Licence changed to {declared!r} at {version}; "
+                                   f"{row.get('note') or 'check it before shipping.'}")
         row.setdefault("status", default_status(licence))
         packages[name] = {**row, "version": version, "licence": licence}
         packages[name] = {key: packages[name][key] for key in sorted(packages[name])}

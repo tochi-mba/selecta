@@ -47,6 +47,47 @@ def test_every_row_has_a_licence_and_a_known_status():
                 assert row.get("note"), f"{name}: say why it needs review"
 
 
+@pytest.mark.parametrize("licence, permissive", [
+    ("MIT", True),
+    ("Apache-2.0 OR BSD-2-Clause", True),
+    ("BSD-2-Clause AND Apache-2.0 WITH LLVM-exception", True),
+    ("MIT License; Apache Software License", True),
+    ("ISC License (ISCL)", True),
+    ("(MIT OR Apache-2.0) AND BSD-3-Clause", True),
+    ("MIT AND CC-BY-NC-4.0", False),
+    ("MIT-style, non-commercial", False),
+    ("Apache-2.0 AND GPL-3.0-only", False),
+    ("BSD-4-Clause-UC", False),
+    ("", False),
+])
+def test_a_licence_is_permissive_only_when_every_part_of_it_is(licence, permissive):
+    assert licence_register.plainly_permissive(licence) is permissive
+    assert licence_register.default_status(licence) == ("allowed" if permissive else "review")
+
+
+def test_an_allowed_row_that_is_not_plainly_permissive_says_why():
+    """`allowed` on a copyleft or unusual licence is a decision, so the row carries its reason."""
+    silent = [name for name, row in licence_register.load()["packages"].items()
+              if row["status"] == "allowed"
+              and not licence_register.plainly_permissive(row["licence"]) and not row.get("note")]
+    assert silent == []
+
+
+def test_a_version_bump_rereads_the_licence_and_reopens_a_row_that_changed(tmp_path, monkeypatch):
+    lock = tmp_path / "uv.lock"
+    lock.write_text(
+        '[[package]]\nname = "selecta"\nversion = "1"\ndependencies = [{ name = "thing" }]\n'
+        '[[package]]\nname = "thing"\nversion = "2.0"\n', "utf-8")
+    register = {"packages": {"thing": {"licence": "MIT", "status": "allowed", "version": "1.0"}}}
+    monkeypatch.setattr(licence_register, "installed_licence", lambda name: "BUSL-1.1")
+    row = licence_register.refreshed(register, lock)["packages"]["thing"]
+    assert (row["version"], row["licence"], row["status"]) == ("2.0", "BUSL-1.1", "review")
+    assert "BUSL-1.1" in row["note"]
+    monkeypatch.setattr(licence_register, "installed_licence", lambda name: "MIT")
+    same = licence_register.refreshed(register, lock)["packages"]["thing"]
+    assert same == {"licence": "MIT", "status": "allowed", "version": "2.0"}
+
+
 def test_the_observability_extra_is_part_of_the_image_and_the_register():
     locked = licence_register.locked_packages()
     assert {"opentelemetry-sdk", "opentelemetry-exporter-otlp-proto-http"} <= set(locked)
