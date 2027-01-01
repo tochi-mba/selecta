@@ -20,7 +20,7 @@ dependencies = [
     # Catalogue cover palette hue (catalog/service.py palette_hue). HPND (MIT-CMU style).
     "pillow>=11",
     "psutil>=6",
-    "psycopg[binary]>=3.3.9",
+    "psycopg[binary]>=3.3.11",
     "pyjwt[crypto]>=2.15.1",
     "pyloudnorm>=0.2.0",
     "rich>=13",
