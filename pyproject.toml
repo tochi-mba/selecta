@@ -7,15 +7,15 @@ requires-python = ">=3.12,<3.13"
 license = "GPL-3.0-or-later"
 dependencies = [
     "alembic>=1.13",
-    "anthropic>=2.14.0",
+    "anthropic>=2.25.0",
     "beat-this>=1.1",
     "demucs>=4.0.1",
-    "fastapi>=0.165.0",
+    "fastapi>=0.170.1",
     "httpx>=0.29.0",
     "librosa>=1.0.1",
     "mutagen>=1.48",
     "nnaudio>=0.3.4",
-    "numpy>=2.5.5",
+    "numpy>=2.6.0",
     "pedalboard>=0.9.26",
     # Catalogue cover palette hue (catalog/service.py palette_hue). HPND (MIT-CMU style).
     "pillow>=11",
@@ -26,11 +26,11 @@ dependencies = [
     "rich>=13",
     "scipy>=1.14",
     "soundfile>=0.13",
-    "sqlalchemy>=2.1.9",
-    "torch>=2.7",
+    "sqlalchemy>=2.1.10",
+    "torch>=2.16.0",
     "torchaudio>=2.7",
-    "typer>=0.29.3",
-    "uvicorn>=0.30",
+    "typer>=0.30.3",
+    "uvicorn>=0.58.0",
     "weftai==0.8.0",
 ]
 
@@ -38,17 +38,17 @@ dependencies = [
 # Cloud services export OpenTelemetry traces and Sentry errors only with this extra (ADR-0410).
 # The code itself needs only opentelemetry-api, which FastAPI and Anthropic already require.
 observability = [
-    "opentelemetry-sdk>=1.45",
+    "opentelemetry-sdk>=1.46.2",
     "opentelemetry-exporter-otlp-proto-http>=1.45",
     # Error reports to Sentry, only when SELECTA_SENTRY_DSN is set (observability/errors.py).
-    "sentry-sdk>=3.0.1",
+    "sentry-sdk>=3.1.0",
 ]
 # The maintenance service starts and stops Modal workers with Modal's own client
 # (work/autoscale_leader.py). Only the service image installs it: workers run inside Modal, and
 # the local edition never imports it. 1.6 is the line Function.update_autoscaler, from_name's
 # client argument and Client.from_credentials were checked against.
 autoscale = [
-    "modal>=1.6",
+    "modal>=1.7.1",
 ]
 
 [project.scripts]
@@ -56,11 +56,11 @@ selecta = "selecta.cli:app"
 
 [dependency-groups]
 dev = [
-    "hypothesis>=6.170.22",
-    "opentelemetry-sdk>=1.45",
+    "hypothesis>=6.179.0",
+    "opentelemetry-sdk>=1.46.2",
     "pytest>=8",
     "pytest-cov>=7.1.0",
-    "ruff>=0.17.6",
+    "ruff>=0.17.8",
 ]
 
 [build-system]
